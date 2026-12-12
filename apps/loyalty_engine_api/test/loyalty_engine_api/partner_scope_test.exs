@@ -31,17 +31,19 @@ defmodule LoyaltyEngineApi.PartnerScopeTest do
     {:ok, _program} = Ledger.create_program(acme.public_id, %{name: "Acme", currency: "ACME"})
 
     %{wallet_id: wallet_id, member_id: ada_id} =
-      enrol_member!(%{name: "Ada", email: "ada@example.com"}, acme.public_id)
+      enrol_member!(%{name: "Ada", email: "ada.t31@example.com"}, acme.public_id)
 
-    {:ok, operator} = Identity.register_user(%{email: "op@example.com", operator: true})
-    {:ok, grace} = Identity.register_user(%{email: "grace@acme.com", partner_id: acme.public_id})
+    {:ok, operator} = Identity.register_user(%{email: "op.t31@example.com", operator: true})
+
+    {:ok, grace} =
+      Identity.register_user(%{email: "grace.t31@acme.com", partner_id: acme.public_id})
 
     {:ok, %{api_key: key, secret: key_secret}} =
       Identity.create_api_key(grace, acme.public_id, %{name: "Shop"})
 
-    {:ok, ada} = Identity.register_user(%{email: "ada@example.com"})
+    {:ok, ada} = Identity.register_user(%{email: "ada.t31@example.com"})
     ada = TokenStore.link_member(ada, ada_id)
-    {:ok, roleless} = Identity.register_user(%{email: "nobody@example.com"})
+    {:ok, roleless} = Identity.register_user(%{email: "nobody.t31@example.com"})
 
     %{
       acme: acme.public_id,
@@ -192,7 +194,7 @@ defmodule LoyaltyEngineApi.PartnerScopeTest do
   end
 
   test "[RM_11_14] a user of no partner who is not an operator acts for no partner", ctx do
-    %{wallet_id: demo_wallet} = enrol_member!(%{name: "Bob", email: "bob@example.com"})
+    %{wallet_id: demo_wallet} = enrol_member!(%{name: "Bob", email: "bob.t31@example.com"})
 
     for conn <- [ctx.member_conn, ctx.roleless_conn],
         request <- [

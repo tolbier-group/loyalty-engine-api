@@ -52,8 +52,8 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
 
     currency = String.slice("H#{System.unique_integer([:positive])}", 0, 10)
     {:ok, _program} = Ledger.create_program(partner, %{name: "Hook Points", currency: currency})
-    %{token: token} = user_token!("ada@demo.example", partner_id: partner)
-    %{token: operator} = user_token!("op@demo.example", operator: true)
+    %{token: token} = user_token!("ada.t38@demo.example", partner_id: partner)
+    %{token: operator} = user_token!("op.t38@demo.example", operator: true)
 
     %{partner: partner, currency: currency, token: token, operator: operator}
   end
@@ -143,7 +143,7 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
       assert %{"errors" => [%{"code" => "api_key_not_allowed"}]} =
                json_response(conn, 403, @media_type)
 
-      %{token: nobody} = user_token!("nobody@demo.example", [])
+      %{token: nobody} = user_token!("nobody.t38@demo.example", [])
 
       for conn <- [
             nobody |> bearer() |> get(~p"/api/v1/webhook-endpoint"),
@@ -211,7 +211,7 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
       assert :webhook_event_redelivered in audit_actions(partner)
 
       {:ok, other} = Partners.register(%{name: "Other Hooks Inc"})
-      %{token: other_token} = user_token!("grace@other.example", partner_id: other.public_id)
+      %{token: other_token} = user_token!("grace.t38@other.example", partner_id: other.public_id)
 
       for conn <- [
             other_token |> bearer() |> get(~p"/api/v1/webhook-events/#{event.public_id}"),
@@ -253,7 +253,7 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
     end
 
     test "[RM_10_6] shows the event of a completed import", %{token: token, partner: partner} do
-      %{user: user} = user_token!("importer@demo.example", partner_id: partner)
+      %{user: user} = user_token!("importer.t38@demo.example", partner_id: partner)
       file = ~s({"record":"customer","customerReference":"C-1"})
       {:ok, rows} = Imports.read_file(file)
       {:ok, import} = Imports.accept_file(partner, rows, {:user, user.public_id})

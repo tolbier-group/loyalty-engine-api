@@ -44,7 +44,10 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
 
   defp ada(changes \\ %{}),
     do:
-      apply_customer("C-1", Map.merge(%{"name" => "Ada", "email" => "ada@example.com"}, changes))
+      apply_customer(
+        "C-1",
+        Map.merge(%{"name" => "Ada", "email" => "ada.t09@example.com"}, changes)
+      )
 
   defp enrolments do
     {:ok, %{entries: entries}} = Members.list_members(Partners.demo_partner_id(), %{})
@@ -55,15 +58,15 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
     assert ada() == :applied
     assert ada() == :applied
 
-    assert enrolments() == [{"C-1", "Ada", "ada@example.com"}]
+    assert enrolments() == [{"C-1", "Ada", "ada.t09@example.com"}]
     assert SqlConstraints.count("ledger.wallets") == 1
   end
 
   test "[RM_10_3] changes only the name of a known customer" do
     :applied = ada()
 
-    assert ada(%{"name" => "Ada Lovelace", "email" => " ADA@example.com "}) == :applied
-    assert enrolments() == [{"C-1", "Ada Lovelace", "ada@example.com"}]
+    assert ada(%{"name" => "Ada Lovelace", "email" => " ADA.t09@example.com "}) == :applied
+    assert enrolments() == [{"C-1", "Ada Lovelace", "ada.t09@example.com"}]
   end
 
   test "[RM_10_3] a missing or blank name or email changes nothing of a known customer" do
@@ -73,20 +76,22 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
       assert ada(%{"name" => blank, "email" => blank}) == :applied
     end
 
-    assert enrolments() == [{"C-1", "Ada", "ada@example.com"}]
+    assert enrolments() == [{"C-1", "Ada", "ada.t09@example.com"}]
   end
 
   test "[RM_10_3] fails a known customer with another email, and keeps their name" do
     :applied = ada()
 
-    assert ada(%{"name" => "Eve", "email" => "eve@example.com"}) == {:failed, "email_mismatch"}
-    assert enrolments() == [{"C-1", "Ada", "ada@example.com"}]
+    assert ada(%{"name" => "Eve", "email" => "eve.t09@example.com"}) ==
+             {:failed, "email_mismatch"}
+
+    assert enrolments() == [{"C-1", "Ada", "ada.t09@example.com"}]
   end
 
   test "[RM_10_3] fails a customer whose email another reference of the partner has" do
     :applied = ada()
 
-    assert apply_customer("C-2", %{"name" => "Ada", "email" => "ada@example.com"}) ==
+    assert apply_customer("C-2", %{"name" => "Ada", "email" => "ada.t09@example.com"}) ==
              {:failed, "already_enrolled"}
   end
 
@@ -97,7 +102,7 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
 
     assert apply_customer(String.duplicate("x", 101), %{
              "name" => "Ada",
-             "email" => "ada@example.com"
+             "email" => "ada.t09@example.com"
            }) == {:failed, "customer_reference_too_long"}
 
     :applied = ada()
@@ -139,7 +144,7 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
       :applied = ada()
 
       %{
-        user: SqlConstraints.insert_user!("importer@example.com"),
+        user: SqlConstraints.insert_user!("importer.t09@example.com"),
         data: %{
           "operation_id" => "op-1",
           "type" => "earn",

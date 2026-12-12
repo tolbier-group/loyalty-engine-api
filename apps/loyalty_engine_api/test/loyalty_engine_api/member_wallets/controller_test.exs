@@ -33,12 +33,12 @@ defmodule LoyaltyEngineApi.MemberWallets.ControllerTest do
     acme = partner_with_program!("Acme", "Acme Points", "ACME")
     globex = partner_with_program!("Globex", "Globex Miles", "GLX")
 
-    ada = %{name: "Ada", email: "ada@example.com"}
+    ada = %{name: "Ada", email: "ada.t26@example.com"}
     %{member_id: ada_id, wallet_id: ada_wallet} = enrol_member!(ada, acme.public_id)
     enrol_member!(Map.put(ada, :customer_reference, "G-1"), globex.public_id)
 
     %{member_id: lin_id, wallet_id: lin_wallet} =
-      enrol_member!(%{name: "Lin", email: "lin@example.com"}, acme.public_id)
+      enrol_member!(%{name: "Lin", email: "lin.t26@example.com"}, acme.public_id)
 
     {:ok, _earned} = move(:earn_points, acme, ada_wallet, "ACME", 50, "e-1")
     {:ok, redeemed} = move(:redeem_points, acme, ada_wallet, "ACME", 20, "r-1")
@@ -80,7 +80,7 @@ defmodule LoyaltyEngineApi.MemberWallets.ControllerTest do
 
   # A member's user, linked as their sign-in links them (D67).
   defp member_user!(member_id) do
-    {:ok, user} = Identity.register_user(%{email: "ada@example.com"})
+    {:ok, user} = Identity.register_user(%{email: "ada.t26@example.com"})
     TokenStore.link_member(user, member_id)
   end
 
@@ -147,7 +147,7 @@ defmodule LoyaltyEngineApi.MemberWallets.ControllerTest do
   end
 
   test "[RM_9_2] answers 403 to a user who is not a member, and 401 without credentials" do
-    {:ok, user} = Identity.register_user(%{email: "op@example.com", operator: true})
+    {:ok, user} = Identity.register_user(%{email: "op.t26@example.com", operator: true})
     {:ok, %{secret: secret}} = Identity.create_personal_token(user, %{name: "tests"})
     conn = put_req_header(build_conn(), "authorization", "Bearer " <> secret)
 
@@ -170,7 +170,7 @@ defmodule LoyaltyEngineApi.MemberWallets.ControllerTest do
     initech = partner_with_program!("Initech", "Initech Points", "INI")
 
     enrol_member!(
-      %{name: "Ada", email: "ada@example.com", customer_reference: "I-1"},
+      %{name: "Ada", email: "ada.t26@example.com", customer_reference: "I-1"},
       initech.public_id
     )
 

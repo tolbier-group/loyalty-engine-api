@@ -32,8 +32,8 @@ defmodule LoyaltyEngineApi.ApiKeys.ControllerTest do
     {:ok, _program} =
       Ledger.create_program(partner.public_id, %{name: "Keys Points", currency: "KEYS"})
 
-    %{token: token} = user_token!("ada@keys.example", partner_id: partner.public_id)
-    %{token: operator} = user_token!("op@keys.example", operator: true)
+    %{token: token} = user_token!("ada.t22@keys.example", partner_id: partner.public_id)
+    %{token: operator} = user_token!("op.t22@keys.example", operator: true)
 
     %{token: token, operator: operator, partner: partner.public_id}
   end
@@ -115,7 +115,7 @@ defmodule LoyaltyEngineApi.ApiKeys.ControllerTest do
 
   test "[RM_7_8] revokes only the partner's keys", %{token: token} do
     {:ok, other} = Partners.register(%{name: "Other Keys Inc"})
-    %{token: other_token} = user_token!("grace@other.example", partner_id: other.public_id)
+    %{token: other_token} = user_token!("grace.t22@other.example", partner_id: other.public_id)
 
     %{"data" => %{"id" => id}} =
       other_token |> bearer() |> create_key() |> json_response(201, @media_type)
@@ -132,7 +132,7 @@ defmodule LoyaltyEngineApi.ApiKeys.ControllerTest do
     assert [%{"code" => "required", "source" => %{"pointer" => "/data/attributes/name"}}] =
              json_response(conn, 422, @media_type)["errors"]
 
-    {:ok, user} = Identity.register_user(%{email: "lin@keys.example"})
+    {:ok, user} = Identity.register_user(%{email: "lin.t22@keys.example"})
     {secret, hash} = Identity.UserToken.generate()
     :ok = TokenStore.insert_session(user, hash)
 
@@ -168,7 +168,7 @@ defmodule LoyaltyEngineApi.ApiKeys.ControllerTest do
              |> get(~p"/api/v1/api-keys")
              |> json_response(200, @media_type)
 
-    %{token: nobody} = user_token!("nobody@keys.example", [])
+    %{token: nobody} = user_token!("nobody.t22@keys.example", [])
 
     for conn <- [
           nobody |> bearer() |> get(~p"/api/v1/api-keys"),

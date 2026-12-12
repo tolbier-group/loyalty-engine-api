@@ -37,7 +37,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
     {:ok, _program} =
       Ledger.create_program(acme.public_id, %{name: "Acme Points", currency: "ACME"})
 
-    attrs = %{name: "Ada", email: "ada@example.com"}
+    attrs = %{name: "Ada", email: "ada.t29@example.com"}
 
     %{member_id: member_id, wallet_id: wallet_id} =
       enrol_member!(Map.put(attrs, :customer_reference, "A-1"), acme.public_id)
@@ -56,7 +56,9 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
   end
 
   defp partner_user(%{conn: conn, acme: acme}) do
-    {:ok, user} = Identity.register_user(%{email: "grace@acme.com", partner_id: acme.public_id})
+    {:ok, user} =
+      Identity.register_user(%{email: "grace.t29@acme.com", partner_id: acme.public_id})
+
     {:ok, %{secret: secret}} = Identity.create_personal_token(user, %{name: "tests"})
     {:ok, %{secret: key}} = Identity.create_api_key(user, user.partner_id, %{name: "tests"})
 
@@ -149,7 +151,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
       body = conn |> json_response(200, @media_type)
 
       assert %{"meta" => %{"total" => 1}, "data" => [member]} = body
-      assert %{"id" => ^member_id, "attributes" => %{"email" => "ada@example.com"}} = member
+      assert %{"id" => ^member_id, "attributes" => %{"email" => "ada.t29@example.com"}} = member
 
       assert member["attributes"]["enrolments"]
              |> Enum.map(&{&1["partnerName"], &1["customerReference"]})
@@ -188,7 +190,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
       "name" => "Globex",
       "programName" => "Globex Miles",
       "currency" => "GLOB",
-      "userEmail" => "hank@globex.com"
+      "userEmail" => "hank.t29@globex.com"
     }
 
     test "[RM_7_13] is for operators only", %{conn: conn} = context do
@@ -225,8 +227,8 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
 
       assert get_resp_header(conn, "location") == ["/api/v1/operator/partners/#{id}"]
 
-      assert_received {:invitation, "hank@globex.com", "https://app.test/sign-in#token=" <> token,
-                       "Globex"}
+      assert_received {:invitation, "hank.t29@globex.com",
+                       "https://app.test/sign-in#token=" <> token, "Globex"}
 
       assert {:ok, %{user: %{partner_id: ^id}}} = Identity.sign_in(token)
     end
@@ -234,7 +236,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
     test "[RM_7_13] rejects invalid and taken values, and creates nothing", context do
       %{conn: conn} = sign_in_operator(context)
       expect(SignInLinkSenderMock, :deliver_invitation, 0, fn _to, _link, _partner -> :ok end)
-      {:ok, _user} = Identity.register_user(%{email: "taken@example.com"})
+      {:ok, _user} = Identity.register_user(%{email: "taken.t29@example.com"})
 
       assert %{"errors" => [%{"source" => %{"pointer" => "/data/attributes/name"}}]} =
                conn |> onboard(%{@onboarding | "name" => ""}) |> json_response(422, @media_type)
@@ -242,7 +244,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
       for {attribute, taken} <- [
             {"name", "Acme"},
             {"currency", "ACME"},
-            {"userEmail", "taken@example.com"}
+            {"userEmail", "taken.t29@example.com"}
           ] do
         body =
           conn |> onboard(%{@onboarding | attribute => taken}) |> json_response(422, @media_type)
@@ -307,7 +309,10 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
     setup :sign_in_operator
 
     setup %{acme: acme} do
-      for {reference, email} <- [{"A-2", "Ada.Byron@example.com"}, {"A-3", "grace@example.com"}],
+      for {reference, email} <- [
+            {"A-2", "Ada.Byron.t29@example.com"},
+            {"A-3", "grace.t29@example.com"}
+          ],
           do:
             enrol_member!(
               %{customer_reference: reference, name: "M", email: email},
@@ -360,9 +365,9 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
         Ledger.create_program(globex.public_id, %{name: "Globex", currency: "GLOB"})
 
       for {partner, reference, email} <- [
-            {acme, "A-2", "ada.byron@example.com"},
-            {acme, "A-3", "grace@example.com"},
-            {globex, "G-1", "ada.king@example.com"}
+            {acme, "A-2", "ada.byron.t29@example.com"},
+            {acme, "A-3", "grace.t29@example.com"},
+            {globex, "G-1", "ada.king.t29@example.com"}
           ],
           do:
             enrol_member!(
@@ -377,7 +382,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
          %{conn: conn, acme: acme, globex: globex} do
       assert %{
                "meta" => %{"total" => 1},
-               "data" => [%{"attributes" => %{"email" => "ada.king@example.com"}}]
+               "data" => [%{"attributes" => %{"email" => "ada.king.t29@example.com"}}]
              } =
                conn
                |> get(~p"/api/v1/operator/members?filter[partner]=#{globex.public_id}")
@@ -392,7 +397,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
 
       assert %{
                "meta" => %{"total" => 1},
-               "data" => [%{"attributes" => %{"email" => "ada.byron@example.com"}}]
+               "data" => [%{"attributes" => %{"email" => "ada.byron.t29@example.com"}}]
              } = body
 
       assert body["links"]["first"] =~ "filter[email]=BYRON&filter[partner]=#{acme.public_id}&"

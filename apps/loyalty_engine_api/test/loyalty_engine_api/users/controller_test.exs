@@ -17,7 +17,7 @@ defmodule LoyaltyEngineApi.Users.ControllerTest do
     stub_with_adapter(TokenStore)
     stub_with_adapter(LoyaltyEngine.Members.Adapters.Ecto.MemberStore)
     stub_with_adapter(LoyaltyEngine.Bridges.MemberIdentities)
-    {:ok, user} = Identity.register_user(%{email: "ada@example.com"})
+    {:ok, user} = Identity.register_user(%{email: "ada.t36@example.com"})
     {:ok, %{user: ^user, session_token: session}} = sign_in_directly(user)
     {:ok, user: user, session: session}
   end
@@ -65,7 +65,7 @@ defmodule LoyaltyEngineApi.Users.ControllerTest do
       assert data == %{
                "type" => "users",
                "id" => user.public_id,
-               "attributes" => %{"email" => "ada@example.com", "roles" => []},
+               "attributes" => %{"email" => "ada.t36@example.com", "roles" => []},
                "links" => %{"self" => "/api/v1/me"}
              }
 
@@ -122,7 +122,7 @@ defmodule LoyaltyEngineApi.Users.ControllerTest do
     end
 
     test "[RM_7_5] a bearer token manages tokens without a CSRF token" do
-      {:ok, user} = Identity.register_user(%{email: "grace@example.com"})
+      {:ok, user} = Identity.register_user(%{email: "grace.t36@example.com"})
       {:ok, %{secret: secret}} = Identity.create_personal_token(user, %{name: "CLI"})
 
       created = create_token(with_bearer(secret), "httpyac")
@@ -135,7 +135,7 @@ defmodule LoyaltyEngineApi.Users.ControllerTest do
 
     test "[RM_7_5] revokes a token of the user, and answers 404 for any other",
          %{session: session} do
-      {:ok, grace} = Identity.register_user(%{email: "grace@example.com"})
+      {:ok, grace} = Identity.register_user(%{email: "grace.t36@example.com"})
       {:ok, %{token: other}} = Identity.create_personal_token(grace, %{name: "CLI"})
 
       conn =
@@ -214,7 +214,7 @@ defmodule LoyaltyEngineApi.Users.ControllerTest do
     end
 
     test "[RM_11_4] an expired token answers 401" do
-      {:ok, user} = Identity.register_user(%{email: "grace@example.com"})
+      {:ok, user} = Identity.register_user(%{email: "grace.t36@example.com"})
 
       {:ok, %{token: token, secret: secret}} =
         Identity.create_personal_token(user, %{name: "CLI"})

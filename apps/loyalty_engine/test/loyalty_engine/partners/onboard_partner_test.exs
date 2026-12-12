@@ -35,7 +35,7 @@ defmodule LoyaltyEngine.Partners.OnboardPartnerTest do
     name: "Acme",
     program_name: "Acme Points",
     currency: "ACME",
-    user_email: "grace@acme.com"
+    user_email: "grace.t19@acme.com"
   }
 
   test "[RM_7_13] creates the partner, its first program, and its first user, and invites them" do
@@ -51,8 +51,8 @@ defmodule LoyaltyEngine.Partners.OnboardPartnerTest do
     assert Identity.roles(user) == [:partner_user]
     assert user.partner_id == partner.public_id
 
-    assert_received {:invitation, "grace@acme.com", "https://app.test/sign-in#token=" <> token,
-                     "Acme"}
+    assert_received {:invitation, "grace.t19@acme.com",
+                     "https://app.test/sign-in#token=" <> token, "Acme"}
 
     assert {:ok, %{user: ^user}} = Identity.sign_in(token)
   end
@@ -67,14 +67,17 @@ defmodule LoyaltyEngine.Partners.OnboardPartnerTest do
   test "[RM_7_13] creates the user without inviting them when asked" do
     expect(SignInLinkSenderMock, :deliver_invitation, 0, fn _to, _link, _partner -> :ok end)
 
-    assert {:ok, %{user: %{email: "grace@acme.com"}}} = Partners.onboard(@attrs, invite: false)
+    assert {:ok, %{user: %{email: "grace.t19@acme.com"}}} =
+             Partners.onboard(@attrs, invite: false)
   end
 
   test "[RM_7_13] creates nothing and invites nobody when a part is rejected" do
     expect(SignInLinkSenderMock, :deliver_invitation, 0, fn _to, _link, _partner -> :ok end)
-    {:ok, _user} = Identity.register_user(%{email: "taken@example.com"})
+    {:ok, _user} = Identity.register_user(%{email: "taken.t19@example.com"})
 
-    assert Partners.onboard(%{@attrs | user_email: "taken@example.com"}) == {:error, :email_taken}
+    assert Partners.onboard(%{@attrs | user_email: "taken.t19@example.com"}) ==
+             {:error, :email_taken}
+
     assert Partners.onboard(%{@attrs | currency: "DEMO"}) == {:error, :currency_taken}
     assert Partners.onboard(%{@attrs | name: "Demo partner"}) == {:error, :name_taken}
 

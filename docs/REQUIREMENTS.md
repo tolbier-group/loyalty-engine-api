@@ -534,7 +534,7 @@ with a step for each improvement that the review finds.
   without one, made before step 7.17, with the imports and transactions they
   recorded and what depends on them, adjusting the member balances, and make
   `created_by_user_id` not null. Amend D52, D29, and D58.
-- [ ] **11.6** Stop async tests from deadlocking on the unique index of the
+- [x] **11.6** Stop async tests from deadlocking on the unique index of the
   users' emails: tests that run at once register the same emails, such as
   `ada@acme.com` and `op@example.com`, in different orders. Give each test its
   own emails.

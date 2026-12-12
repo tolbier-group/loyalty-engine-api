@@ -30,8 +30,8 @@ defmodule LoyaltyEngineApi.PartnerUsers.ControllerTest do
     %{
       acme: acme,
       globex: globex,
-      ada: user_token!("ada@acme.com", partner_id: acme.public_id),
-      operator: user_token!("op@example.com", operator: true)
+      ada: user_token!("ada.t32@acme.com", partner_id: acme.public_id),
+      operator: user_token!("op.t32@example.com", operator: true)
     }
   end
 
@@ -65,17 +65,17 @@ defmodule LoyaltyEngineApi.PartnerUsers.ControllerTest do
        %{ada: ada, acme: acme, operator: operator} do
     expect_invitation()
 
-    conn = ada |> bearer() |> invite("lin@acme.com")
+    conn = ada |> bearer() |> invite("lin.t32@acme.com")
 
     assert %{
              "data" => %{
                "type" => "users",
                "id" => id,
-               "attributes" => %{"email" => "lin@acme.com", "roles" => ["partner_user"]}
+               "attributes" => %{"email" => "lin.t32@acme.com", "roles" => ["partner_user"]}
              }
            } = document(conn, 201)
 
-    assert_received {:invitation, "lin@acme.com", "https://app.test/sign-in#token=" <> token,
+    assert_received {:invitation, "lin.t32@acme.com", "https://app.test/sign-in#token=" <> token,
                      "Acme"}
 
     assert {:ok, %{user: user}} = Identity.sign_in(token)
@@ -88,7 +88,7 @@ defmodule LoyaltyEngineApi.PartnerUsers.ControllerTest do
              "action" => "user_invited",
              "partner" => %{"id" => acme_id},
              "subject" => %{"type" => "users", "id" => ^id},
-             "details" => %{"email" => "lin@acme.com"}
+             "details" => %{"email" => "lin.t32@acme.com"}
            } = entry["attributes"]
 
     assert acme_id == acme.public_id
@@ -102,10 +102,10 @@ defmodule LoyaltyEngineApi.PartnerUsers.ControllerTest do
       operator
       |> bearer()
       |> put_req_header("x-partner-id", globex.public_id)
-      |> invite("kim@globex.com")
+      |> invite("kim.t32@globex.com")
 
     assert document(conn, 201)
-    assert_received {:invitation, "kim@globex.com", _link, "Globex"}
+    assert_received {:invitation, "kim.t32@globex.com", _link, "Globex"}
   end
 
   test "[RM_7_14] rejects an invalid or taken email, a user of no partner, and an API key",
@@ -116,12 +116,12 @@ defmodule LoyaltyEngineApi.PartnerUsers.ControllerTest do
     assert pointer == "/data/attributes/email"
 
     assert %{"errors" => [%{"code" => "taken"}]} =
-             ada |> bearer() |> invite("ada@acme.com") |> document(422)
+             ada |> bearer() |> invite("ada.t32@acme.com") |> document(422)
 
-    nobody = user_token!("nobody@example.com", [])
+    nobody = user_token!("nobody.t32@example.com", [])
 
     assert %{"errors" => [%{"code" => "partner_user_required"}]} =
-             nobody |> bearer() |> invite("lin@acme.com") |> document(403)
+             nobody |> bearer() |> invite("lin.t32@acme.com") |> document(403)
 
     %{"data" => %{"attributes" => %{"key" => key}}} =
       ada
@@ -134,7 +134,7 @@ defmodule LoyaltyEngineApi.PartnerUsers.ControllerTest do
       |> document(201)
 
     assert %{"errors" => [%{"code" => "api_key_not_allowed"}]} =
-             key |> bearer() |> invite("lin@acme.com") |> document(403)
+             key |> bearer() |> invite("lin.t32@acme.com") |> document(403)
   end
 
   defp document(conn, status) do
@@ -146,25 +146,27 @@ defmodule LoyaltyEngineApi.PartnerUsers.ControllerTest do
 
   test "[RM_7_24] lists the partner's users, oldest first, to its users and operators",
        %{ada: ada, operator: operator, acme: acme, globex: globex} do
-    {:ok, _lin} = Identity.register_user(%{email: "lin@acme.com", partner_id: acme.public_id})
-    {:ok, _kim} = Identity.register_user(%{email: "kim@globex.com", partner_id: globex.public_id})
+    {:ok, _lin} = Identity.register_user(%{email: "lin.t32@acme.com", partner_id: acme.public_id})
+
+    {:ok, _kim} =
+      Identity.register_user(%{email: "kim.t32@globex.com", partner_id: globex.public_id})
 
     emails = fn conn ->
       for user <- document(conn, 200)["data"], do: user["attributes"]["email"]
     end
 
     assert ada |> bearer() |> get(~p"/api/v1/users") |> emails.() == [
-             "ada@acme.com",
-             "lin@acme.com"
+             "ada.t32@acme.com",
+             "lin.t32@acme.com"
            ]
 
     assert operator
            |> bearer()
            |> put_req_header("x-partner-id", globex.public_id)
            |> get(~p"/api/v1/users")
-           |> emails.() == ["kim@globex.com"]
+           |> emails.() == ["kim.t32@globex.com"]
 
-    nobody = user_token!("nobody@example.com", [])
+    nobody = user_token!("nobody.t32@example.com", [])
 
     assert %{"errors" => [%{"code" => "partner_user_required"}]} =
              nobody |> bearer() |> get(~p"/api/v1/users") |> document(403)

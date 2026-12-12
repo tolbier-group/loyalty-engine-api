@@ -35,10 +35,10 @@ defmodule LoyaltyEngineApi.MemberEmails.ControllerTest do
     globex = partner_with_program!("Globex", "Globex Miles", "GLX")
 
     %{member_id: home_id, wallet_id: home_wallet} =
-      enrol_member!(%{name: "Ada", email: "ada@home.example"}, acme.public_id)
+      enrol_member!(%{name: "Ada", email: "ada.t25@home.example"}, acme.public_id)
 
     %{wallet_id: work_wallet} =
-      enrol_member!(%{name: "Ada L.", email: "ada@work.example"}, globex.public_id)
+      enrol_member!(%{name: "Ada L.", email: "ada.t25@work.example"}, globex.public_id)
 
     {:ok, _earned} = earn(acme, home_wallet, "ACME", 50, "e-1")
     {:ok, _miles} = earn(globex, work_wallet, "GLX", 7, "e-2")
@@ -66,7 +66,7 @@ defmodule LoyaltyEngineApi.MemberEmails.ControllerTest do
 
   # A member's user, linked as their sign-in links them (D67), with a token.
   defp member_conn(member_id) do
-    {:ok, user} = Identity.register_user(%{email: "ada@home.example"})
+    {:ok, user} = Identity.register_user(%{email: "ada.t25@home.example"})
     TokenStore.link_member(user, member_id)
     {:ok, %{secret: secret}} = Identity.create_personal_token(user, %{name: "tests"})
     put_req_header(build_conn(), "authorization", "Bearer " <> secret)
@@ -107,9 +107,9 @@ defmodule LoyaltyEngineApi.MemberEmails.ControllerTest do
 
     assert currencies(conn) == ["ACME"]
 
-    response = add_email(conn, "ada@work.example")
+    response = add_email(conn, "ada.t25@work.example")
     assert %{"meta" => %{"message" => _sent}} = json_response(response, 202, @media_type)
-    assert_received {:verification, "ada@work.example", link}
+    assert_received {:verification, "ada.t25@work.example", link}
     "https://app.test/verify-email#token=" <> token = link
 
     assert verify(token).status == 204
@@ -127,12 +127,12 @@ defmodule LoyaltyEngineApi.MemberEmails.ControllerTest do
     assert [%{"code" => "invalid_format", "source" => %{"pointer" => "/data/attributes/email"}}] =
              json_response(add_email(conn, "ada"), 422, @media_type)["errors"]
 
-    {:ok, user} = Identity.register_user(%{email: "op@example.com", operator: true})
+    {:ok, user} = Identity.register_user(%{email: "op.t25@example.com", operator: true})
     {:ok, %{secret: secret}} = Identity.create_personal_token(user, %{name: "tests"})
     operator = put_req_header(build_conn(), "authorization", "Bearer " <> secret)
 
     assert [%{"code" => "member_required"}] =
-             json_response(add_email(operator, "op@work.example"), 403, @media_type)["errors"]
+             json_response(add_email(operator, "op.t25@work.example"), 403, @media_type)["errors"]
   end
 
   test "[RM_9_9] answers 429 after 5 requests for an email in an hour", %{member_conn: conn} do

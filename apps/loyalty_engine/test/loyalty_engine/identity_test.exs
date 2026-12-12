@@ -44,17 +44,17 @@ defmodule LoyaltyEngine.IdentityTest do
   end
 
   test "[RM_7_5] registers a user, and an operator has the operator role" do
-    assert {:ok, user} = Identity.register_user(%{email: "ada@example.com", operator: true})
+    assert {:ok, user} = Identity.register_user(%{email: "ada.t08@example.com", operator: true})
     assert Identity.roles(user) == [:operator]
 
-    assert Identity.register_user(%{email: "ADA@example.com"}) == {:error, :email_taken}
+    assert Identity.register_user(%{email: "ADA.t08@example.com"}) == {:error, :email_taken}
 
     assert Identity.register_user(%{email: "ada"}) ==
              {:error, {:invalid, %{email: :invalid_format}}}
   end
 
   test "[RM_7_5] emails a sign-in link to a known user, at their stored email" do
-    {:ok, _user} = Identity.register_user(%{email: "ada@example.com"})
+    {:ok, _user} = Identity.register_user(%{email: "ada.t08@example.com"})
     test = self()
 
     expect(SignInLinkSenderMock, :deliver, fn to, _link ->
@@ -62,22 +62,22 @@ defmodule LoyaltyEngine.IdentityTest do
       :ok
     end)
 
-    assert Identity.request_sign_in_link(" ADA@example.com ") == :ok
-    assert_received {:to, "ada@example.com"}
+    assert Identity.request_sign_in_link(" ADA.t08@example.com ") == :ok
+    assert_received {:to, "ada.t08@example.com"}
   end
 
   test "[RM_7_5] answers the same for an unknown email and sends nothing" do
     expect(SignInLinkSenderMock, :deliver, 0, fn _to, _link -> :ok end)
 
-    assert Identity.request_sign_in_link("nobody@example.com") == :ok
+    assert Identity.request_sign_in_link("nobody.t08@example.com") == :ok
   end
 
   test "[RM_7_5] answers the same when the email cannot be sent" do
-    {:ok, _user} = Identity.register_user(%{email: "ada@example.com"})
+    {:ok, _user} = Identity.register_user(%{email: "ada.t08@example.com"})
     expect(SignInLinkSenderMock, :deliver, fn _to, _link -> {:error, :unavailable} end)
 
     assert ExUnit.CaptureLog.capture_log(fn ->
-             assert Identity.request_sign_in_link("ada@example.com") == :ok
+             assert Identity.request_sign_in_link("ada.t08@example.com") == :ok
            end) =~ "sign-in link"
   end
 
@@ -88,8 +88,8 @@ defmodule LoyaltyEngine.IdentityTest do
   end
 
   test "[RM_7_5] does not sign in with an unknown token, nor authenticate a link token" do
-    {:ok, _user} = Identity.register_user(%{email: "ada@example.com"})
-    token = emailed_token("ada@example.com")
+    {:ok, _user} = Identity.register_user(%{email: "ada.t08@example.com"})
+    token = emailed_token("ada.t08@example.com")
 
     assert Identity.authenticate(:session, token) == {:error, :unauthenticated}
     assert Identity.sign_in("unknown") == {:error, :invalid_link}
@@ -97,7 +97,7 @@ defmodule LoyaltyEngine.IdentityTest do
   end
 
   test "[RM_7_5] creates, lists, authenticates, and revokes personal tokens" do
-    {:ok, user} = Identity.register_user(%{email: "ada@example.com"})
+    {:ok, user} = Identity.register_user(%{email: "ada.t08@example.com"})
 
     assert {:ok, %{token: token, secret: "le_pat_" <> _ = secret}} =
              Identity.create_personal_token(user, %{name: " CLI "})
@@ -114,7 +114,7 @@ defmodule LoyaltyEngine.IdentityTest do
   end
 
   test "[RM_7_5] a personal token needs a name of at most 100 characters" do
-    {:ok, user} = Identity.register_user(%{email: "ada@example.com"})
+    {:ok, user} = Identity.register_user(%{email: "ada.t08@example.com"})
 
     assert Identity.create_personal_token(user, %{}) == {:error, {:invalid, %{name: :required}}}
 
@@ -124,7 +124,7 @@ defmodule LoyaltyEngine.IdentityTest do
 
   test "[RM_7_13] invites a user with a link that signs them in once, for 7 days" do
     test = self()
-    {:ok, user} = Identity.register_user(%{email: "grace@acme.com"})
+    {:ok, user} = Identity.register_user(%{email: "grace.t08@acme.com"})
 
     expect(SignInLinkSenderMock, :deliver_invitation, fn to, link, "Acme" ->
       send(test, {:invitation, to, link})
@@ -132,14 +132,16 @@ defmodule LoyaltyEngine.IdentityTest do
     end)
 
     assert Identity.invite_user(user, "Acme") == :ok
-    assert_received {:invitation, "grace@acme.com", "https://app.test/sign-in#token=" <> token}
+
+    assert_received {:invitation, "grace.t08@acme.com",
+                     "https://app.test/sign-in#token=" <> token}
 
     assert {:ok, %{user: ^user}} = Identity.sign_in(token)
     assert Identity.sign_in(token) == {:error, :invalid_link}
   end
 
   test "[RM_7_13] answers :ok when the invitation cannot be sent" do
-    {:ok, user} = Identity.register_user(%{email: "grace@acme.com"})
+    {:ok, user} = Identity.register_user(%{email: "grace.t08@acme.com"})
 
     expect(SignInLinkSenderMock, :deliver_invitation, fn _to, _link, _partner ->
       {:error, :down}
@@ -154,7 +156,7 @@ defmodule LoyaltyEngine.IdentityTest do
   describe "API keys" do
     setup do
       partner_id = LoyaltyEngine.SqlConstraints.insert_partner!("Identity Keys")
-      {:ok, user} = Identity.register_user(%{email: "ada@acme.com", partner_id: partner_id})
+      {:ok, user} = Identity.register_user(%{email: "ada.t08@acme.com", partner_id: partner_id})
       %{user: user, partner_id: partner_id}
     end
 
@@ -199,8 +201,8 @@ defmodule LoyaltyEngine.IdentityTest do
 
     test "[RM_7_17] an operator manages any partner's keys, and a user only their partner's",
          %{user: user, partner_id: partner_id} do
-      {:ok, operator} = Identity.register_user(%{email: "op@example.com", operator: true})
-      {:ok, nobody} = Identity.register_user(%{email: "nobody@example.com"})
+      {:ok, operator} = Identity.register_user(%{email: "op.t08@example.com", operator: true})
+      {:ok, nobody} = Identity.register_user(%{email: "nobody.t08@example.com"})
 
       assert {:ok, %{api_key: api_key}} =
                Identity.create_api_key(operator, partner_id, %{name: "Shop"})
@@ -228,7 +230,7 @@ defmodule LoyaltyEngine.IdentityTest do
 
     test "[RM_7_17] records who created and who revoked a key",
          %{user: user, partner_id: partner_id} do
-      {:ok, operator} = Identity.register_user(%{email: "op@example.com", operator: true})
+      {:ok, operator} = Identity.register_user(%{email: "op.t08@example.com", operator: true})
 
       {:ok, %{api_key: api_key}} = Identity.create_api_key(operator, partner_id, %{name: "Shop"})
       assert {api_key.created_by_user_id, api_key.revoked_by_user_id} == {operator.public_id, nil}
@@ -270,7 +272,7 @@ defmodule LoyaltyEngine.IdentityTest do
                allowed_ips: ["x"]
              }) == {:error, {:invalid, %{allowed_ips: :invalid_format}}}
 
-      {:ok, nobody} = Identity.register_user(%{email: "nobody@example.com"})
+      {:ok, nobody} = Identity.register_user(%{email: "nobody.t08@example.com"})
 
       assert Identity.set_api_key_allowed_ips(nobody, partner_id, api_key.public_id, %{
                allowed_ips: []
@@ -290,11 +292,11 @@ defmodule LoyaltyEngine.IdentityTest do
   test "[RM_7_24] lists a partner's users for its users and operators only" do
     partner = LoyaltyEngine.SqlConstraints.insert_partner!("Users Inc")
     other = LoyaltyEngine.SqlConstraints.insert_partner!("Others Inc")
-    {:ok, ada} = Identity.register_user(%{email: "ada@users.example", partner_id: partner})
-    {:ok, lin} = Identity.register_user(%{email: "lin@users.example", partner_id: partner})
-    {:ok, kim} = Identity.register_user(%{email: "kim@others.example", partner_id: other})
-    {:ok, operator} = Identity.register_user(%{email: "op@example.com", operator: true})
-    {:ok, nobody} = Identity.register_user(%{email: "nobody@example.com"})
+    {:ok, ada} = Identity.register_user(%{email: "ada.t08@users.example", partner_id: partner})
+    {:ok, lin} = Identity.register_user(%{email: "lin.t08@users.example", partner_id: partner})
+    {:ok, kim} = Identity.register_user(%{email: "kim.t08@others.example", partner_id: other})
+    {:ok, operator} = Identity.register_user(%{email: "op.t08@example.com", operator: true})
+    {:ok, nobody} = Identity.register_user(%{email: "nobody.t08@example.com"})
 
     for viewer <- [ada, operator] do
       assert Identity.list_partner_users(viewer, partner) == {:ok, [ada, lin]}
@@ -306,8 +308,8 @@ defmodule LoyaltyEngine.IdentityTest do
   end
 
   test "[RM_8_20] signs in once with the emailed token, recording when, and authenticates the session" do
-    {:ok, user} = Identity.register_user(%{email: "ada@example.com"})
-    token = emailed_token("ada@example.com")
+    {:ok, user} = Identity.register_user(%{email: "ada.t08@example.com"})
+    token = emailed_token("ada.t08@example.com")
 
     assert {:ok, %{user: ^user, session_token: session}} = Identity.sign_in(token)
     assert Identity.sign_in(token) == {:error, :invalid_link}
@@ -321,7 +323,7 @@ defmodule LoyaltyEngine.IdentityTest do
 
   describe "operators" do
     setup do
-      {:ok, operator} = Identity.register_user(%{email: "op@example.com", operator: true})
+      {:ok, operator} = Identity.register_user(%{email: "op.t08@example.com", operator: true})
       %{operator: operator}
     end
 
@@ -343,14 +345,15 @@ defmodule LoyaltyEngine.IdentityTest do
          %{operator: operator} do
       expect_operator_invitation()
 
-      assert {:ok, grace} = Identity.invite_operator(operator, %{email: " grace@example.com "})
+      assert {:ok, grace} =
+               Identity.invite_operator(operator, %{email: " grace.t08@example.com "})
 
       assert {grace.email, Identity.roles(grace), grace.last_signed_in_at} ==
-               {"grace@example.com", [:operator], nil}
+               {"grace.t08@example.com", [:operator], nil}
 
       assert {:ok, [^operator, ^grace]} = Identity.list_operators(operator)
 
-      assert {:ok, %{user: _grace}} = Identity.sign_in(invited_token("grace@example.com"))
+      assert {:ok, %{user: _grace}} = Identity.sign_in(invited_token("grace.t08@example.com"))
 
       assert {:ok, [_operator, %{last_signed_in_at: %DateTime{}}]} =
                Identity.list_operators(operator)
@@ -359,27 +362,29 @@ defmodule LoyaltyEngine.IdentityTest do
     test "[RM_8_20] rejects an invalid email, a partner user's or an operator's, and a non-operator",
          %{operator: operator} do
       partner = LoyaltyEngine.SqlConstraints.insert_partner!("Operators Inc")
-      {:ok, ada} = Identity.register_user(%{email: "ada@ops.example", partner_id: partner})
+      {:ok, ada} = Identity.register_user(%{email: "ada.t08@ops.example", partner_id: partner})
 
       assert Identity.invite_operator(operator, %{email: "nope"}) ==
                {:error, {:invalid, %{email: :invalid_format}}}
 
-      assert Identity.invite_operator(operator, %{email: "ADA@ops.example"}) ==
+      assert Identity.invite_operator(operator, %{email: "ADA.t08@ops.example"}) ==
                {:error, :email_taken}
 
-      assert Identity.invite_operator(operator, %{email: "op@example.com"}) ==
+      assert Identity.invite_operator(operator, %{email: "op.t08@example.com"}) ==
                {:error, :email_taken}
 
-      assert Identity.invite_operator(ada, %{email: "kim@example.com"}) == {:error, :not_allowed}
+      assert Identity.invite_operator(ada, %{email: "kim.t08@example.com"}) ==
+               {:error, :not_allowed}
+
       assert Identity.list_operators(ada) == {:error, :not_allowed}
       assert Identity.revoke_operator(ada, operator.public_id) == {:error, :not_allowed}
     end
 
     test "[RM_8_20] revokes another operator, ending their sessions and tokens, never oneself",
          %{operator: operator} do
-      {:ok, grace} = Identity.register_user(%{email: "grace@example.com", operator: true})
+      {:ok, grace} = Identity.register_user(%{email: "grace.t08@example.com", operator: true})
       {:ok, %{secret: personal}} = Identity.create_personal_token(grace, %{name: "cli"})
-      {:ok, %{session_token: session}} = Identity.sign_in(emailed_token("grace@example.com"))
+      {:ok, %{session_token: session}} = Identity.sign_in(emailed_token("grace.t08@example.com"))
 
       assert Identity.revoke_operator(operator, operator.public_id) == {:error, :self}
       assert {:ok, revoked} = Identity.revoke_operator(operator, grace.public_id)
@@ -395,7 +400,7 @@ defmodule LoyaltyEngine.IdentityTest do
 
     test "[RM_8_20] a revoked operator cannot revoke anyone, so one operator always remains",
          %{operator: operator} do
-      {:ok, grace} = Identity.register_user(%{email: "grace@example.com", operator: true})
+      {:ok, grace} = Identity.register_user(%{email: "grace.t08@example.com", operator: true})
 
       assert {:ok, _revoked} = Identity.revoke_operator(operator, grace.public_id)
       assert Identity.revoke_operator(grace, operator.public_id) == {:error, :not_allowed}
@@ -404,46 +409,46 @@ defmodule LoyaltyEngine.IdentityTest do
 
     test "[RM_8_20] invites a revoked operator again, who is an operator again",
          %{operator: operator} do
-      {:ok, grace} = Identity.register_user(%{email: "grace@example.com", operator: true})
+      {:ok, grace} = Identity.register_user(%{email: "grace.t08@example.com", operator: true})
       {:ok, _revoked} = Identity.revoke_operator(operator, grace.public_id)
       expect_operator_invitation()
 
-      assert {:ok, again} = Identity.invite_operator(operator, %{email: "Grace@example.com"})
+      assert {:ok, again} = Identity.invite_operator(operator, %{email: "Grace.t08@example.com"})
       assert {again.public_id, Identity.roles(again)} == {grace.public_id, [:operator]}
-      assert {:ok, %{user: _grace}} = Identity.sign_in(invited_token("grace@example.com"))
+      assert {:ok, %{user: _grace}} = Identity.sign_in(invited_token("grace.t08@example.com"))
     end
   end
 
   test "[RM_9_3] sends a link to a member without a user, whose sign-in creates their member user" do
-    member_id = SqlConstraints.insert_member!("ana@example.com")
-    token = emailed_token(" ANA@example.com ")
+    member_id = SqlConstraints.insert_member!("ana.t08@example.com")
+    token = emailed_token(" ANA.t08@example.com ")
 
     assert {:ok, %{user: user}} = Identity.sign_in(token)
-    assert user.email == "ana@example.com"
+    assert user.email == "ana.t08@example.com"
     assert Identity.roles(user) == [:member]
     assert Identity.member_ids(user) == [member_id]
   end
 
   test "[RM_9_3] links a member to the user with their email, who gains the member role" do
-    member_id = SqlConstraints.insert_member!("ada@example.com")
-    {:ok, user} = Identity.register_user(%{email: "ADA@example.com", operator: true})
+    member_id = SqlConstraints.insert_member!("ada.t08@example.com")
+    {:ok, user} = Identity.register_user(%{email: "ADA.t08@example.com", operator: true})
     assert Identity.roles(user) == [:operator]
 
     assert {:ok, %{user: signed_in, session_token: session}} =
-             Identity.sign_in(emailed_token("ada@example.com"))
+             Identity.sign_in(emailed_token("ada.t08@example.com"))
 
     assert Identity.roles(signed_in) == [:operator, :member]
     assert {:ok, authenticated} = Identity.authenticate(:session, session)
     assert Identity.member_ids(authenticated) == [member_id]
 
-    {:ok, %{user: again}} = Identity.sign_in(emailed_token("ada@example.com"))
+    {:ok, %{user: again}} = Identity.sign_in(emailed_token("ada.t08@example.com"))
     assert Identity.member_ids(again) == [member_id]
   end
 
   test "[RM_9_3] a user without a member signs in without the member role" do
-    {:ok, _user} = Identity.register_user(%{email: "ada@example.com"})
+    {:ok, _user} = Identity.register_user(%{email: "ada.t08@example.com"})
 
-    assert {:ok, %{user: user}} = Identity.sign_in(emailed_token("ada@example.com"))
+    assert {:ok, %{user: user}} = Identity.sign_in(emailed_token("ada.t08@example.com"))
     assert {Identity.roles(user), Identity.member_ids(user)} == {[], []}
   end
 
@@ -462,11 +467,11 @@ defmodule LoyaltyEngine.IdentityTest do
   end
 
   test "[RM_9_4] verifying another email links the user to its member, once" do
-    ada_id = SqlConstraints.insert_member!("ada@example.com")
-    work_id = SqlConstraints.insert_member!("ada@work.example")
-    {:ok, %{user: user}} = Identity.sign_in(emailed_token("ada@example.com"))
+    ada_id = SqlConstraints.insert_member!("ada.t08@example.com")
+    work_id = SqlConstraints.insert_member!("ada.t08@work.example")
+    {:ok, %{user: user}} = Identity.sign_in(emailed_token("ada.t08@example.com"))
 
-    token = verification_token(user, " ada@work.example ")
+    token = verification_token(user, " ada.t08@work.example ")
 
     assert {:ok, verified} = Identity.verify_email(token)
     assert Identity.member_ids(verified) == [ada_id, work_id]
@@ -475,28 +480,28 @@ defmodule LoyaltyEngine.IdentityTest do
   end
 
   test "[RM_9_4] a member linked to another user is linked to both" do
-    work_id = SqlConstraints.insert_member!("ada@work.example")
-    {:ok, %{user: work_user}} = Identity.sign_in(emailed_token("ada@work.example"))
-    {:ok, user} = Identity.register_user(%{email: "ada@example.com"})
+    work_id = SqlConstraints.insert_member!("ada.t08@work.example")
+    {:ok, %{user: work_user}} = Identity.sign_in(emailed_token("ada.t08@work.example"))
+    {:ok, user} = Identity.register_user(%{email: "ada.t08@example.com"})
 
-    {:ok, verified} = Identity.verify_email(verification_token(user, "ada@work.example"))
+    {:ok, verified} = Identity.verify_email(verification_token(user, "ada.t08@work.example"))
 
     assert Identity.member_ids(verified) == [work_id]
-    {:ok, %{user: work_again}} = Identity.sign_in(emailed_token("ada@work.example"))
+    {:ok, %{user: work_again}} = Identity.sign_in(emailed_token("ada.t08@work.example"))
     assert Identity.member_ids(work_again) == [work_id]
     assert work_again.id == work_user.id
   end
 
   test "[RM_9_4] verifying an email without a member links nothing" do
-    {:ok, user} = Identity.register_user(%{email: "ada@example.com"})
+    {:ok, user} = Identity.register_user(%{email: "ada.t08@example.com"})
 
-    {:ok, verified} = Identity.verify_email(verification_token(user, "nobody@example.com"))
+    {:ok, verified} = Identity.verify_email(verification_token(user, "nobody.t08@example.com"))
 
     assert Identity.member_ids(verified) == []
   end
 
   test "[RM_9_4] requires a valid email, and answers the same when it cannot be sent" do
-    {:ok, user} = Identity.register_user(%{email: "ada@example.com"})
+    {:ok, user} = Identity.register_user(%{email: "ada.t08@example.com"})
 
     assert Identity.add_email(user, " ") == {:error, {:invalid, %{email: :required}}}
     assert Identity.add_email(user, nil) == {:error, {:invalid, %{email: :required}}}
@@ -507,49 +512,49 @@ defmodule LoyaltyEngine.IdentityTest do
     end)
 
     assert ExUnit.CaptureLog.capture_log(fn ->
-             assert Identity.add_email(user, "ada@work.example") == :ok
+             assert Identity.add_email(user, "ada.t08@work.example") == :ok
            end) =~ "email verification"
   end
 
   test "[RM_9_5] a repeat sign-in neither inserts nor reloads the member link" do
-    member_id = SqlConstraints.insert_member!("ada@example.com")
-    {:ok, %{user: user}} = Identity.sign_in(emailed_token("ada@example.com"))
+    member_id = SqlConstraints.insert_member!("ada.t08@example.com")
+    {:ok, %{user: user}} = Identity.sign_in(emailed_token("ada.t08@example.com"))
     assert Identity.member_ids(user) == [member_id]
 
     stub(MemberLinkerMock, :link_member, fn _user, _member_id -> flunk("linked again") end)
 
-    assert {:ok, %{user: again}} = Identity.sign_in(emailed_token("ada@example.com"))
+    assert {:ok, %{user: again}} = Identity.sign_in(emailed_token("ada.t08@example.com"))
     assert Identity.member_ids(again) == [member_id]
   end
 
   test "[RM_9_7] verifies an email of more than 255 characters" do
     email = String.duplicate("a", 300) <> "@example.com"
     member_id = SqlConstraints.insert_member!(email)
-    {:ok, user} = Identity.register_user(%{email: "ada@example.com"})
+    {:ok, user} = Identity.register_user(%{email: "ada.t08@example.com"})
 
     assert {:ok, verified} = Identity.verify_email(verification_token(user, email))
     assert Identity.member_ids(verified) == [member_id]
   end
 
   test "[RM_9_7] adding an email deletes the expired verifications, and only those" do
-    {:ok, ada} = Identity.register_user(%{email: "ada@example.com"})
-    {:ok, grace} = Identity.register_user(%{email: "grace@example.com"})
-    _expired = verification_token(ada, "expired@example.com")
+    {:ok, ada} = Identity.register_user(%{email: "ada.t08@example.com"})
+    {:ok, grace} = Identity.register_user(%{email: "grace.t08@example.com"})
+    _expired = verification_token(ada, "expired.t08@example.com")
     :ok = TokenStore.insert_invitation(ada, :crypto.strong_rand_bytes(32))
 
     Repo.query!("UPDATE identity.users_tokens SET inserted_at = now() - interval '901 seconds'")
 
-    valid = verification_token(ada, "valid@example.com")
-    _new = verification_token(grace, "new@example.com")
+    valid = verification_token(ada, "valid.t08@example.com")
+    _new = verification_token(grace, "new.t08@example.com")
 
-    assert %{rows: [["new@example.com"], ["valid@example.com"], [nil]]} =
+    assert %{rows: [["new.t08@example.com"], ["valid.t08@example.com"], [nil]]} =
              Repo.query!("SELECT email FROM identity.users_tokens ORDER BY email")
 
     assert {:ok, _verified} = Identity.verify_email(valid)
   end
 
   test "[RM_11_4] a personal token expires after 24 hours, or the days asked, at most 30" do
-    {:ok, user} = Identity.register_user(%{email: "ada@example.com"})
+    {:ok, user} = Identity.register_user(%{email: "ada.t08@example.com"})
     before = DateTime.utc_now()
 
     assert {:ok, %{token: day}} = Identity.create_personal_token(user, %{name: "CLI"})
@@ -571,7 +576,7 @@ defmodule LoyaltyEngine.IdentityTest do
   end
 
   test "[RM_11_4] an expired personal token never authenticates" do
-    {:ok, user} = Identity.register_user(%{email: "ada@example.com"})
+    {:ok, user} = Identity.register_user(%{email: "ada.t08@example.com"})
     {:ok, %{token: token, secret: secret}} = Identity.create_personal_token(user, %{name: "CLI"})
 
     Repo.query!(

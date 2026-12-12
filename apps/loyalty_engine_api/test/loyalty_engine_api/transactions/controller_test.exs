@@ -26,7 +26,7 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
     stub_with_adapter(WalletStore)
     stub_with_adapter(LedgerStore)
 
-    %{wallet_id: wallet_id} = enrol_member!(%{name: "Ada", email: "ada@example.com"})
+    %{wallet_id: wallet_id} = enrol_member!(%{name: "Ada", email: "ada.t35@example.com"})
     %{wallet_id: wallet_id}
   end
 

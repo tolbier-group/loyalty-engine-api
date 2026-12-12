@@ -31,11 +31,13 @@ defmodule LoyaltyEngineApi.Activity.ControllerTest do
     {:ok, _program} =
       Ledger.create_program(acme.public_id, %{name: "Acme Points", currency: "ACME"})
 
-    {:ok, user} = Identity.register_user(%{email: "grace@acme.com", partner_id: acme.public_id})
+    {:ok, user} =
+      Identity.register_user(%{email: "grace.t21@acme.com", partner_id: acme.public_id})
+
     {:ok, %{secret: key}} = Identity.create_api_key(user, user.partner_id, %{name: "tests"})
 
     %{member_id: member_id, wallet_id: wallet_id} =
-      enrol_member!(%{name: "Ada", email: "ada@example.com"}, acme.public_id)
+      enrol_member!(%{name: "Ada", email: "ada.t21@example.com"}, acme.public_id)
 
     earn = fn amount, key ->
       {:ok, transaction} =
@@ -68,7 +70,7 @@ defmodule LoyaltyEngineApi.Activity.ControllerTest do
       })
 
     # Another partner's activity, which Acme must not see.
-    enrol_member!(%{name: "Lin", email: "lin@example.com"})
+    enrol_member!(%{name: "Lin", email: "lin.t21@example.com"})
 
     %{
       acme: acme,

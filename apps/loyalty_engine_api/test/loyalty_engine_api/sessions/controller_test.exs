@@ -71,7 +71,7 @@ defmodule LoyaltyEngineApi.Sessions.ControllerTest do
       stub(SignInLinkSenderMock, :deliver, fn _to, _link -> :ok end)
 
       known = request_link(email)
-      unknown = request_link("nobody@example.com")
+      unknown = request_link("nobody.t34@example.com")
 
       assert unknown.status == 202
       assert json_response(unknown, 202, @media_type) == json_response(known, 202, @media_type)
@@ -110,7 +110,7 @@ defmodule LoyaltyEngineApi.Sessions.ControllerTest do
                 202
             )
 
-      assert request_link(conn, "nobody@example.com").status == 429
+      assert request_link(conn, "nobody.t34@example.com").status == 429
     end
   end
 

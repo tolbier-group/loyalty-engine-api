@@ -27,7 +27,7 @@ defmodule LoyaltyEngine.Members.UseCases.EnrolMemberTest do
     :ok
   end
 
-  defp ada(reference, email \\ "lin@example.com"),
+  defp ada(reference, email \\ "lin.t16@example.com"),
     do: %{customer_reference: reference, name: "Ada Lovelace", email: email}
 
   test "[RM_7_7] leaves no member or enrolment when the wallet cannot be opened" do
@@ -62,7 +62,7 @@ defmodule LoyaltyEngine.Members.UseCases.EnrolMemberTest do
     {:ok, _enrolment} = Members.enrol(acme, ada("A-9"))
 
     assert_email_sent(fn sent ->
-      assert sent.to == [{"Ada Lovelace", "lin@example.com"}]
+      assert sent.to == [{"Ada Lovelace", "lin.t16@example.com"}]
       assert sent.subject == "Acme Enrolments enrolled you in its loyalty program"
       assert sent.text_body =~ "customer reference A-9"
     end)
@@ -89,9 +89,11 @@ defmodule LoyaltyEngine.Members.UseCases.EnrolMemberTest do
     refute_email_sent()
 
     assert {:ok, _enrolment} =
-             Transaction.run(fn -> Members.enrol(partner, ada("C-2", "grace@example.com")) end)
+             Transaction.run(fn ->
+               Members.enrol(partner, ada("C-2", "grace.t16@example.com"))
+             end)
 
-    assert_email_sent(to: {"Ada Lovelace", "grace@example.com"})
+    assert_email_sent(to: {"Ada Lovelace", "grace.t16@example.com"})
   end
 
   test "[RM_11_1] two partners enrolling one person reach one member and its email, each seeing its part" do
@@ -100,7 +102,9 @@ defmodule LoyaltyEngine.Members.UseCases.EnrolMemberTest do
     acme = insert_partner!("Acme Enrolments")
 
     {:ok, by_demo} = Members.enrol(demo, ada("C-1"))
-    {:ok, by_acme} = Members.enrol(acme, %{ada("A-9", "LIN@example.com") | name: "A. Lovelace"})
+
+    {:ok, by_acme} =
+      Members.enrol(acme, %{ada("A-9", "LIN.t16@example.com") | name: "A. Lovelace"})
 
     assert by_acme.member.public_id == by_demo.member.public_id
     assert count("members.members") == 1
@@ -112,8 +116,8 @@ defmodule LoyaltyEngine.Members.UseCases.EnrolMemberTest do
     assert {:ok, %{customer_reference: "A-9", name: "A. Lovelace", member: member}} =
              Members.fetch_member(acme, by_acme.member.public_id)
 
-    assert member.email == "lin@example.com"
-    assert_email_sent(to: {"Ada Lovelace", "lin@example.com"})
-    assert_email_sent(to: {"A. Lovelace", "lin@example.com"})
+    assert member.email == "lin.t16@example.com"
+    assert_email_sent(to: {"Ada Lovelace", "lin.t16@example.com"})
+    assert_email_sent(to: {"A. Lovelace", "lin.t16@example.com"})
   end
 end

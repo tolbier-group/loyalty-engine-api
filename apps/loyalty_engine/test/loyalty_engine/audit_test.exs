@@ -23,7 +23,7 @@ defmodule LoyaltyEngine.AuditTest do
 
     assert Audit.record_with(
              :points_earned,
-             {:user, @user, "ada@example.com"},
+             {:user, @user, "ada.t02@example.com"},
              fn -> {:error, :insufficient_balance} end,
              fn _result -> flunk("no entry for a rejected change") end
            ) == {:error, :insufficient_balance}
@@ -51,7 +51,7 @@ defmodule LoyaltyEngine.AuditTest do
                action: :points_earned,
                actor_type: :user,
                actor_id: @user,
-               actor_label: "ada@example.com",
+               actor_label: "ada.t02@example.com",
                partner_id: @partner,
                subject_type: :transaction,
                subject_id: @transaction,
@@ -63,7 +63,7 @@ defmodule LoyaltyEngine.AuditTest do
 
     assert Audit.record_with(
              :points_earned,
-             {:user, @user, "ada@example.com"},
+             {:user, @user, "ada.t02@example.com"},
              fn -> {:ok, %{id: @transaction}} end,
              fn result -> {@partner, {:transaction, result.id}, %{amount: 50}} end
            ) == {:ok, %{id: @transaction}}
@@ -81,7 +81,7 @@ defmodule LoyaltyEngine.AuditTest do
       assert {:ok, :done} =
                Audit.record_with(
                  :webhook_event_redelivered,
-                 {:user, @user, "ada@example.com"},
+                 {:user, @user, "ada.t02@example.com"},
                  fn -> {:ok, :done} end,
                  fn _result -> {@partner, {:webhook_event, :each_time}, %{}} end
                )

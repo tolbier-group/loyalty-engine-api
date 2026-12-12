@@ -18,7 +18,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
   alias LoyaltyEngine.Ledger.Transaction
 
   setup do
-    member_id = insert_member!("ada@example.com")
+    member_id = insert_member!("ada.t11@example.com")
     wallet_id = insert_wallet!(member_id)
 
     %{rows: [[public_id]]} =
@@ -394,7 +394,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
     end
 
     test "[RM_6_14] lists only the wallet's own transactions" do
-      other_wallet = insert_wallet!(insert_member!("grace@example.com"))
+      other_wallet = insert_wallet!(insert_member!("grace.t11@example.com"))
 
       %{rows: [[public_id]]} =
         Repo.query!("SELECT public_id FROM ledger.wallets WHERE id = $1", [other_wallet])
@@ -506,7 +506,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
   end
 
   test "[RM_7_17] records who moved and who reversed the points", ctx do
-    user = insert_user!("grace@example.com")
+    user = insert_user!("grace.t11@example.com")
     key = insert_api_key!()
 
     {:ok, earn} = LedgerStore.earn(@partner, %{request(ctx) | acted_by_user_id: user})
@@ -529,7 +529,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
   end
 
   test "[RM_7_17] the database refuses a transaction recorded by both a user and a key" do
-    user = insert_user!("grace@example.com")
+    user = insert_user!("grace.t11@example.com")
     key = insert_api_key!()
 
     assert error_code(
