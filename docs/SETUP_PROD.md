@@ -87,7 +87,8 @@ A command that fails prints its reason, such as a currency already in use.
 A partner user reaches only their partner's programs, and requests without
 credentials answer `401` (D48). Operators see every partner and member in
 their own views (D49), and act on the partner routes for the partner named by
-the `X-Partner-Id` header, or the demo partner without it (D52).
+the `X-Partner-Id` header, which they must send (D60). Any other user, such
+as a member, acts for no partner (D72).
 
 ## Demo links
 
@@ -114,12 +115,12 @@ the audit log records each sign-in as *Signed in with a demo link*.
 
 ## Fake members
 
-The database starts without members. To fill it with fake customers of the
-demo partner and their wallets, from `fake-001` and `member-001@example.com`
-upward, without sending them enrolment notices:
+The database starts without members. To fill a partner's list with fake
+customers and their wallets, from `fake-001` and `member-001@example.com`
+upward, without sending them enrolment notices, give the partner's public id:
 
 ```bash
-fly ssh console -C "/app/bin/loyalty_engine_api eval 'LoyaltyEngine.Release.seed_members(100)'"
+fly ssh console -C "/app/bin/loyalty_engine_api eval 'LoyaltyEngine.Release.seed_members(\"PARTNER_ID\", 100)'"
 ```
 
 Customers already enrolled are kept, so running it again creates only the

@@ -20,8 +20,8 @@ defmodule LoyaltyEngineApi.Programs.Controller do
     operation_id: "listPrograms",
     summary: "List the partner's programs",
     description:
-      "The programs of the partner of the API key or the partner user, or of the demo " <>
-        "partner for a user of no partner, such as an operator.",
+      "The programs of the partner of the API key or the partner user, or of the partner " <>
+        "an operator names in X-Partner-Id.",
     parameters: [OpenApiSchema.partner_parameter() | OpenApiSchema.page_parameters()],
     security: OpenApiSchema.security(),
     responses:

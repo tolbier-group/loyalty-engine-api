@@ -22,10 +22,10 @@ defmodule LoyaltyEngine.Release do
       bin/loyalty_engine_api eval 'LoyaltyEngine.Release.create_demo_link("demo@example.com")'
       bin/loyalty_engine_api eval 'LoyaltyEngine.Release.delete_demo_link("demo@example.com")'
 
-  A demo fills the demo partner's members list with fake customers and their
+  A demo fills a partner's members list with fake customers and their
   wallets:
 
-      bin/loyalty_engine_api eval "LoyaltyEngine.Release.seed_members(100)"
+      bin/loyalty_engine_api eval 'LoyaltyEngine.Release.seed_members("<partner id>", 100)'
   """
 
   alias LoyaltyEngine.Identity
@@ -38,8 +38,8 @@ defmodule LoyaltyEngine.Release do
   @first_names ~w(Ada Grace Alan Barbara Edsger Margaret Donald Frances John Radia)
   @last_names ~w(Lovelace Hopper Turing Liskov Dijkstra Hamilton Knuth Allen Backus Perlman)
 
-  @typedoc "How many fake members a seed created, and how many already existed."
-  @type seed_result :: %{created: non_neg_integer(), existing: non_neg_integer()}
+  # How many fake members a seed created, and how many already existed.
+  @typep seed_result :: %{created: non_neg_integer(), existing: non_neg_integer()}
 
   @doc "Runs the pending migrations of the repository and returns their versions."
   @spec migrate() :: [non_neg_integer()]
@@ -207,30 +207,38 @@ defmodule LoyaltyEngine.Release do
         Enum.map_join(errors, ", ", fn {field, code} -> "#{field} #{code}" end)
 
   @doc """
-  Registers fake members with their wallets from a release, with the
-  repository started only for it, and prints the result.
+  Registers fake members with their wallets for a partner from a release,
+  with the repository started only for it, and prints the result.
   """
-  @spec seed_members(pos_integer()) :: :ok
-  def seed_members(count) do
+  @spec seed_members(String.t(), pos_integer()) :: :ok | {:error, String.t()}
+  def seed_members(partner_id, count) do
     Application.load(@app)
 
     {:ok, result, _apps} =
-      Ecto.Migrator.with_repo(Repo, fn _repo -> register_fake_members(count) end)
+      Ecto.Migrator.with_repo(Repo, fn _repo -> register_fake_members(partner_id, count) end)
 
-    IO.puts(describe_seed(result))
+    report(result)
   end
 
   @doc """
-  Enrols `count` fake customers of the demo partner, numbered from 1, with
+  Enrols `count` fake customers of the partner, numbered from 1, with
   references such as `fake-001` and emails such as `member-001@example.com`,
-  without sending them a notice. A customer whose reference or member is
-  already enrolled is left as it is, so running it again creates only the
-  missing ones. Used by `seed_members/1` and the Mix task.
+  without sending them a notice, and describes the result for a person. A
+  customer whose reference or member is already enrolled is left as it is, so
+  running it again creates only the missing ones. Used by `seed_members/2`
+  and the Mix task.
   """
-  @spec register_fake_members(pos_integer()) :: seed_result()
-  def register_fake_members(count) when is_integer(count) and count > 0 do
-    partner_id = Partners.demo_partner_id()
+  @spec register_fake_members(String.t(), pos_integer()) ::
+          {:ok, String.t()} | {:error, String.t()}
+  def register_fake_members(partner_id, count) when is_integer(count) and count > 0 do
+    case Partners.fetch_partner(partner_id) do
+      {:ok, partner} -> {:ok, partner.public_id |> enrol_fake_members(count) |> describe_seed()}
+      {:error, :not_found} -> {:error, "The partner does not exist"}
+    end
+  end
 
+  @spec enrol_fake_members(String.t(), pos_integer()) :: seed_result()
+  defp enrol_fake_members(partner_id, count) do
     Enum.reduce(1..count, %{created: 0, existing: 0}, fn number, totals ->
       case Members.enrol(partner_id, fake_member(number), notify: false) do
         {:ok, _enrolment} ->
@@ -242,9 +250,7 @@ defmodule LoyaltyEngine.Release do
     end)
   end
 
-  @doc "Describes the result of a seed for a person."
-  @spec describe_seed(seed_result()) :: String.t()
-  def describe_seed(%{created: created, existing: existing}),
+  defp describe_seed(%{created: created, existing: existing}),
     do: "Created #{created} fake members; #{existing} already existed"
 
   defp fake_member(number) do

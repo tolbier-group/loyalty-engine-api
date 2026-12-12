@@ -8,8 +8,8 @@ defmodule LoyaltyEngineApi.PartnerScope do
   for the partner named by the `X-Partner-Id` header, and without it gets
   `400` `partner_required` (D52); anyone else who sends the header gets `403`
   `partner_choice_not_allowed`, and a partner that does not exist `404`
-  `partner_not_found`. A user of no partner and no role acts for the demo
-  partner.
+  `partner_not_found`. Any other user, such as a member, acts for no partner
+  and gets `403` `partner_user_required` (D72).
   """
 
   @behaviour Plug
@@ -51,10 +51,14 @@ defmodule LoyaltyEngineApi.PartnerScope do
   defp acting(%{current_user: user}), do: {:user, user}
 
   defp partner_id(:user, user, []) do
-    if :operator in Identity.roles(user), do: partner_required(), else: {:ok, own_partner(user)}
+    cond do
+      :operator in Identity.roles(user) -> partner_required()
+      user.partner_id -> {:ok, user.partner_id}
+      true -> partner_user_required()
+    end
   end
 
-  defp partner_id(:api_key, api_key, []), do: {:ok, own_partner(api_key)}
+  defp partner_id(:api_key, api_key, []), do: {:ok, api_key.partner_id}
 
   defp partner_id(:user, user, [chosen]) do
     if :operator in Identity.roles(user), do: chosen_partner(chosen), else: not_allowed()
@@ -82,6 +86,8 @@ defmodule LoyaltyEngineApi.PartnerScope do
       {:error, 403, "partner_choice_not_allowed",
        "only an operator chooses the partner with #{@header}"}
 
-  defp own_partner(%{partner_id: partner_id}) when is_binary(partner_id), do: partner_id
-  defp own_partner(%{partner_id: nil}), do: Partners.demo_partner_id()
+  defp partner_user_required,
+    do:
+      {:error, 403, "partner_user_required",
+       "only a partner's users, its API keys, and operators act for a partner"}
 end

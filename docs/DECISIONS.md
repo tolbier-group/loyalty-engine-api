@@ -2163,7 +2163,7 @@ and a stateless CSRF token fits an API that keeps no session state.
 
 ## D45. Scope the ledger to partners from a Partners context
 
-**Status.** Accepted in step 7.6.
+**Status.** Accepted in step 7.6; amended in step 11.14 (D72).
 
 **Context.** D42 decided that every partner operation is scoped to the
 partner of the user or the key, but the ledger had one demo program, no
@@ -2200,6 +2200,8 @@ operator's onboarding of partners and the invitations of their users.
   a migration creates with a fixed public id to own the demo program.
   Credentials that are sent are still checked, including the CSRF token of a
   cookie write, so the web client sends `X-CSRF-Token` on every write.
+  Amended in step 11.14: no one acts for the demo partner by default, which
+  stays as an ordinary partner (D72).
 
 **Reason.** An explicit argument keeps the scope visible in every signature
 and testable without a connection, and filtering in the stores keeps another
@@ -2367,7 +2369,7 @@ exception of D42 a property of the routes, not of each controller.
 
 ## D48. Require credentials on every endpoint but health, reference, and sign-in
 
-**Status.** Accepted in step 7.9.
+**Status.** Accepted in step 7.9; amended in step 11.14 (D72).
 
 **Context.** Until step 7.9 the members, wallets, programs, and transactions
 routes answered anonymous callers as the demo partner (D45), so anyone could
@@ -2383,7 +2385,8 @@ enrol members and move points in the deployed demo.
 - **Operators keep the demo partner.** A user of no partner, such as an
   operator, still acts for the demo partner on the partner routes, so the web
   client's Partner section keeps working for operators until step 7.10 gives
-  them their own views.
+  them their own views. Operators name their partner since step 7.22 (D60),
+  and no user acts for the demo partner by default since step 11.14 (D72).
 - **OpenAPI.** Every partner operation declares the `sessionCookie` and
   `bearerToken` schemes and `401`, and its writes the `X-CSRF-Token` header.
 - **Requests.** `mix requests` creates an API key of `Requests Partner`, and
@@ -2858,6 +2861,8 @@ and the same rule as the keys keeps one answer to who manages a partner.
 
 ## D60. Require operators to name the partner they act for
 
+**Status.** Accepted in step 7.22; amended in step 11.14 (D72).
+
 **Context.** An operator who sent no `X-Partner-Id` acted for the demo
 partner (D52), so a missing choice silently read or wrote another partner's
 data.
@@ -2866,7 +2871,8 @@ data.
 without `X-Partner-Id` on every partner route, the API keys' and the
 partner users' included. Partner users and API keys still act for their own
 partner without it, and a user of no partner and no role still acts for the
-demo partner.
+demo partner. Amended in step 11.14: that user, and a member, act for no
+partner (D72).
 
 **Reason.** An operator acts for many partners, so the API cannot guess one;
 refusing is safer than acting for the wrong partner.
@@ -3555,3 +3561,46 @@ out the operator's and the member's views of the web client.
   resource, read from the module that applies it.
 - The longest names and references stay written in each resource's schema;
   generating them would need a function per context.
+
+## D72. Act for a partner only as its user, its key, or an operator
+
+**Status.** Accepted and implemented in step 11.14.
+
+**Context.** A user who was not an operator and belonged to no partner acted
+for the demo partner on the partner routes (D45, D60), a vestige of the
+sections before operators. Members, who sign in since step 9.1 (D67), are
+such users. A security review found that anyone whose email a partner
+enrolled could sign in as a member and then, as the demo partner, read its
+members' names and emails and earn, redeem, and reverse its points, though a
+member never moves points (D67). The fake members' seed also enrolled them
+only for the demo partner.
+
+**Decision.**
+
+- **No partner by default.** `PartnerScope` lets act for a partner only its
+  users and its API keys, for their own partner, and operators, for the one
+  they name in `X-Partner-Id` (D60). Any other user, such as a member or a
+  user of no role, answers `403` `partner_user_required` on every partner
+  route, the API keys', the partner users', and the webhook endpoint's
+  included.
+- **The seed takes a partner.** `mix loyalty_engine.seed_members --partner
+  PARTNER_ID [--count N]` and `Release.seed_members/2` enrol the fake
+  members for the partner of that public id, and refuse one that does not
+  exist.
+- **An ordinary demo partner.** The demo partner, its program, and its data
+  stay, and `Partners.demo_partner_id/0` still names it, but no code acts for
+  it unless it is the caller's partner or the one an operator names.
+
+**Reason.** A default partner turns any user without a role into that
+partner's staff; refusing is the safe answer, as D60 already decided for
+operators. The fallback served a web client without operators, which no
+longer exists. Removing the demo partner's data would destroy what the
+deployed demo shows, for no gain in security.
+
+**Consequences.**
+
+- A member reaches only their own data, under `/api/v1/me` (D67).
+- A user of no role, such as one who asked for a link before their member was
+  linked, sees nothing until they get a role.
+- Seeding fake members needs the public id of a partner, such as an
+  operator's `GET /api/v1/operator/partners` gives.

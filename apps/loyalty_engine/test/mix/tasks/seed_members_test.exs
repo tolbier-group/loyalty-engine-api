@@ -4,6 +4,7 @@ defmodule Mix.Tasks.LoyaltyEngine.SeedMembersTest do
   @moduletag :integration
 
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
+  import LoyaltyEngine.SqlConstraints, only: [insert_partner!: 1]
 
   alias LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore
   alias LoyaltyEngine.Members
@@ -20,29 +21,47 @@ defmodule Mix.Tasks.LoyaltyEngine.SeedMembersTest do
     on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
   end
 
-  test "[RM_7_12] reports the usage for an invalid count" do
-    for args <- [["--count", "0"], ["--count", "x"], ["extra"]] do
-      assert_raise Mix.Error, ~r/Usage: mix loyalty_engine.seed_members/, fn ->
+  test "[RM_11_14] reports the usage without a partner or with an invalid count" do
+    partner = Partners.demo_partner_id()
+
+    for args <- [
+          [],
+          ["--count", "3"],
+          ["--partner", partner, "--count", "0"],
+          ["--partner", partner, "--count", "x"],
+          ["--partner", partner, "extra"]
+        ] do
+      assert_raise Mix.Error, ~r/Usage: mix loyalty_engine.seed_members --partner/, fn ->
         SeedMembers.run(args)
       end
     end
   end
 
-  test "[RM_7_7] seeds fake customers of the demo partner and creates only the missing ones again" do
-    SeedMembers.run(["--count", "3"])
+  test "[RM_11_14] seeds fake customers of the given partner and creates only the missing ones again" do
+    acme = insert_partner!("Acme")
+    SeedMembers.run(["--partner", acme, "--count", "3"])
 
     assert_received {:mix_shell, :info, ["Created 3 fake members; 0 already existed"]}
 
-    assert {:ok, %{entries: members, total: 3}} =
-             Members.list_members(Partners.demo_partner_id(), %{})
+    assert {:ok, %{entries: members, total: 3}} = Members.list_members(acme, %{})
 
     assert Enum.map(members, & &1.member.email) ==
              ~w(member-001@example.com member-002@example.com member-003@example.com)
 
     assert Enum.map(members, & &1.customer_reference) == ~w(fake-001 fake-002 fake-003)
 
-    SeedMembers.run(["--count", "5"])
+    assert {:ok, %{total: 0}} = Members.list_members(Partners.demo_partner_id(), %{})
+
+    SeedMembers.run(["--partner", acme, "--count", "5"])
 
     assert_received {:mix_shell, :info, ["Created 2 fake members; 3 already existed"]}
+  end
+
+  test "[RM_11_14] refuses a partner that does not exist" do
+    for partner <- [Ecto.UUID.generate(), "not-a-uuid"] do
+      assert_raise Mix.Error, "The partner does not exist", fn ->
+        SeedMembers.run(["--partner", partner])
+      end
+    end
   end
 end

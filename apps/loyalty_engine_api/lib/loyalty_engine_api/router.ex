@@ -10,7 +10,8 @@ defmodule LoyaltyEngineApi.Router do
     plug LoyaltyEngineApi.Auth
   end
 
-  # Operators act for the partner of X-Partner-Id, or the demo partner (D52).
+  # Partner users and API keys act for their partner, and operators for the one
+  # of X-Partner-Id (D52, D72).
   pipeline :partner_scoped do
     plug LoyaltyEngineApi.Auth, api_keys: true
     plug LoyaltyEngineApi.PartnerScope

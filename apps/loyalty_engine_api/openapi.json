@@ -4485,7 +4485,7 @@
         "operationId": "listImports",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -4593,7 +4593,7 @@
         "operationId": "createImport",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -5177,7 +5177,7 @@
         "operationId": "earnPoints",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -5337,7 +5337,7 @@
         "operationId": "reverseTransaction",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -5497,7 +5497,7 @@
         "operationId": "getActivity",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -5660,7 +5660,7 @@
         "operationId": "fetchTransaction",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -5870,7 +5870,7 @@
         "operationId": "listTransactions",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -5988,7 +5988,7 @@
         "operationId": "fetchMember",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -6085,11 +6085,11 @@
     "/api/v1/programs": {
       "get": {
         "callbacks": {},
-        "description": "The programs of the partner of the API key or the partner user, or of the demo partner for a user of no partner, such as an operator.",
+        "description": "The programs of the partner of the API key or the partner user, or of the partner an operator names in X-Partner-Id.",
         "operationId": "listPrograms",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -6199,7 +6199,7 @@
         "operationId": "archiveApiKey",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -6312,7 +6312,7 @@
         "operationId": "getImport",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -6505,7 +6505,7 @@
         "operationId": "listPartnerTransactions",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -6605,7 +6605,7 @@
         "operationId": "listPartnerUsers",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -6695,7 +6695,7 @@
         "operationId": "inviteUser",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -6837,7 +6837,7 @@
         "operationId": "listImportRows",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -6970,7 +6970,7 @@
         "operationId": "revokeApiKey",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -7078,7 +7078,7 @@
         "operationId": "updateApiKey",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -7361,7 +7361,7 @@
         "operationId": "listMembers",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -7469,7 +7469,7 @@
         "operationId": "enrolMember",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -7620,7 +7620,7 @@
         "operationId": "fetchWallet",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -7721,7 +7721,7 @@
         "operationId": "redeemPoints",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -7943,7 +7943,7 @@
         "operationId": "listApiKeys",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -8033,7 +8033,7 @@
         "operationId": "createApiKey",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -8175,7 +8175,7 @@
         "operationId": "getWebhookEndpoint",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -8265,7 +8265,7 @@
         "operationId": "putWebhookEndpoint",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -8899,7 +8899,7 @@
         "operationId": "listWebhookEvents",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -9009,7 +9009,7 @@
         "operationId": "redeliverWebhookEvent",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -9201,7 +9201,7 @@
         "operationId": "listDemoDeliveries",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -9739,7 +9739,7 @@
         "operationId": "getWebhookEvent",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -9925,7 +9925,7 @@
         "operationId": "rotateWebhookSecret",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
@@ -10025,7 +10025,7 @@
         "operationId": "listWallets",
         "parameters": [
           {
-            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404.",
+            "description": "The public id of the partner to act for: required of operators, who get 400 partner_required without it. Anyone else gets 403 partner_choice_not_allowed, and an unknown partner 404. A user who is neither an operator nor a partner's user, such as a member, acts for no partner and gets 403 partner_user_required.",
             "in": "header",
             "name": "X-Partner-Id",
             "required": false,
