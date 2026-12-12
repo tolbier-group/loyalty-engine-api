@@ -26,7 +26,7 @@ defmodule LoyaltyEngine.MembersTest do
   @member %Member{
     id: 7,
     public_id: "6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f",
-    email: "ada@example.com"
+    email: "ada.t17@example.com"
   }
   @enrolment %Enrolment{
     id: 3,
@@ -35,20 +35,23 @@ defmodule LoyaltyEngine.MembersTest do
     customer_reference: "C-1",
     name: "Ada Lovelace"
   }
-  @attrs %{customer_reference: " C-1 ", name: " Ada Lovelace ", email: "ada@example.com"}
+  @attrs %{customer_reference: " C-1 ", name: " Ada Lovelace ", email: "ada.t17@example.com"}
 
   defp expect_partner,
     do: expect(PartnerFetcherMock, :fetch, fn @partner_id -> {:ok, @partner} end)
 
   defp expect_link(link),
-    do: expect(MemberEnrollerMock, :link_member, fn "ada@example.com" -> {:ok, @member, link} end)
+    do:
+      expect(MemberEnrollerMock, :link_member, fn "ada.t17@example.com" ->
+        {:ok, @member, link}
+      end)
 
   defp expect_enrol do
     expect(MemberEnrollerMock, :enrol, fn %Ecto.Changeset{changes: changes}, @member ->
       assert changes == %{
                customer_reference: "C-1",
                name: "Ada Lovelace",
-               email: "ada@example.com"
+               email: "ada.t17@example.com"
              }
 
       {:ok, @enrolment}
@@ -150,7 +153,11 @@ defmodule LoyaltyEngine.MembersTest do
 
   describe "the operator's views of members" do
     test "[RM_7_10] lists every member of a valid page and rejects an invalid one" do
-      member = %Member{public_id: Ecto.UUID.generate(), email: "ada@example.com", enrolments: []}
+      member = %Member{
+        public_id: Ecto.UUID.generate(),
+        email: "ada.t17@example.com",
+        enrolments: []
+      }
 
       expect(MemberCatalogMock, :list_members, fn %{number: 1}, %{} ->
         %{entries: [member], total: 1}
@@ -183,7 +190,11 @@ defmodule LoyaltyEngine.MembersTest do
   end
 
   test "[RM_7_19] lists the members whose email contains a text, a page at a time" do
-    member = %Member{public_id: Ecto.UUID.generate(), email: "ada@example.com", enrolments: []}
+    member = %Member{
+      public_id: Ecto.UUID.generate(),
+      email: "ada.t17@example.com",
+      enrolments: []
+    }
 
     expect(MemberCatalogMock, :list_members, fn %{number: 2, size: 5}, %{email: "ADA"} ->
       %{entries: [member], total: 6}

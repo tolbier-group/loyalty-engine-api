@@ -18,7 +18,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStoreTest do
                    "VALUES (gen_random_uuid(), $1, now())"
 
   setup do
-    %{member_id: insert_member!("ada@example.com")}
+    %{member_id: insert_member!("ada.t12@example.com")}
   end
 
   test "[RM_5_2] rejects a second wallet for the same member", %{member_id: member_id} do
@@ -40,7 +40,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStoreTest do
 
   test "[RM_5_6] lists the wallets of a member with the total", %{member_id: member_id} do
     {:ok, wallet} = WalletStore.open(member_id)
-    other_member_id = insert_member!("other@example.com")
+    other_member_id = insert_member!("other.t12@example.com")
     {:ok, _other_wallet} = WalletStore.open(other_member_id)
     {:ok, page} = Page.new(%{})
 
@@ -62,9 +62,9 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStoreTest do
 
   test "[RM_5_6] lists the wallets of several members in one call", %{member_id: member_id} do
     {:ok, wallet} = WalletStore.open(member_id)
-    other_member_id = insert_member!("other@example.com")
+    other_member_id = insert_member!("other.t12@example.com")
     {:ok, other_wallet} = WalletStore.open(other_member_id)
-    member_without_wallet = insert_member!("none@example.com")
+    member_without_wallet = insert_member!("none.t12@example.com")
 
     assert WalletStore.list_wallets_by_members(@partner, [
              member_id,
@@ -137,7 +137,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStoreTest do
 
   test "[RM_7_10] lists the wallets of members with the accounts of every partner's programs" do
     other = insert_partner!("Overview Globex")
-    member_id = insert_member!("overview@example.com")
+    member_id = insert_member!("overview.t12@example.com")
     wallet_id = insert_wallet!(member_id)
     insert_member_account!(insert_program!("OVDEMO"), wallet_id, 5)
     insert_member_account!(insert_program!("OVGLOB", other), wallet_id, 7)
@@ -150,7 +150,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.WalletStoreTest do
 
   test "[RM_10_13] looks up only the public id of a member's wallet", %{member_id: member_id} do
     {:ok, wallet} = WalletStore.open(member_id)
-    {:ok, _other} = WalletStore.open(insert_member!("other@example.com"))
+    {:ok, _other} = WalletStore.open(insert_member!("other.t12@example.com"))
 
     assert QueryLog.sources(fn ->
              assert WalletStore.fetch_id(member_id) == {:ok, wallet.public_id}

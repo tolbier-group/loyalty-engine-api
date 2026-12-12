@@ -2003,6 +2003,15 @@ kills the pipeline's processes while they use them, and PostgreSQL rolls their
 transactions back. Each test uses its own partner, and since step 10.14 deletes
 only the rows of that partner and its customers.
 
+Async tests run at once, each in its own sandbox transaction, and the unique
+indexes on `lower(email)` of `identity.users` and `members.members` make a
+transaction wait for another that inserted the same email. Two tests that
+insert two shared emails in opposite orders would deadlock, so since step 11.6
+every email of an async test file carries a tag of its own after the readable
+local part, such as `ada.t07@example.com`, and emails built in a loop add the
+same tag or `System.unique_integer/1`. Only the files that run alone keep
+untagged emails. A new async test follows its file's tag.
+
 ```mermaid
 sequenceDiagram
   participant T as Test process

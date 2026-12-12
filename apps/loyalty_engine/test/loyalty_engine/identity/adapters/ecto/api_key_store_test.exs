@@ -107,7 +107,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStoreTest do
   } do
     {:ok, restricted} =
       partner
-      |> ApiKey.create_changeset(ApiKey.generate(), insert_user!("ranges@example.com"), %{
+      |> ApiKey.create_changeset(ApiKey.generate(), insert_user!("ranges.t03@example.com"), %{
         name: "Shop",
         allowed_ips: ["203.0.113.0/24"]
       })

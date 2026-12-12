@@ -38,7 +38,9 @@ defmodule LoyaltyEngineApi.Operator.AuditEntriesControllerTest do
     {:ok, _program} =
       Ledger.create_program(acme.public_id, %{name: "Acme Points", currency: "ACME"})
 
-    {:ok, grace} = Identity.register_user(%{email: "grace@acme.com", partner_id: acme.public_id})
+    {:ok, grace} =
+      Identity.register_user(%{email: "grace.t28@acme.com", partner_id: acme.public_id})
+
     {:ok, %{secret: secret}} = Identity.create_personal_token(grace, %{name: "tests"})
 
     %{acme: acme, grace_conn: bearer(build_conn(), secret)}
@@ -75,7 +77,7 @@ defmodule LoyaltyEngineApi.Operator.AuditEntriesControllerTest do
       resource("members", %{
         "customerReference" => "C-1",
         "name" => "Ada",
-        "email" => "ada@example.com"
+        "email" => "ada.t28@example.com"
       })
 
     member = grace |> write(:post, "/api/v1/members", enrolment) |> json_response(201)
@@ -125,14 +127,14 @@ defmodule LoyaltyEngineApi.Operator.AuditEntriesControllerTest do
 
     assert conn |> entries() |> Enum.map(&summary/1) == [
              {"partner_onboarded", "users", conn_label(conn), "Globex", "partners"},
-             {"personal_token_revoked", "users", "grace@acme.com", "Acme", "personalTokens"},
-             {"personal_token_created", "users", "grace@acme.com", "Acme", "personalTokens"},
-             {"api_key_revoked", "users", "grace@acme.com", "Acme", "apiKeys"},
-             {"api_key_created", "users", "grace@acme.com", "Acme", "apiKeys"},
-             {"transaction_reversed", "users", "grace@acme.com", "Acme", "transactions"},
-             {"points_redeemed", "users", "grace@acme.com", "Acme", "transactions"},
-             {"points_earned", "users", "grace@acme.com", "Acme", "transactions"},
-             {"member_enrolled", "users", "grace@acme.com", "Acme", "members"}
+             {"personal_token_revoked", "users", "grace.t28@acme.com", "Acme", "personalTokens"},
+             {"personal_token_created", "users", "grace.t28@acme.com", "Acme", "personalTokens"},
+             {"api_key_revoked", "users", "grace.t28@acme.com", "Acme", "apiKeys"},
+             {"api_key_created", "users", "grace.t28@acme.com", "Acme", "apiKeys"},
+             {"transaction_reversed", "users", "grace.t28@acme.com", "Acme", "transactions"},
+             {"points_redeemed", "users", "grace.t28@acme.com", "Acme", "transactions"},
+             {"points_earned", "users", "grace.t28@acme.com", "Acme", "transactions"},
+             {"member_enrolled", "users", "grace.t28@acme.com", "Acme", "members"}
            ]
   end
 
@@ -146,7 +148,7 @@ defmodule LoyaltyEngineApi.Operator.AuditEntriesControllerTest do
     pos = bearer(build_conn(), key["data"]["attributes"]["key"])
 
     %{wallet_id: wallet_id} =
-      enrol_member!(%{name: "Ada", email: "ada@example.com"}, acme.public_id)
+      enrol_member!(%{name: "Ada", email: "ada.t28@example.com"}, acme.public_id)
 
     earn = resource("transactions", %{"currency" => "ACME", "amount" => 50})
 
@@ -205,7 +207,7 @@ defmodule LoyaltyEngineApi.Operator.AuditEntriesControllerTest do
       resource("members", %{
         "customerReference" => "C-1",
         "name" => "Ada",
-        "email" => "ada@example.com"
+        "email" => "ada.t28@example.com"
       })
 
     assert_raise RuntimeError, "the audit log is down", fn ->
@@ -232,7 +234,7 @@ defmodule LoyaltyEngineApi.Operator.AuditEntriesControllerTest do
       resource("members", %{
         "customerReference" => "C-1",
         "name" => "Ada",
-        "email" => "ada@example.com"
+        "email" => "ada.t28@example.com"
       })
 
     member = grace |> write(:post, "/api/v1/members", enrolment) |> json_response(201)
@@ -285,7 +287,7 @@ defmodule LoyaltyEngineApi.Operator.AuditEntriesControllerTest do
     details =
       conn |> entries() |> Enum.map(&{&1["attributes"]["action"], &1["attributes"]["details"]})
 
-    ada = %{"id" => member_id, "email" => "ada@example.com"}
+    ada = %{"id" => member_id, "email" => "ada.t28@example.com"}
     movement = %{"member" => ada, "currency" => "ACME", "program" => "Acme Points"}
 
     assert details == [

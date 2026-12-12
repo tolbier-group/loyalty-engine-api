@@ -22,7 +22,7 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
   @media_type "application/vnd.api+json"
 
   @file_content """
-  {"record":"customer","customerReference":"C-1","name":"Ada","email":"ada@example.com"}
+  {"record":"customer","customerReference":"C-1","name":"Ada","email":"ada.t24@example.com"}
   {"record":"operation","customerReference":"C-1","operationId":"op-1","type":"earn","currency":"PRM","amount":50}
   """
 
@@ -33,7 +33,7 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
     {:ok, %{public_id: partner}} =
       Partners.register(%{name: "Imports #{System.unique_integer([:positive])}"})
 
-    {:ok, user} = Identity.register_user(%{email: "ada@imports.example", partner_id: partner})
+    {:ok, user} = Identity.register_user(%{email: "ada.t24@imports.example", partner_id: partner})
     {:ok, %{secret: token}} = Identity.create_personal_token(user, %{name: "tests"})
 
     %{partner: partner, user: user, token: token}
@@ -91,7 +91,7 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
   end
 
   test "[RM_10_2] an operator uploads a file for the partner they name", %{partner: partner} do
-    {:ok, operator} = Identity.register_user(%{email: "op@imports.example", operator: true})
+    {:ok, operator} = Identity.register_user(%{email: "op.t24@imports.example", operator: true})
     {:ok, %{secret: token}} = Identity.create_personal_token(operator, %{name: "tests"})
 
     assert %{"code" => "partner_required"} =
@@ -209,7 +209,7 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
         Partners.register(%{name: "Imports #{System.unique_integer([:positive])}"})
 
       {:ok, other} =
-        Identity.register_user(%{email: "eve@imports.example", partner_id: other_partner})
+        Identity.register_user(%{email: "eve.t24@imports.example", partner_id: other_partner})
 
       {:ok, %{secret: other_token}} = Identity.create_personal_token(other, %{name: "tests"})
 
@@ -312,7 +312,7 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
                  "line" => 1,
                  "record" => "customer",
                  "customerReference" => "C-1",
-                 "data" => %{"name" => "Ada", "email" => "ada@example.com"},
+                 "data" => %{"name" => "Ada", "email" => "ada.t24@example.com"},
                  "status" => "applied",
                  "reason" => nil,
                  "transactionId" => nil

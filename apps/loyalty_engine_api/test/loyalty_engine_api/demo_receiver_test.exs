@@ -23,7 +23,7 @@ defmodule LoyaltyEngineApi.DemoReceiverTest do
 
     {:ok, partner} = Partners.register(%{name: "Receiver Inc"})
     {:ok, endpoint} = Webhooks.fetch_endpoint(partner.public_id)
-    token = token!("ada@receiver.example", partner_id: partner.public_id)
+    token = token!("ada.t23@receiver.example", partner_id: partner.public_id)
     %{partner: partner.public_id, secret: endpoint.secret, token: token}
   end
 
@@ -124,7 +124,7 @@ defmodule LoyaltyEngineApi.DemoReceiverTest do
       )
       |> then(&Jason.decode!(&1.resp_body))
 
-    operator = token!("op@receiver.example", operator: true)
+    operator = token!("op.t23@receiver.example", operator: true)
 
     assert [%{"webhookId" => "evt_1"}] = received(bearer(key))
 
@@ -132,7 +132,7 @@ defmodule LoyaltyEngineApi.DemoReceiverTest do
              operator |> bearer() |> put_req_header("x-partner-id", ctx.partner) |> received()
 
     {:ok, other} = Partners.register(%{name: "Other Receiver Inc"})
-    other_token = token!("bob@other.example", partner_id: other.public_id)
+    other_token = token!("bob.t23@other.example", partner_id: other.public_id)
     assert received(bearer(other_token)) == []
 
     assert get(build_conn(), ~p"/api/v1/demo-receiver/deliveries").status == 401

@@ -14,7 +14,7 @@ defmodule LoyaltyEngine.ImportsTest do
   @partner "00000000-0000-4000-8000-000000000001"
   @user {:user, "4c2a1f1e-3b5d-4e6f-8a9b-0c1d2e3f4a5b"}
 
-  @customer ~s({"record":"customer","customerReference":"C-1","name":"Ada","email":"ada@example.com"})
+  @customer ~s({"record":"customer","customerReference":"C-1","name":"Ada","email":"ada.t10@example.com"})
   @operation ~s({"record":"operation","customerReference":"C-1","operationId":"op-1","type":"earn","currency":"PRM","amount":50,"externalReference":"order-7"})
 
   defp accept(lines) when is_list(lines), do: lines |> Enum.join("\n") |> accept()
@@ -59,7 +59,7 @@ defmodule LoyaltyEngine.ImportsTest do
                  line: 1,
                  record: :customer,
                  customer_reference: "C-1",
-                 data: %{name: "Ada", email: "ada@example.com"}
+                 data: %{name: "Ada", email: "ada.t10@example.com"}
                },
                %{
                  line: 2,

@@ -10,10 +10,10 @@ defmodule LoyaltyEngine.Identity.Adapters.Swoosh.SignInMailerTest do
   test "[RM_7_5] emails the sign-in link to the user" do
     link = "https://app.test/sign-in#token=abc"
 
-    assert SignInMailer.deliver("ada@example.com", link) == :ok
+    assert SignInMailer.deliver("ada.t06@example.com", link) == :ok
 
     assert_email_sent(fn email ->
-      assert email.to == [{"", "ada@example.com"}]
+      assert email.to == [{"", "ada.t06@example.com"}]
       assert email.from == {"Loyalty Engine", "sign-in@mail.test"}
       assert email.subject == "Sign in to Loyalty Engine"
       assert email.text_body =~ link
@@ -24,10 +24,10 @@ defmodule LoyaltyEngine.Identity.Adapters.Swoosh.SignInMailerTest do
   test "[RM_8_20] emails a new operator their invitation, valid for 7 days" do
     link = "https://app.test/sign-in#token=abc"
 
-    assert SignInMailer.deliver_operator_invitation("grace@example.com", link) == :ok
+    assert SignInMailer.deliver_operator_invitation("grace.t06@example.com", link) == :ok
 
     assert_email_sent(fn email ->
-      assert email.to == [{"", "grace@example.com"}]
+      assert email.to == [{"", "grace.t06@example.com"}]
       assert email.subject == "You are invited to operate Loyalty Engine"
       assert email.text_body =~ link
       assert email.text_body =~ "7 days"

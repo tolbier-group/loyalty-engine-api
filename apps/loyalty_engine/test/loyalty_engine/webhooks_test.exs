@@ -58,7 +58,11 @@ defmodule LoyaltyEngine.WebhooksTest do
     {:ok, _program} = Ledger.create_program(partner, %{name: "Hooks Points", currency: currency})
 
     {:ok, enrolment} =
-      Members.enrol(partner, %{customer_reference: "C-1", name: "Ada", email: "ada@example.com"})
+      Members.enrol(partner, %{
+        customer_reference: "C-1",
+        name: "Ada",
+        email: "ada.t20@example.com"
+      })
 
     {:ok, %{entries: [wallet]}} = Ledger.list_wallets(partner, enrolment.member.public_id, %{})
 

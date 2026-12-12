@@ -25,7 +25,7 @@ defmodule LoyaltyEngineApi.Wallets.ControllerTest do
     stub_with_adapter(LoyaltyEngine.Members.Adapters.Swoosh.EnrolmentMailer)
     stub_with_adapter(WalletStore)
 
-    enrol_member!(%{name: "Ada", email: "ada@example.com"})
+    enrol_member!(%{name: "Ada", email: "ada.t37@example.com"})
   end
 
   setup :sign_in_operator

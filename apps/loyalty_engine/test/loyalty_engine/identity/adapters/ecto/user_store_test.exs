@@ -16,23 +16,23 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.UserStoreTest do
   end
 
   test "[RM_7_5] registers a user with a public id and rejects an email taken in any case" do
-    user = register!("ada@example.com")
+    user = register!("ada.t05@example.com")
 
     assert {:ok, _uuid} = Ecto.UUID.cast(user.public_id)
 
-    assert UserStore.register(User.registration_changeset(%{email: "ADA@example.com"})) ==
+    assert UserStore.register(User.registration_changeset(%{email: "ADA.t05@example.com"})) ==
              {:error, :email_taken}
   end
 
   test "[RM_7_5] finds a user by email without regard to case" do
-    user = register!("ada@example.com")
+    user = register!("ada.t05@example.com")
 
-    assert TokenStore.fetch_user_by_email("Ada@Example.com") == {:ok, user}
-    assert TokenStore.fetch_user_by_email("grace@example.com") == {:error, :not_found}
+    assert TokenStore.fetch_user_by_email("Ada.t05@Example.com") == {:ok, user}
+    assert TokenStore.fetch_user_by_email("grace.t05@example.com") == {:error, :not_found}
   end
 
   test "[RM_7_5] deleting a user deletes their tokens" do
-    user = register!("ada@example.com")
+    user = register!("ada.t05@example.com")
     :ok = TokenStore.insert_session(user, :crypto.strong_rand_bytes(32))
 
     Repo.delete!(user)
@@ -45,10 +45,10 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.UserStoreTest do
     changeset = &User.registration_changeset(%{email: &1, partner_id: &2})
 
     assert {:ok, %User{partner_id: ^partner}} =
-             UserStore.register(changeset.("ada@example.com", partner))
+             UserStore.register(changeset.("ada.t05@example.com", partner))
 
     assert {:error, :partner_not_found} =
-             UserStore.register(changeset.("grace@example.com", Ecto.UUID.generate()))
+             UserStore.register(changeset.("grace.t05@example.com", Ecto.UUID.generate()))
   end
 
   test "[RM_7_24] lists a partner's users, oldest first" do
@@ -56,7 +56,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.UserStoreTest do
     other = insert_partner!("Others Inc")
 
     [ada, lin] =
-      for email <- ["ada@users.example", "lin@users.example"] do
+      for email <- ["ada.t05@users.example", "lin.t05@users.example"] do
         {:ok, user} =
           UserStore.register(User.registration_changeset(%{email: email, partner_id: partner}))
 
@@ -65,10 +65,10 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.UserStoreTest do
 
     {:ok, _other} =
       UserStore.register(
-        User.registration_changeset(%{email: "kim@others.example", partner_id: other})
+        User.registration_changeset(%{email: "kim.t05@others.example", partner_id: other})
       )
 
-    _operator = register!("op@example.com")
+    _operator = register!("op.t05@example.com")
 
     assert UserStore.list_users_by_partner(partner) == [ada, lin]
   end

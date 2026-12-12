@@ -37,11 +37,13 @@ defmodule LoyaltyEngineApi.Programs.ControllerTest do
     {:ok, _program} =
       Ledger.create_program(partner.public_id, %{name: "Acme Points", currency: "ACME"})
 
-    {:ok, user} = Identity.register_user(%{email: "ada@acme.com", partner_id: partner.public_id})
+    {:ok, user} =
+      Identity.register_user(%{email: "ada.t33@acme.com", partner_id: partner.public_id})
+
     {secret, hash} = Identity.UserToken.generate()
     :ok = TokenStore.insert_session(user, hash)
 
-    %{wallet_id: wallet_id} = enrol_member!(%{name: "Grace", email: "grace@example.com"})
+    %{wallet_id: wallet_id} = enrol_member!(%{name: "Grace", email: "grace.t33@example.com"})
 
     %{session: secret, wallet_id: wallet_id}
   end

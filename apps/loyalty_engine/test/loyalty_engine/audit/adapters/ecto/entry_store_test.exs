@@ -15,7 +15,7 @@ defmodule LoyaltyEngine.Audit.Adapters.Ecto.EntryStoreTest do
       action: action,
       actor_type: :user,
       actor_id: Ecto.UUID.generate(),
-      actor_label: "ada@example.com",
+      actor_label: "ada.t01@example.com",
       partner_id: partner_id,
       subject_type: :transaction,
       subject_id: subject_id
@@ -58,14 +58,14 @@ defmodule LoyaltyEngine.Audit.Adapters.Ecto.EntryStoreTest do
     :ok = EntryStore.insert_entry(entry(:points_earned, @demo))
 
     assert_raise Postgrex.Error, ~r/append-only/, fn ->
-      Repo.update_all(Entry, set: [actor_label: "mallory@example.com"])
+      Repo.update_all(Entry, set: [actor_label: "mallory.t01@example.com"])
     end
 
     assert_raise Postgrex.Error, ~r/append-only/, fn -> Repo.delete_all(Entry) end
   end
 
   test "[RM_7_23] keeps an entry's details" do
-    details = %{"member" => %{"email" => "ada@example.com"}, "amount" => 50}
+    details = %{"member" => %{"email" => "ada.t01@example.com"}, "amount" => 50}
     :ok = EntryStore.insert_entry(%{entry(:points_earned, @demo) | details: details})
 
     assert %{entries: [%Entry{details: ^details}]} = EntryStore.list_entries(page(1, 1), %{})

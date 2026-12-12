@@ -6,7 +6,7 @@ defmodule LoyaltyEngine.Members.EnrolmentTest do
   alias LoyaltyEngine.Members.Enrolment
 
   @partner "4c2a1f1e-3b5d-4e6f-8a9b-0c1d2e3f4a5b"
-  @valid %{customer_reference: "C-1", name: "Ada", email: "ada@example.com"}
+  @valid %{customer_reference: "C-1", name: "Ada", email: "ada.t15@example.com"}
 
   # "e" followed by a combining acute accent: one grapheme, two code points.
   @decomposed_e "é"
@@ -27,14 +27,14 @@ defmodule LoyaltyEngine.Members.EnrolmentTest do
     assert validate(%{
              customer_reference: " C-1 ",
              name: "  Ada Lovelace ",
-             email: " ada@example.com "
+             email: " ada.t15@example.com "
            }) ==
              {:ok,
               %{
                 partner_id: @partner,
                 customer_reference: "C-1",
                 name: "Ada Lovelace",
-                email: "ada@example.com"
+                email: "ada.t15@example.com"
               }}
   end
 
@@ -71,7 +71,7 @@ defmodule LoyaltyEngine.Members.EnrolmentTest do
     end
   end
 
-  for email <- ["ada", "ada@", "@example.com", "ada@example", "ada lovelace@example.com"] do
+  for email <- ["ada", "ada@", "@example.com", "ada@example", "ada lovelace.t15@example.com"] do
     test "[RM_7_7] rejects #{inspect(email)} as email" do
       assert validate(%{@valid | email: unquote(email)}) ==
                {:error, {:invalid, %{email: :invalid_format}}}
@@ -79,7 +79,7 @@ defmodule LoyaltyEngine.Members.EnrolmentTest do
   end
 
   test "[RM_7_7] rejects values that are not strings and NUL characters with invalid_format" do
-    assert validate(%{customer_reference: 42, name: "Ada\0", email: "ada\0@example.com"}) ==
+    assert validate(%{customer_reference: 42, name: "Ada\0", email: "ada\0.t15@example.com"}) ==
              {:error,
               {:invalid,
                %{

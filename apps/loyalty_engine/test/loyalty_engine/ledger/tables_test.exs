@@ -11,7 +11,7 @@ defmodule LoyaltyEngine.Ledger.TablesTest do
   alias LoyaltyEngine.Ledger.Transaction
 
   setup do
-    wallet_id = "ada@example.com" |> insert_member!() |> insert_wallet!()
+    wallet_id = "ada.t13@example.com" |> insert_member!() |> insert_wallet!()
     program_id = insert_program!("ACME")
 
     %{

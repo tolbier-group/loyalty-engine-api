@@ -24,7 +24,7 @@ defmodule LoyaltyEngineApi.Operator.OperatorsControllerTest do
     for store <- [UserStore, TokenStore, ApiKeyStore, PartnerStore, MemberStore, MemberIdentities],
         do: stub_with_adapter(store)
 
-    {:ok, operator} = Identity.register_user(%{email: "op@example.com", operator: true})
+    {:ok, operator} = Identity.register_user(%{email: "op.t30@example.com", operator: true})
     %{operator: operator, op: token!(operator)}
   end
 
@@ -72,14 +72,15 @@ defmodule LoyaltyEngineApi.Operator.OperatorsControllerTest do
                "type" => "users",
                "id" => grace_id,
                "attributes" => %{
-                 "email" => "grace@example.com",
+                 "email" => "grace.t30@example.com",
                  "status" => "invited",
                  "lastSignedInAt" => nil
                }
              }
-           } = op |> bearer() |> invite("grace@example.com") |> document(201)
+           } = op |> bearer() |> invite("grace.t30@example.com") |> document(201)
 
-    assert_received {:invitation, "grace@example.com", "https://app.test/sign-in#token=" <> token}
+    assert_received {:invitation, "grace.t30@example.com",
+                     "https://app.test/sign-in#token=" <> token}
 
     assert %{"data" => [%{"id" => op_id}, %{"id" => ^grace_id}]} =
              op |> bearer() |> get(~p"/api/v1/operator/operators") |> document(200)
@@ -95,12 +96,12 @@ defmodule LoyaltyEngineApi.Operator.OperatorsControllerTest do
     assert [%{"action" => "operator_invited", "partner" => nil, "details" => details} | _] =
              audit_entries(op)
 
-    assert details == %{"userId" => grace_id, "email" => "grace@example.com"}
+    assert details == %{"userId" => grace_id, "email" => "grace.t30@example.com"}
   end
 
   test "[RM_8_20] revokes another operator, whose tokens stop working, but never oneself",
        %{op: op, operator: operator} do
-    {:ok, grace} = Identity.register_user(%{email: "grace@example.com", operator: true})
+    {:ok, grace} = Identity.register_user(%{email: "grace.t30@example.com", operator: true})
     grace_token = token!(grace)
 
     assert %{"errors" => [%{"code" => "operator_self_revocation"}]} =
@@ -122,20 +123,20 @@ defmodule LoyaltyEngineApi.Operator.OperatorsControllerTest do
            |> document(404)
 
     assert [%{"action" => "operator_revoked", "details" => details} | _] = audit_entries(op)
-    assert details == %{"userId" => grace.public_id, "email" => "grace@example.com"}
+    assert details == %{"userId" => grace.public_id, "email" => "grace.t30@example.com"}
   end
 
   test "[RM_8_20] rejects an invalid or taken email, and anyone but an operator", %{op: op} do
     {:ok, acme} = Partners.register(%{name: "Operators Test Partner"})
-    {:ok, ada} = Identity.register_user(%{email: "ada@acme.com", partner_id: acme.public_id})
+    {:ok, ada} = Identity.register_user(%{email: "ada.t30@acme.com", partner_id: acme.public_id})
 
     assert %{"errors" => [%{"code" => "invalid_format"}]} =
              op |> bearer() |> invite("nope") |> document(422)
 
     assert %{"errors" => [%{"code" => "taken"}]} =
-             op |> bearer() |> invite("ada@acme.com") |> document(422)
+             op |> bearer() |> invite("ada.t30@acme.com") |> document(422)
 
-    for request <- [&get(&1, ~p"/api/v1/operator/operators"), &invite(&1, "kim@example.com")] do
+    for request <- [&get(&1, ~p"/api/v1/operator/operators"), &invite(&1, "kim.t30@example.com")] do
       assert %{"errors" => [%{"code" => "operator_required"}]} =
                ada |> token!() |> bearer() |> request.() |> document(403)
     end

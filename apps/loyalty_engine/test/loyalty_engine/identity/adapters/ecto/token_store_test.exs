@@ -10,7 +10,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
   alias LoyaltyEngine.SqlConstraints
 
   setup do
-    {:ok, user: register!("owner@example.com")}
+    {:ok, user: register!("owner.t04@example.com")}
   end
 
   defp register!(email) do
@@ -55,7 +55,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
   end
 
   test "[RM_7_5] does not find the user of a session" do
-    user = register!("ada@example.com")
+    user = register!("ada.t04@example.com")
     session = hash()
     :ok = TokenStore.insert_session(user, session)
 
@@ -63,8 +63,8 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
   end
 
   test "[RM_7_5] lists and deletes only the tokens of their user" do
-    ada = register!("ada@example.com")
-    grace = register!("grace@example.com")
+    ada = register!("ada.t04@example.com")
+    grace = register!("grace.t04@example.com")
     {:ok, first} = TokenStore.insert_personal(ada, hash(), "CLI", in_a_day())
     {:ok, second} = TokenStore.insert_personal(ada, hash(), "httpyac", in_a_day())
     :ok = TokenStore.insert_session(ada, hash())
@@ -127,14 +127,14 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
         "VALUES (gen_random_uuid(), $1, $2, $3, $4, now())"
 
     without_email = [user.id, "email_verification", hash(), nil]
-    with_email = [user.id, "sign_in_link", hash(), "ada@example.com"]
+    with_email = [user.id, "sign_in_link", hash(), "ada.t04@example.com"]
 
     assert SqlConstraints.error_code(insert, without_email) == :check_violation
     assert SqlConstraints.error_code(insert, with_email) == :check_violation
   end
 
   test "[RM_11_4] finds the user of a personal token until it expires, whatever its age" do
-    user = register!("ada@example.com")
+    user = register!("ada.t04@example.com")
     personal = hash()
     expires_at = in_a_day()
     {:ok, token} = TokenStore.insert_personal(user, personal, "CLI", expires_at)
