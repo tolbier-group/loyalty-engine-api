@@ -44,7 +44,7 @@ partner user. Its `create_partner/2` onboards a partner with its first program
 and, with `user:`, its first partner user, together, as
 `loyalty_engine.create_partner` does; neither emails the user (D51). Both
 commands print their errors to standard error and return them. Its
-`seed_members/1` enrols fake customers of the demo partner, without notices,
+`seed_members/2` enrols fake customers of a partner it is given, without notices,
 through the `Members` facade, as `loyalty_engine.seed_members` does in
 development; it skips those already enrolled, so it can run again. Shared
 modules that are not a capability live under `infrastructure/`: the Ecto
@@ -550,6 +550,7 @@ sequenceDiagram
   A-->>C: 401 without valid credentials, 403 for a cookie write without X-CSRF-Token
   A->>S: current_user or current_api_key
   S-->>C: 400 an operator without X-Partner-Id, 403 it from anyone else, 404 an unknown partner
+  S-->>C: 403 a user who is neither an operator nor a partner's user
   S->>T: partner_id: the key's or the user's partner, or the operator's choice; actor
   T->>L: operation(partner_id, ..., actor)
   L-->>T: only the partner's programs and their accounts
@@ -560,8 +561,10 @@ sequenceDiagram
   and since step 7.22 gets `400` `partner_required` without it, instead of
   acting for the demo partner (D52, D60); anyone else who sends it gets `403`
   `partner_choice_not_allowed`, and an unknown partner `404`
-  `partner_not_found`. A user of no partner and no role acts for the demo
-  partner. The operator's own views see every partner (D49).
+  `partner_not_found`. Since step 11.14 any other user, such as a member or a
+  user of no role, acts for no partner and gets `403` `partner_user_required`
+  (D72); the demo partner is an ordinary partner. The operator's own views see
+  every partner (D49).
 - **Who is recorded.** Each new transaction keeps the user or API key that
   recorded it, rendered as its `actor` relationship, and each API key the
   users who created and revoked it, as `createdBy` and `revokedBy` (D52).
@@ -826,7 +829,7 @@ apps/loyalty_engine/lib/loyalty_engine/
                               # OverviewStore: ledger_overview;
                               # LedgerQueries: their shared queries
   partners.ex                 # facade: register/1, fetch_partner/1,
-                              # demo_partner_id/0 (D45); for the operator
+                              # demo_partner_id/0 (D45, D72); for the operator
                               # (D49): list_partners/1,
                               # list_partners_by_ids/1, onboard/2 (D51),
                               # count_partners/0 (D53)
@@ -986,7 +989,8 @@ accounts in one database transaction and answers `currency_taken` for a code
 of any partner's program. `Ledger.list_programs/2` pages the partner's
 programs through `ProgramDirectory`. The `Partners` context owns the partners:
 `Partners.register/1`, `fetch_partner/1`, and `demo_partner_id/0`, the
-partner that a migration creates to own the demo program. Contexts refer to a
+partner that a migration creates to own the demo program, which no request
+acts for by default (D72). Contexts refer to a
 partner by its public id, as `Ledger` refers to members (D19), so neither
 `Ledger` nor `Identity` depends on `Partners`; `Release.register_partner/2`
 creates a partner and its first program in one transaction.

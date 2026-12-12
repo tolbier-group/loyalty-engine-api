@@ -70,8 +70,9 @@ defmodule LoyaltyEngine.Partners do
   defdelegate count_partners, to: ListPartners, as: :count
 
   @doc """
-  The public id of the demo partner, which owns the demo program and acts for
-  the requests that carry no partner until step 7.9 requires one.
+  The public id of the demo partner, which a migration creates with the demo
+  program. It is an ordinary partner: no request acts for it unless it is
+  the caller's partner or the one an operator names (D72).
   """
   @spec demo_partner_id() :: Ecto.UUID.t()
   def demo_partner_id, do: @demo_partner_id

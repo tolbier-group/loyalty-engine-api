@@ -570,6 +570,25 @@ with a step for each improvement that the review finds.
   then one section per area, with one block per module and what production
   alone requires inside its section. Stop startup when a required production
   variable is set but empty.
+- [x] **11.14** Stop treating the demo partner as special, a vestige of the
+  sections before operators: a user who is not an operator and belongs to no
+  partner, such as a member, answers `403` on the partner routes instead of
+  acting for the demo partner, and the fake members' seed enrols them for the
+  partner it is given. The demo partner stays as an ordinary partner. Amend
+  D45, D48, and D60.
+- [ ] **11.15** Update the dependencies with security advisories, `mint`,
+  `hpax`, `decimal`, and `phoenix`, and fail the quality gate on any advisory
+  with `mix hex.audit`, so CI catches the next one. Amend D6.
+- [ ] **11.16** Refuse webhook URLs whose host resolves to a private,
+  loopback, link-local, or otherwise reserved address, when the endpoint is
+  set and again when each delivery connects, so a partner cannot probe the
+  platform's internal network through its deliveries' errors. Amend D62.
+- [ ] **11.17** Keep only verified deliveries in the demo receiver's inbox:
+  one whose signature does not verify answers `401` without being recorded,
+  so anyone cannot fill a partner's inbox with forged deliveries. Amend D62.
+- [ ] **11.18** Check that a client cannot forge the `Fly-Client-IP` header
+  that `ClientAddress` trusts, against the deployed API, and record the
+  result and how the API keys' address ranges depend on it. Amend D47.
 
 Acceptance: every improvement that the review accepted is delivered, and the
 documentation describes the result.

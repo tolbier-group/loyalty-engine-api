@@ -6,6 +6,7 @@ defmodule LoyaltyEngineApi.PartnerScopeTest do
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
 
   alias LoyaltyEngine.Identity
+  alias LoyaltyEngine.Identity.Adapters.Ecto.TokenStore
   alias LoyaltyEngine.Ledger
   alias LoyaltyEngine.Partners
 
@@ -14,7 +15,7 @@ defmodule LoyaltyEngineApi.PartnerScopeTest do
   setup %{conn: conn} do
     for store <- [
           Identity.Adapters.Ecto.UserStore,
-          Identity.Adapters.Ecto.TokenStore,
+          TokenStore,
           Identity.Adapters.Ecto.ApiKeyStore,
           Partners.Adapters.Ecto.PartnerStore,
           Ledger.Adapters.Ecto.ProgramStore,
@@ -29,7 +30,7 @@ defmodule LoyaltyEngineApi.PartnerScopeTest do
     {:ok, acme} = Partners.register(%{name: "Acme"})
     {:ok, _program} = Ledger.create_program(acme.public_id, %{name: "Acme", currency: "ACME"})
 
-    %{wallet_id: wallet_id} =
+    %{wallet_id: wallet_id, member_id: ada_id} =
       enrol_member!(%{name: "Ada", email: "ada@example.com"}, acme.public_id)
 
     {:ok, operator} = Identity.register_user(%{email: "op@example.com", operator: true})
@@ -37,6 +38,10 @@ defmodule LoyaltyEngineApi.PartnerScopeTest do
 
     {:ok, %{api_key: key, secret: key_secret}} =
       Identity.create_api_key(grace, acme.public_id, %{name: "Shop"})
+
+    {:ok, ada} = Identity.register_user(%{email: "ada@example.com"})
+    ada = TokenStore.link_member(ada, ada_id)
+    {:ok, roleless} = Identity.register_user(%{email: "nobody@example.com"})
 
     %{
       acme: acme.public_id,
@@ -46,6 +51,8 @@ defmodule LoyaltyEngineApi.PartnerScopeTest do
       key: key,
       operator_conn: bearer(conn, operator),
       grace_conn: bearer(conn, grace),
+      member_conn: bearer(conn, ada),
+      roleless_conn: bearer(conn, roleless),
       key_conn: put_req_header(conn, "authorization", "Bearer " <> key_secret)
     }
   end
@@ -182,5 +189,24 @@ defmodule LoyaltyEngineApi.PartnerScopeTest do
              }
            } =
              body["data"]
+  end
+
+  test "[RM_11_14] a user of no partner who is not an operator acts for no partner", ctx do
+    %{wallet_id: demo_wallet} = enrol_member!(%{name: "Bob", email: "bob@example.com"})
+
+    for conn <- [ctx.member_conn, ctx.roleless_conn],
+        request <- [
+          &get(&1, ~p"/api/v1/members"),
+          &get(&1, ~p"/api/v1/programs"),
+          &earn(&1, demo_wallet, "fallback"),
+          &get(&1, ~p"/api/v1/api-keys"),
+          &create_key/1,
+          &get(&1, ~p"/api/v1/webhook-endpoint")
+        ] do
+      assert %{"errors" => [%{"code" => "partner_user_required"}]} =
+               conn |> request.() |> json_response(403)
+    end
+
+    assert ctx.member_conn |> get(~p"/api/v1/me/wallets") |> json_response(200)
   end
 end

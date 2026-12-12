@@ -772,9 +772,9 @@ A partner is a company that runs loyalty programs on the platform (D42, D45).
 | `inserted_at` | UTC timestamp | Set on creation |
 
 The migration that creates the table inserts the demo partner, with the fixed
-public id that `Partners.demo_partner_id/0` returns. It owns the demo program,
-and on the partner routes it serves the users of no partner, except operators,
-who name the partner they act for (step 7.22).
+public id that `Partners.demo_partner_id/0` returns. It owns the demo program
+and is otherwise an ordinary partner: since step 11.14 no user acts for it
+unless they are its user or an operator names it (D72).
 
 ## Audit context
 

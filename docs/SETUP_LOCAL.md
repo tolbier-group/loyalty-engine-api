@@ -77,8 +77,9 @@ mix loyalty_engine.create_user you@example.com --operator
 3. Follow its link, which returns to the web client signed in.
 
 Every API endpoint except the health check, the API reference, and sign-in
-requires credentials (D48). An operator acts for the demo partner, or for the
-partner named by the `X-Partner-Id` header (D52). To work as a partner user,
+requires credentials (D48). An operator acts for the partner named by the
+`X-Partner-Id` header (D60), and a user of no partner, such as a member, acts
+for none (D72). To work as a partner user,
 create a partner with its first program and a user of that partner, who asks
 for a sign-in link:
 
@@ -95,19 +96,20 @@ That user reaches only the partner's programs, such as `ACME`, and not `DEMO`.
 
 ## Fake members
 
-The database starts without members. To fill it with fake customers of the
-demo partner and their wallets, with references from `fake-001` and emails
-from `member-001@example.com` upward, run:
+The database starts without members. To fill it with fake customers of a
+partner and their wallets, with references from `fake-001` and emails from
+`member-001@example.com` upward, run it with the partner's public id, such as
+the one `create_partner` prints:
 
 ```bash
-mix loyalty_engine.seed_members             # 100 members
-mix loyalty_engine.seed_members --count 250
+mix loyalty_engine.seed_members --partner PARTNER_ID             # 100 members
+mix loyalty_engine.seed_members --partner PARTNER_ID --count 250
 ```
 
 Customers already enrolled are kept, so running it again creates only the
 missing ones. The seed sends no enrolment notices, which a member created from
 the web client gets in the local mailbox. Their emails are fake: they are
-members, not users, and cannot sign in. Only the demo partner sees them.
+members, not users, and cannot sign in. Only that partner sees them.
 
 ## Reset the database
 
