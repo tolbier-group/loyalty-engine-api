@@ -591,9 +591,9 @@ with a step for each improvement that the review finds.
   that `ClientAddress` trusts, through Fly.io's proxy with its echo app
   `debug.fly.dev`, and record the result and how the API keys' address
   ranges depend on it. Amend D47.
-- [ ] **11.19** Read at most a few kilobytes of the body of a webhook
-  delivery's answer, keeping only its status, so an endpoint that answers
-  gigabytes cannot exhaust the API's memory. Amend D62.
+- [x] **11.19** Stop reading the body of a webhook delivery's answer at its
+  first chunk, keeping only its status, so an endpoint that answers an
+  endless body cannot exhaust the API's memory. Amend D62.
 - [ ] **11.20** Pin the API reference's Scalar script to an exact version with
   Subresource Integrity, and send a Content Security Policy on the docs pages,
   so a compromised package or CDN cannot act with a visitor's session.
