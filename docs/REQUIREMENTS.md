@@ -625,7 +625,8 @@ with a step for each improvement that the review finds.
   preconditions, main and alternative flows, errors, postconditions, tables,
   and effects on other contexts, with a Mermaid diagram of the context and a
   sequence diagram of each use case, printed as one A4 PDF like the data
-  model, each use case on two pages; and check in the test suite that every
+  model, each use case on two pages at most, with its trigger, input, output,
+  and an example request; and check in the test suite that every
   module and function it cites exists and that every public function of the
   facade belongs to a use case.
 

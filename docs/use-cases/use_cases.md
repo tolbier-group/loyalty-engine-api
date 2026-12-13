@@ -23,17 +23,19 @@ table. Each use case then has:
   behind them, under `LoyaltyEngine`.
 - **Ports**: the context's ports that the use case calls, each with the
   adapter functions that implement the callbacks it calls.
+- **Trigger**, **Input**, and **Output**: what starts it, what it takes, with
+  its rules, and what it gives back, from the facade and from the API.
 - **Preconditions**, then a sequence diagram of its main flow, from the actor
   to the database.
 - **Main flow**, **Alternative flows and errors**, and
   **Postconditions**.
+- **Example**: a request or an answer of the members endpoints.
 - **Tables** and **Other contexts**: what it reads or writes, and what it asks
   of or gives other contexts.
 
 Each use case is one use case module of the context, with every facade
-function that module serves. Its print takes two pages: the first with its
-card and its sequence diagram, the second with its flows. The comments are of
-two kinds, as in the data model:
+function that module serves; its print starts a new page and takes two pages
+at most. The comments are of two kinds, as in the data model:
 
 - **Review**: something that may cause problems and deserves a decision.
 - **Note**: a limitation or a detail worth knowing.
@@ -136,6 +138,16 @@ member who already has that email.
 - **Ports:** `MemberEnroller`, in `Ecto.MemberStore.link_member/1` and
   `Ecto.MemberStore.enrol/2`; `EnrolmentNotifier`, in
   `Swoosh.EnrolmentMailer.notify/2`.
+- **Trigger:** a partner's system or staff sends a new customer, or an
+  import's customer row has a reference the partner does not use yet.
+- **Input:** the partner's public id; `customerReference`, `name`, and
+  `email`, required strings, trimmed: the reference and the name of at most
+  100 code points, the email of the form `local@domain.tld`; and the option
+  `notify`, `true` but for imports and the seed.
+- **Output:** the facade gives `{:ok, enrolment}`, a `Members.Enrolment` with
+  its `Members.Member`. The API answers `201` with the `members` resource,
+  its `Location`, and the member's wallets, with their accounts, in
+  `included`.
 - **Preconditions:** the partner exists.
 
 ```mermaid
@@ -216,6 +228,43 @@ sequenceDiagram
 - Nothing is stored if any step fails: no member, wallet, enrolment, audit
   entry, or notice.
 
+**Example:**
+
+```http
+POST /api/v1/members
+Authorization: Bearer <the partner's API key>
+Content-Type: application/vnd.api+json
+
+{"data": {"type": "members", "attributes": {
+  "customerReference": "CUST-0042", "name": "Ada Lovelace",
+  "email": "ada@example.com"}}}
+```
+
+```json
+{"data": {
+   "type": "members", "id": "8b0e5a1c-…",
+   "attributes": {"customerReference": "CUST-0042",
+     "name": "Ada Lovelace", "email": "ada@example.com"},
+   "relationships": {"wallets": {
+     "data": [{"type": "wallets", "id": "3f1c9d72-…"}],
+     "links": {"related": "/api/v1/members/8b0e5a1c-…/wallets"}}},
+   "links": {"self": "/api/v1/members/8b0e5a1c-…"}},
+ "included": [{
+   "type": "wallets", "id": "3f1c9d72-…",
+   "relationships": {
+     "member": {"data": {"type": "members", "id": "8b0e5a1c-…"}},
+     "accounts": {"data": []}},
+   "links": {"self": "/api/v1/wallets/3f1c9d72-…"}}]}
+```
+
+An email the partner already enrolled answers `422`:
+
+```json
+{"errors": [{
+  "status": "422", "code": "taken", "title": "Invalid attribute",
+  "detail": "...", "source": {"pointer": "/data/attributes/email"}}]}
+```
+
 **Tables and other contexts:**
 
 - **Tables:** `members.members`, `members.enrolments`, `ledger.wallets`, and
@@ -230,12 +279,18 @@ sequenceDiagram
 A partner's file changes the name it gives a customer it already enrolled.
 
 - **Actor:** Imports, for a customer row whose reference the partner already
-  uses.
+  uses; no endpoint renames a customer, only a partner's file does.
 - **Entry points:** `Imports.UseCases.ApplyCustomer`, after
   `Members.fetch_member_by_reference/2` finds the enrolment (MEM-4).
 - **Facade:** `Members.rename/2`.
 - **Module:** `Members.UseCases.RenameMember`.
 - **Ports:** `MemberEnroller`, in `Ecto.MemberStore.rename/1`.
+- **Trigger:** an import's customer row has a reference the partner already
+  uses, with a name.
+- **Input:** the enrolment, as MEM-4 fetched it, and the new name: a required
+  string, trimmed, of at most 100 code points.
+- **Output:** `{:ok, enrolment}` with the new name, or `{:error, {:invalid,
+  errors}}`; the import counts the row as applied or failed.
 - **Preconditions:** the caller holds the partner's enrolment; the use case
   does not check the partner again. Imports applies a name only when the
   row's email, if any, is the member's, without regard to case; otherwise the
@@ -277,8 +332,6 @@ sequenceDiagram
 - **Tables:** `members.enrolments`.
 - **Other contexts:** none.
 
-- **Note.** No endpoint renames a customer: only a partner's file does.
-
 ### MEM-3. List the partner's members
 
 A partner pages through the customers it enrolled.
@@ -289,6 +342,14 @@ A partner pages through the customers it enrolled.
 - **Facade:** `Members.list_members/2`.
 - **Module:** `Members.UseCases.ListMembers`.
 - **Ports:** `MemberDirectory`, in `Ecto.MemberStore.list_enrolments/2`.
+- **Trigger:** the partner's systems or its back office list its customers.
+- **Input:** the partner's public id and the page: `page[number]`, from 1,
+  and `page[size]`, from 1 to 100, 20 by default; `PAGE_DEFAULT_SIZE` and
+  `PAGE_MAX_SIZE` configure both (D18).
+- **Output:** a listing of `entries`, `Members.Enrolment` with their member,
+  `total`, and `page`. The API answers `200` with the `members` resources, as
+  in MEM-1, their wallets and accounts in `included`, the `first`, `prev`,
+  `next`, and `last` links, and `meta.total`.
 - **Preconditions:** none.
 
 ```mermaid
@@ -329,6 +390,25 @@ sequenceDiagram
 
 - Nothing changes.
 
+**Example:** `GET /api/v1/members` with `page[number]=2` and
+`page[size]=20`, of 45 members, answers:
+
+```json
+{
+  "data": [{"type": "members", "id": "8b0e5a1c-…", "attributes": {}}],
+  "included": [{"type": "wallets", "id": "3f1c9d72-…"}],
+  "links": {
+    "first": "/api/v1/members?page[number]=1&page[size]=20",
+    "prev": "/api/v1/members?page[number]=1&page[size]=20",
+    "next": "/api/v1/members?page[number]=3&page[size]=20",
+    "last": "/api/v1/members?page[number]=3&page[size]=20"
+  },
+  "meta": {"total": 45}
+}
+```
+
+Each resource is the one of MEM-1, shortened here.
+
 **Tables and other contexts:**
 
 - **Tables:** `members.enrolments`, `members.members`.
@@ -357,6 +437,14 @@ the member's public id, one by its own reference, or several by public ids.
 - **Ports:** `MemberDirectory`, in `Ecto.MemberStore.fetch_enrolment/2`,
   `Ecto.MemberStore.fetch_enrolment_by_reference/2`, and
   `Ecto.MemberStore.list_enrolments_of/2`.
+- **Trigger:** the partner opens one of its customers; an import's row
+  names a customer reference; the partner lists its transactions; a movement
+  raises a webhook event.
+- **Input:** the partner's public id and the member's public id, the customer
+  reference, or a list of members' public ids.
+- **Output:** `{:ok, enrolment}`, a `Members.Enrolment` with its member, or
+  `{:error, :not_found}`; for several, a list of enrolments. The API answers
+  `200` with the `members` resource of MEM-1, or `404` `not_found`.
 - **Preconditions:** none.
 
 ```mermaid
@@ -381,6 +469,26 @@ sequenceDiagram
   end
 ```
 
+By reference, from an import's row:
+
+```mermaid
+sequenceDiagram
+  participant I as Imports
+  participant M as Members
+  participant DB as PostgreSQL
+
+  I->>M: fetch_member_by_reference(partner_id, reference)
+  M->>M: trim the reference
+  M->>DB: select the partner's enrolment of the reference
+  alt known customer
+    M-->>I: the enrolment, with the member
+    I->>M: rename(enrolment, name), MEM-2
+  else unknown customer
+    M-->>I: not_found
+    I->>M: enrol(partner_id, attrs, notify: false), MEM-1
+  end
+```
+
 **Main flow:**
 
 1. The use case casts the partner's and the members' public ids; the
@@ -401,6 +509,13 @@ sequenceDiagram
 **Postconditions:**
 
 - Nothing changes.
+
+**Example:** `GET /api/v1/members/:id` of a member the partner did not
+enrol answers as for an unknown one:
+
+```json
+{"errors": [{"status": "404", "code": "not_found", "title": "Not Found"}]}
+```
 
 **Tables and other contexts:**
 
@@ -428,6 +543,17 @@ each partner.
 - **Ports:** `MemberCatalog`, in `Ecto.MemberStore.list_members/2`,
   `Ecto.MemberStore.fetch_member/1`, `Ecto.MemberStore.count_by_partners/1`, and
   `Ecto.MemberStore.count_members/0`.
+- **Trigger:** an operator searches the members in the back office; the
+  activity, the partners, and the summary dashboards show their counts.
+- **Input:** the page, as in MEM-3, and the optional filter: `email`, a
+  non-empty text, and `partner`, a partner's public id; a member's public id;
+  a list of partners' public ids; or nothing, for the platform's count.
+- **Output:** a listing of `Members.Member`, each with all their enrolments;
+  one member; a map from each partner's public id to its count; or the number
+  of members. The API answers `200` with the operator's `members` resources:
+  the `email`, the `enrolments`, each with `partnerId`, `partnerName`,
+  `customerReference`, and `name`, and the wallets with the accounts of every
+  program in `included`.
 - **Preconditions:** browsing needs an operator; any other user answers `403`
   `operator_required`, and an API key never reaches these routes (D49).
   Counting needs nothing: the partner's activity asks only for its own
@@ -487,6 +613,28 @@ sequenceDiagram
 
 - Nothing changes.
 
+**Example:** a member of the operator's view, enrolled by two partners:
+
+```json
+{
+  "type": "members",
+  "id": "8b0e5a1c-…",
+  "attributes": {
+    "email": "ada@example.com",
+    "enrolments": [
+      {"partnerId": "5d2a…", "partnerName": "Coffee Club",
+       "customerReference": "CUST-0042", "name": "Ada Lovelace"},
+      {"partnerId": "9c41…", "partnerName": "Book Nook",
+       "customerReference": "B-17", "name": "Ada L."}
+    ]
+  },
+  "relationships": {
+    "wallets": {"data": [{"type": "wallets", "id": "3f1c9d72-…"}]}
+  },
+  "links": {"self": "/api/v1/operator/members/8b0e5a1c-…"}
+}
+```
+
 **Tables and other contexts:**
 
 - **Tables:** `members.members`, `members.enrolments`.
@@ -520,6 +668,12 @@ member (D67).
 - **Facade:** `Members.fetch_member_by_email/1`.
 - **Module:** `Members.UseCases.FindMemberByEmail`.
 - **Ports:** `MemberCatalog`, in `Ecto.MemberStore.fetch_member_by_email/1`.
+- **Trigger:** a person asks for a sign-in link, signs in, or verifies their
+  email.
+- **Input:** the email, which matches without regard to case.
+- **Output:** `{:ok, member}`, a `Members.Member` without their enrolments,
+  or `{:error, :not_found}`; the bridge gives `Identity` only the member's
+  public id and email.
 - **Preconditions:** none.
 
 ```mermaid

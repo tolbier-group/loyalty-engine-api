@@ -167,9 +167,9 @@ bin/use-cases-pdf
 It renders the Mermaid diagrams to SVG with `@mermaid-js/mermaid-cli`, through
 `npx`, which uses the same Chrome instead of downloading one, then prints with
 `pandoc` and `google-chrome`, or `CHROME` set to another Chromium binary, and
-counts the pages with `pdfinfo`. Each use case takes two pages: its card and
-its sequence diagram, then, from **Main flow**, its flows; keep each page
-within one sheet. Lint the document with
+counts the pages with `pdfinfo`. Each use case starts a new page and takes
+two pages at most: check the print after a change, since no test reads it.
+Lint the document with
 `npx --yes markdownlint-cli2 'docs/use-cases/*.md'`.
 
 `UseCasesDocumentTest` keeps the document in step with the code. It reads

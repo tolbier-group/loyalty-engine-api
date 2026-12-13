@@ -4,7 +4,7 @@
 It renders the Mermaid diagrams of use_cases.md to SVG with mermaid-cli,
 then prints the document with print.css through pandoc and headless Chrome:
 the introduction, then each context with its diagram and summary, and each
-use case on two pages: its card and its sequence diagram, then its flows.
+use case from a new page, on two pages at most.
 
 Usage: bin/use-cases-pdf. Needs pandoc, npx (Node.js), pdfinfo
 (poppler-utils), and google-chrome, or CHROME set to another Chromium binary,
@@ -52,8 +52,6 @@ def body_html(markdown):
     html = re.sub(r"<li>\s*(?:<p>)?<strong>(Review|Note)\.",
                   lambda m: m[0].replace("<li>", f'<li class="{m[1][0].lower()}">'), html)
     html = re.sub(r"<colgroup>.*?</colgroup>", "", html, flags=re.S)
-    html = html.replace("<p><strong>Main flow:</strong></p>",
-                        '<p class="flows"><strong>Main flow:</strong></p>')
     return re.sub(r"<code>([^<]*)</code>",
                   lambda m: "<code>" + re.sub(r"([._/])", r"\1<wbr>", m[1]) + "</code>", html)
 
