@@ -5,7 +5,7 @@ defmodule LoyaltyEngine.Webhooks.SignatureTest do
 
   alias LoyaltyEngine.Webhooks.Signature
 
-  test "[RM_8_2] signs as the Standard Webhooks specification's example" do
+  test "[BE_8_2] signs as the Standard Webhooks specification's example" do
     assert Signature.sign(
              "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
              "msg_p5jXN8AQM9LWM0D4loKWxJek",
@@ -14,7 +14,7 @@ defmodule LoyaltyEngine.Webhooks.SignatureTest do
            ) == "v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE="
   end
 
-  test "[RM_8_2] identifies, dates, and signs a delivery in its headers" do
+  test "[BE_8_2] identifies, dates, and signs a delivery in its headers" do
     secret = "whsec_" <> Base.encode64(:binary.copy(<<1>>, 32))
 
     assert Signature.headers(secret, "evt_1", 1_700_000_000, "{}") == [
@@ -38,12 +38,12 @@ defmodule LoyaltyEngine.Webhooks.SignatureTest do
       }
     end
 
-    test "[RM_8_4] accepts a delivery signed with the partner's secret", ctx do
+    test "[BE_8_4] accepts a delivery signed with the partner's secret", ctx do
       assert Signature.verify(ctx.secret, ctx.headers, ctx.body, ctx.now) == :ok
       assert Signature.verify(ctx.secret, ctx.headers, ctx.body, ctx.now + 299) == :ok
     end
 
-    test "[RM_8_4] rejects a changed body, another secret, or a changed id", ctx do
+    test "[BE_8_4] rejects a changed body, another secret, or a changed id", ctx do
       other = "whsec_" <> Base.encode64(:binary.copy(<<2>>, 32))
       changed_id = List.keyreplace(ctx.headers, "webhook-id", 0, {"webhook-id", "evt_2"})
 
@@ -57,7 +57,7 @@ defmodule LoyaltyEngine.Webhooks.SignatureTest do
                {:error, :invalid_signature}
     end
 
-    test "[RM_8_4] rejects a timestamp more than 5 minutes from the clock", ctx do
+    test "[BE_8_4] rejects a timestamp more than 5 minutes from the clock", ctx do
       assert Signature.verify(ctx.secret, ctx.headers, ctx.body, ctx.now + 301) ==
                {:error, :expired}
 
@@ -65,7 +65,7 @@ defmodule LoyaltyEngine.Webhooks.SignatureTest do
                {:error, :expired}
     end
 
-    test "[RM_8_4] accepts any of several signatures, and rejects missing headers", ctx do
+    test "[BE_8_4] accepts any of several signatures, and rejects missing headers", ctx do
       {"webhook-signature", signature} = List.keyfind(ctx.headers, "webhook-signature", 0)
 
       several =

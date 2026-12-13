@@ -5,7 +5,7 @@ defmodule LoyaltyEngine.Identity.AddressRangeTest do
 
   alias LoyaltyEngine.Identity.AddressRange
 
-  test "[RM_11_3] reads IPv4 and IPv6 ranges and single addresses in their canonical form" do
+  test "[BE_11_3] reads IPv4 and IPv6 ranges and single addresses in their canonical form" do
     for {text, canonical} <- [
           {"203.0.113.0/24", "203.0.113.0/24"},
           {" 203.0.113.7 ", "203.0.113.7/32"},
@@ -19,7 +19,7 @@ defmodule LoyaltyEngine.Identity.AddressRangeTest do
     end
   end
 
-  test "[RM_11_3] rejects what is not a range, and a range with bits set after its prefix" do
+  test "[BE_11_3] rejects what is not a range, and a range with bits set after its prefix" do
     for invalid <- [
           "",
           "localhost",
@@ -38,7 +38,7 @@ defmodule LoyaltyEngine.Identity.AddressRangeTest do
     end
   end
 
-  test "[RM_11_3] contains the addresses of its family within its prefix" do
+  test "[BE_11_3] contains the addresses of its family within its prefix" do
     {:ok, v4} = AddressRange.parse("203.0.113.0/24")
     {:ok, v6} = AddressRange.parse("2001:db8::/32")
     {:ok, any} = AddressRange.parse("0.0.0.0/0")
@@ -51,7 +51,7 @@ defmodule LoyaltyEngine.Identity.AddressRangeTest do
     assert AddressRange.member?(any, {198, 51, 100, 1})
   end
 
-  test "[RM_11_3] an IPv4 range contains its addresses mapped into IPv6" do
+  test "[BE_11_3] an IPv4 range contains its addresses mapped into IPv6" do
     {:ok, v4} = AddressRange.parse("203.0.113.0/24")
 
     assert AddressRange.member?(v4, {0, 0, 0, 0, 0, 0xFFFF, 0xCB00, 0x7107})

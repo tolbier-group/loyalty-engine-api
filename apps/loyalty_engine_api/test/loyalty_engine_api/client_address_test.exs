@@ -11,14 +11,14 @@ defmodule LoyaltyEngineApi.ClientAddressTest do
     if header, do: Plug.Conn.put_req_header(conn, "fly-client-ip", header), else: conn
   end
 
-  test "[RM_11_3] without a proxy's header, the client is the request's peer" do
+  test "[BE_11_3] without a proxy's header, the client is the request's peer" do
     Application.delete_env(:loyalty_engine_api, :client_ip_header)
 
     assert ClientAddress.ip(conn({198, 51, 100, 1}, "203.0.113.7")) == {198, 51, 100, 1}
     assert ClientAddress.text(conn({198, 51, 100, 1})) == "198.51.100.1"
   end
 
-  test "[RM_11_3] behind a proxy, the client is the address in its header, if it is one" do
+  test "[BE_11_3] behind a proxy, the client is the address in its header, if it is one" do
     Application.put_env(:loyalty_engine_api, :client_ip_header, "fly-client-ip")
     on_exit(fn -> Application.delete_env(:loyalty_engine_api, :client_ip_header) end)
 

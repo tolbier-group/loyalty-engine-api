@@ -32,7 +32,7 @@ defmodule LoyaltyEngineApi.Wallets.ControllerTest do
 
   describe "GET /api/v1/wallets/:id" do
     for id <- [Ecto.UUID.generate(), "42"] do
-      test "[RM_7_3] GET /api/v1/wallets/#{id} returns 404 for an unknown wallet", %{conn: conn} do
+      test "[BE_7_3] GET /api/v1/wallets/#{id} returns 404 for an unknown wallet", %{conn: conn} do
         conn = get(conn, "/api/v1/wallets/" <> unquote(id))
 
         assert %{"errors" => [%{"status" => "404", "code" => "not_found"}]} =
@@ -40,7 +40,7 @@ defmodule LoyaltyEngineApi.Wallets.ControllerTest do
       end
     end
 
-    test "[RM_7_3] GET /api/v1/wallets/:id returns 400 for a query parameter",
+    test "[BE_7_3] GET /api/v1/wallets/:id returns 400 for a query parameter",
          %{conn: conn, wallet_id: wallet_id} do
       conn = get(conn, "/api/v1/wallets/#{wallet_id}?include=member")
 
@@ -48,7 +48,7 @@ defmodule LoyaltyEngineApi.Wallets.ControllerTest do
                json_response(conn, 400, @media_type)
     end
 
-    test "[RM_7_3] GET /api/v1/wallets/:id returns the wallet, its member, and no accounts yet",
+    test "[BE_7_3] GET /api/v1/wallets/:id returns the wallet, its member, and no accounts yet",
          %{conn: conn, member_id: member_id, wallet_id: wallet_id} do
       conn = get(conn, ~p"/api/v1/wallets/#{wallet_id}")
 
@@ -68,7 +68,7 @@ defmodule LoyaltyEngineApi.Wallets.ControllerTest do
   end
 
   describe "GET /api/v1/members/:id/wallets" do
-    test "[RM_7_3] GET /api/v1/members/:id/wallets returns an empty page after the last",
+    test "[BE_7_3] GET /api/v1/members/:id/wallets returns an empty page after the last",
          %{conn: conn, member_id: member_id} do
       conn = get(conn, "/api/v1/members/#{member_id}/wallets?page[number]=2&page[size]=1")
 
@@ -78,7 +78,7 @@ defmodule LoyaltyEngineApi.Wallets.ControllerTest do
       assert links["prev"] == "/api/v1/members/#{member_id}/wallets?page[number]=1&page[size]=1"
     end
 
-    test "[RM_7_3] GET /api/v1/members/:id/wallets links with the member's id as stored",
+    test "[BE_7_3] GET /api/v1/members/:id/wallets links with the member's id as stored",
          %{conn: conn, member_id: member_id} do
       conn = get(conn, "/api/v1/members/#{String.upcase(member_id)}/wallets")
 
@@ -87,7 +87,7 @@ defmodule LoyaltyEngineApi.Wallets.ControllerTest do
     end
 
     for id <- [Ecto.UUID.generate(), "42"] do
-      test "[RM_7_3] GET /api/v1/members/#{id}/wallets returns 404 for an unknown member",
+      test "[BE_7_3] GET /api/v1/members/#{id}/wallets returns 404 for an unknown member",
            %{conn: conn} do
         conn = get(conn, "/api/v1/members/" <> unquote(id) <> "/wallets")
 
@@ -97,7 +97,7 @@ defmodule LoyaltyEngineApi.Wallets.ControllerTest do
     end
 
     for query <- ["page[size]=0", "page[number]=x", "sort=balance"] do
-      test "[RM_7_3] GET /api/v1/members/:id/wallets returns 400 for #{query}",
+      test "[BE_7_3] GET /api/v1/members/:id/wallets returns 400 for #{query}",
            %{conn: conn, member_id: member_id} do
         conn = get(conn, "/api/v1/members/#{member_id}/wallets?" <> unquote(query))
 
@@ -106,7 +106,7 @@ defmodule LoyaltyEngineApi.Wallets.ControllerTest do
       end
     end
 
-    test "[RM_7_3] GET /api/v1/members/:id/wallets lists the member's wallets with pagination",
+    test "[BE_7_3] GET /api/v1/members/:id/wallets lists the member's wallets with pagination",
          %{conn: conn, member_id: member_id, wallet_id: wallet_id} do
       conn = get(conn, ~p"/api/v1/members/#{member_id}/wallets")
 
@@ -136,14 +136,14 @@ defmodule LoyaltyEngineApi.Wallets.ControllerTest do
     end
   end
 
-  test "[RM_7_3] GET /api/v1/members/:id/wallets returns 400 for a page whose offset does not fit in a bigint",
+  test "[BE_7_3] GET /api/v1/members/:id/wallets returns 400 for a page whose offset does not fit in a bigint",
        %{conn: conn, member_id: member_id} do
     conn = get(conn, "/api/v1/members/#{member_id}/wallets?page[number]=9223372036854775807")
 
     assert %{"errors" => [%{"status" => "400"}]} = json_response(conn, 400, @media_type)
   end
 
-  test "[RM_7_3] GET /api/v1/wallets/:id includes an account with its balance per program",
+  test "[BE_7_3] GET /api/v1/wallets/:id includes an account with its balance per program",
        %{conn: conn, wallet_id: wallet_id} do
     stub_with_adapter(LedgerStore)
 

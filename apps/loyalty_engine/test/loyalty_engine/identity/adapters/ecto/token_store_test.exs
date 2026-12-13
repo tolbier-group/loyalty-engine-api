@@ -22,7 +22,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
   defp ago(seconds), do: DateTime.add(DateTime.utc_now(), -seconds)
   defp in_a_day, do: DateTime.add(DateTime.utc_now(), 1, :day)
 
-  test "[RM_7_5] neither finds nor deletes a personal token", %{user: user} do
+  test "[BE_7_5] neither finds nor deletes a personal token", %{user: user} do
     personal = :crypto.strong_rand_bytes(32)
     {:ok, _token} = TokenStore.insert_personal(user, personal, "CLI", in_a_day())
 
@@ -31,7 +31,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
     assert Repo.aggregate(UserToken, :count) == 1
   end
 
-  test "[RM_7_5] redeems a link token once, while it is valid", %{user: user} do
+  test "[BE_7_5] redeems a link token once, while it is valid", %{user: user} do
     token_hash = hash()
     :ok = TokenStore.insert_link(user, token_hash)
 
@@ -39,7 +39,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
     assert TokenStore.redeem_link(token_hash, ago(900)) == {:error, :not_found}
   end
 
-  test "[RM_7_5] does not redeem an expired token, nor a session", %{user: user} do
+  test "[BE_7_5] does not redeem an expired token, nor a session", %{user: user} do
     expired = hash()
     session = hash()
     :ok = TokenStore.insert_link(user, expired)
@@ -54,7 +54,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
     assert TokenStore.redeem_link(session, ago(900)) == {:error, :not_found}
   end
 
-  test "[RM_7_5] does not find the user of a session" do
+  test "[BE_7_5] does not find the user of a session" do
     user = register!("ada.t04@example.com")
     session = hash()
     :ok = TokenStore.insert_session(user, session)
@@ -62,7 +62,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
     assert TokenStore.fetch_personal_user(session, DateTime.utc_now()) == {:error, :not_found}
   end
 
-  test "[RM_7_5] lists and deletes only the tokens of their user" do
+  test "[BE_7_5] lists and deletes only the tokens of their user" do
     ada = register!("ada.t04@example.com")
     grace = register!("grace.t04@example.com")
     {:ok, first} = TokenStore.insert_personal(ada, hash(), "CLI", in_a_day())
@@ -76,7 +76,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
     assert ada |> TokenStore.list_personal() |> Enum.map(& &1.public_id) == [second.public_id]
   end
 
-  test "[RM_7_13] redeems an invitation once within its validity, apart from sign-in links", %{
+  test "[BE_7_13] redeems an invitation once within its validity, apart from sign-in links", %{
     user: user
   } do
     invitation = hash()
@@ -87,7 +87,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
     assert TokenStore.redeem_invitation(invitation, ago(7 * 86_400)) == {:error, :not_found}
   end
 
-  test "[RM_7_13] does not redeem an expired invitation", %{user: user} do
+  test "[BE_7_13] does not redeem an expired invitation", %{user: user} do
     expired = hash()
     :ok = TokenStore.insert_invitation(user, expired)
 
@@ -99,7 +99,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
     assert TokenStore.redeem_invitation(expired, ago(7 * 86_400)) == {:error, :not_found}
   end
 
-  test "[RM_8_20] records the sign-in of a new session, and finds its user until it expires or is deleted",
+  test "[BE_8_20] records the sign-in of a new session, and finds its user until it expires or is deleted",
        %{user: user} do
     session = :crypto.strong_rand_bytes(32)
     :ok = TokenStore.insert_session(user, session)
@@ -121,7 +121,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
     assert Repo.aggregate(UserToken, :count) == 0
   end
 
-  test "[RM_9_7] the database keeps an email exactly in email verifications", %{user: user} do
+  test "[BE_9_7] the database keeps an email exactly in email verifications", %{user: user} do
     insert =
       "INSERT INTO identity.users_tokens (public_id, user_id, context, token_hash, email, inserted_at) " <>
         "VALUES (gen_random_uuid(), $1, $2, $3, $4, now())"
@@ -133,7 +133,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
     assert SqlConstraints.error_code(insert, with_email) == :check_violation
   end
 
-  test "[RM_11_4] finds the user of a personal token until it expires, whatever its age" do
+  test "[BE_11_4] finds the user of a personal token until it expires, whatever its age" do
     user = register!("ada.t04@example.com")
     personal = hash()
     expires_at = in_a_day()
@@ -150,7 +150,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
     assert [%UserToken{expires_at: ^expires_at}] = TokenStore.list_personal(user)
   end
 
-  test "[RM_11_4] the database keeps an expiry exactly in personal tokens", %{user: user} do
+  test "[BE_11_4] the database keeps an expiry exactly in personal tokens", %{user: user} do
     insert =
       "INSERT INTO identity.users_tokens (public_id, user_id, context, token_hash, name, expires_at, inserted_at) " <>
         "VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, now())"

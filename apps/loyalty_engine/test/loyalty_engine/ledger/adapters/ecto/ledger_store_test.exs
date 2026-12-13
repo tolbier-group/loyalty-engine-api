@@ -59,7 +59,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
     rows
   end
 
-  test "[RM_6_8] earns into a new member account with balanced entries", ctx do
+  test "[BE_6_8] earns into a new member account with balanced entries", ctx do
     assert {:ok, %Transaction{type: :earn, idempotency_key: "order-42", entries: entries}} =
              LedgerStore.earn(@partner, request(ctx, %{external_reference: "receipt-7"}))
 
@@ -75,7 +75,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
     assert Repo.query!("SET CONSTRAINTS ALL IMMEDIATE").num_rows == 0
   end
 
-  test "[RM_6_8] adds a later earn to the same member account", ctx do
+  test "[BE_6_8] adds a later earn to the same member account", ctx do
     {:ok, _first} = LedgerStore.earn(@partner, request(ctx))
 
     {:ok, _second} =
@@ -85,12 +85,12 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
     assert count("ledger.transactions") == 2
   end
 
-  test "[RM_6_8] earns in the demo program created by the migrations", ctx do
+  test "[BE_6_8] earns in the demo program created by the migrations", ctx do
     assert {:ok, %Transaction{}} = LedgerStore.earn(@partner, request(ctx, %{currency: "DEMO"}))
     assert member_balance(ctx.wallet_id) == [[100]]
   end
 
-  test "[RM_6_8] returns the original transaction for a retry, without earning twice", ctx do
+  test "[BE_6_8] returns the original transaction for a retry, without earning twice", ctx do
     {:ok, original} = LedgerStore.earn(@partner, request(ctx))
 
     assert {:ok, retry} = LedgerStore.earn(@partner, request(ctx))
@@ -101,7 +101,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
     assert count("ledger.entries") == 2
   end
 
-  test "[RM_6_8] rejects a key reused for another request, without changing anything", ctx do
+  test "[BE_6_8] rejects a key reused for another request, without changing anything", ctx do
     {:ok, _original} = LedgerStore.earn(@partner, request(ctx))
 
     assert LedgerStore.earn(@partner, request(ctx, %{amount: 50})) ==
@@ -111,7 +111,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
     assert count("ledger.transactions") == 1
   end
 
-  test "[RM_6_8] rejects an unknown wallet or program, without storing anything", ctx do
+  test "[BE_6_8] rejects an unknown wallet or program, without storing anything", ctx do
     assert LedgerStore.earn(@partner, request(ctx, %{wallet_id: Ecto.UUID.generate()})) ==
              {:error, :wallet_not_found}
 
@@ -128,7 +128,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       :ok
     end
 
-    test "[RM_6_9] redeems from the member account into the redemption account", ctx do
+    test "[BE_6_9] redeems from the member account into the redemption account", ctx do
       assert {:ok, %Transaction{type: :redeem, entries: entries}} =
                LedgerStore.redeem(@partner, redeem_request(ctx, %{}))
 
@@ -138,12 +138,12 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       assert Repo.query!("SET CONSTRAINTS ALL IMMEDIATE").num_rows == 0
     end
 
-    test "[RM_6_9] redeems the whole balance down to zero", ctx do
+    test "[BE_6_9] redeems the whole balance down to zero", ctx do
       assert {:ok, _redeem} = LedgerStore.redeem(@partner, redeem_request(ctx, %{amount: 100}))
       assert member_balance(ctx.wallet_id) == [[0]]
     end
 
-    test "[RM_6_9] rejects more points than the balance, recording nothing", ctx do
+    test "[BE_6_9] rejects more points than the balance, recording nothing", ctx do
       assert LedgerStore.redeem(@partner, redeem_request(ctx, %{amount: 101})) ==
                {:error, :insufficient_balance}
 
@@ -152,7 +152,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       assert count("ledger.entries") == 2
     end
 
-    test "[RM_6_9] rejects a redemption in a program without an account, opening none", ctx do
+    test "[BE_6_9] rejects a redemption in a program without an account, opening none", ctx do
       program_id = insert_program!("BETA")
       insert_system_account!(program_id, "redemption")
 
@@ -162,7 +162,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       assert count("ledger.accounts WHERE kind = 'member'") == 1
     end
 
-    test "[RM_6_9] returns the original redemption for a retry, without redeeming twice", ctx do
+    test "[BE_6_9] returns the original redemption for a retry, without redeeming twice", ctx do
       {:ok, original} = LedgerStore.redeem(@partner, redeem_request(ctx, %{}))
 
       assert {:ok, %Transaction{id: id}} = LedgerStore.redeem(@partner, redeem_request(ctx, %{}))
@@ -170,14 +170,14 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       assert member_balance(ctx.wallet_id) == [[70]]
     end
 
-    test "[RM_6_9] rejects a key already used, even by an earn", ctx do
+    test "[BE_6_9] rejects a key already used, even by an earn", ctx do
       assert LedgerStore.redeem(@partner, redeem_request(ctx, %{idempotency_key: "order-42"})) ==
                {:error, :idempotency_key_reused}
 
       assert member_balance(ctx.wallet_id) == [[100]]
     end
 
-    test "[RM_6_9] rejects an unknown wallet or program", ctx do
+    test "[BE_6_9] rejects an unknown wallet or program", ctx do
       assert LedgerStore.redeem(@partner, redeem_request(ctx, %{wallet_id: Ecto.UUID.generate()})) ==
                {:error, :wallet_not_found}
 
@@ -204,7 +204,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
     defp entry_amounts(transaction),
       do: transaction.entries |> Enum.map(&{&1.account_id, &1.amount}) |> Enum.sort()
 
-    test "[RM_6_10] reverses an earn with the opposite entries, restoring the balance", ctx do
+    test "[BE_6_10] reverses an earn with the opposite entries, restoring the balance", ctx do
       assert {:ok, reversal} = LedgerStore.reverse(@partner, reversal_request(ctx.earn))
 
       assert %Transaction{type: :reversal, reason: "refund"} = reversal
@@ -218,14 +218,14 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       assert Repo.query!("SET CONSTRAINTS ALL IMMEDIATE").num_rows == 0
     end
 
-    test "[RM_6_10] reverses a redemption, giving the points back", ctx do
+    test "[BE_6_10] reverses a redemption, giving the points back", ctx do
       {:ok, redemption} = LedgerStore.redeem(@partner, redeem_request(ctx, %{}))
 
       assert {:ok, _reversal} = LedgerStore.reverse(@partner, reversal_request(redemption))
       assert member_balance(ctx.wallet_id) == [[100]]
     end
 
-    test "[RM_6_10] rejects reversing an earn whose points were spent, recording nothing", ctx do
+    test "[BE_6_10] rejects reversing an earn whose points were spent, recording nothing", ctx do
       {:ok, _redemption} = LedgerStore.redeem(@partner, redeem_request(ctx, %{amount: 80}))
 
       assert LedgerStore.reverse(@partner, reversal_request(ctx.earn)) ==
@@ -235,7 +235,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       assert count("ledger.transactions") == 2
     end
 
-    test "[RM_6_10] reverses a transaction at most once", ctx do
+    test "[BE_6_10] reverses a transaction at most once", ctx do
       {:ok, _reversal} = LedgerStore.reverse(@partner, reversal_request(ctx.earn))
 
       assert LedgerStore.reverse(
@@ -247,7 +247,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       assert member_balance(ctx.wallet_id) == [[0]]
     end
 
-    test "[RM_6_10] returns the original reversal for a retry, without reversing twice", ctx do
+    test "[BE_6_10] returns the original reversal for a retry, without reversing twice", ctx do
       {:ok, reversal} = LedgerStore.reverse(@partner, reversal_request(ctx.earn))
 
       assert {:ok, %Transaction{id: id}} =
@@ -257,7 +257,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       assert count("ledger.transactions") == 2
     end
 
-    test "[RM_6_10] rejects reversing a reversal", ctx do
+    test "[BE_6_10] rejects reversing a reversal", ctx do
       {:ok, reversal} = LedgerStore.reverse(@partner, reversal_request(ctx.earn))
 
       assert LedgerStore.reverse(
@@ -267,7 +267,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
                {:error, :not_reversible}
     end
 
-    test "[RM_6_10] rejects an unknown transaction or reason", ctx do
+    test "[BE_6_10] rejects an unknown transaction or reason", ctx do
       unknown = %Transaction{public_id: Ecto.UUID.generate()}
 
       assert LedgerStore.reverse(@partner, reversal_request(unknown)) ==
@@ -288,11 +288,11 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       :ok
     end
 
-    test "[RM_6_12] finds no discrepancy in a ledger built by the domain operations" do
+    test "[BE_6_12] finds no discrepancy in a ledger built by the domain operations" do
       assert LedgerStore.reconcile() == {:ok, []}
     end
 
-    test "[RM_6_12] reports a member balance that differs from its entries", ctx do
+    test "[BE_6_12] reports a member balance that differs from its entries", ctx do
       %{rows: [[account_id, public_id]]} =
         Repo.query!("SELECT id, public_id FROM ledger.accounts WHERE wallet_id = $1", [
           ctx.wallet_id
@@ -313,7 +313,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
                 ]}
     end
 
-    test "[RM_6_12] reports a transaction whose entries do not sum to zero", ctx do
+    test "[BE_6_12] reports a transaction whose entries do not sum to zero", ctx do
       transaction_id = insert_transaction!("broken")
       insert_entry!(transaction_id, ctx.issuance, -40)
       insert_entry!(transaction_id, ctx.redemption, 30)
@@ -336,7 +336,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
   end
 
   describe "fetch_transaction/1" do
-    test "[RM_6_13] fetches a transaction with its entries, accounts, programs, and wallets",
+    test "[BE_6_13] fetches a transaction with its entries, accounts, programs, and wallets",
          ctx do
       {:ok, earn} = LedgerStore.earn(@partner, request(ctx))
 
@@ -352,7 +352,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       assert {member.balance, member.wallet.public_id} == {100, ctx.wallet}
     end
 
-    test "[RM_6_13] returns the current balance when a retry answers with the transaction",
+    test "[BE_6_13] returns the current balance when a retry answers with the transaction",
          ctx do
       {:ok, _earn} = LedgerStore.earn(@partner, request(ctx))
       {:ok, _redeem} = LedgerStore.redeem(@partner, redeem_request(ctx, %{}))
@@ -361,7 +361,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
                LedgerStore.earn(@partner, request(ctx))
     end
 
-    test "[RM_6_13] returns not found for an unknown public id" do
+    test "[BE_6_13] returns not found for an unknown public id" do
       assert LedgerStore.fetch_transaction(@partner, Ecto.UUID.generate()) == {:error, :not_found}
     end
   end
@@ -374,7 +374,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       %{ids: Enum.map([reversal, redeem, earn], & &1.public_id)}
     end
 
-    test "[RM_6_14] lists a wallet's transactions newest first with the total", ctx do
+    test "[BE_6_14] lists a wallet's transactions newest first with the total", ctx do
       {:ok, page} = Page.new(%{})
 
       assert {:ok, %{entries: transactions, total: 3}} =
@@ -384,7 +384,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       assert [%Transaction{entries: [_, %Entry{account: %{balance: 100}}]} | _] = transactions
     end
 
-    test "[RM_6_14] returns the requested page", ctx do
+    test "[BE_6_14] returns the requested page", ctx do
       {:ok, page} = Page.new(%{number: 2, size: 2})
 
       assert {:ok, %{entries: [last], total: 3}} =
@@ -393,7 +393,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       assert last.public_id == List.last(ctx.ids)
     end
 
-    test "[RM_6_14] lists only the wallet's own transactions" do
+    test "[BE_6_14] lists only the wallet's own transactions" do
       other_wallet = insert_wallet!(insert_member!("grace.t11@example.com"))
 
       %{rows: [[public_id]]} =
@@ -405,7 +405,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
                {:ok, %{entries: [], total: 0}}
     end
 
-    test "[RM_6_14] returns not found for an unknown wallet" do
+    test "[BE_6_14] returns not found for an unknown wallet" do
       {:ok, page} = Page.new(%{})
 
       assert LedgerStore.list_transactions(@partner, Ecto.UUID.generate(), page) ==
@@ -423,7 +423,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       Map.merge(ctx, %{other: other, earn: earn})
     end
 
-    test "[RM_7_6] earns and redeems only in the partner's programs", ctx do
+    test "[BE_7_6] earns and redeems only in the partner's programs", ctx do
       assert {:error, :program_not_found} =
                LedgerStore.earn(ctx.other, request(ctx, %{idempotency_key: "order-43"}))
 
@@ -437,7 +437,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
                )
     end
 
-    test "[RM_7_6] reverses and fetches only the partner's transactions", ctx do
+    test "[BE_7_6] reverses and fetches only the partner's transactions", ctx do
       {:ok, request} =
         ReversalRequest.validate(%{
           transaction_id: ctx.earn.public_id,
@@ -450,7 +450,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       assert {:ok, _found} = LedgerStore.fetch_transaction(@partner, ctx.earn.public_id)
     end
 
-    test "[RM_7_6] lists only the transactions of the partner's programs", ctx do
+    test "[BE_7_6] lists only the transactions of the partner's programs", ctx do
       {:ok, other_earn} =
         LedgerStore.earn(
           ctx.other,
@@ -472,7 +472,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
   end
 
   describe "the partner's activity" do
-    test "[RM_7_11] sums the net points earned, redeemed, and outstanding per program", ctx do
+    test "[BE_7_11] sums the net points earned, redeemed, and outstanding per program", ctx do
       {:ok, earn} = LedgerStore.earn(@partner, request(ctx))
 
       {:ok, _second} =
@@ -490,14 +490,14 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
                %{earned: 40, redeemed: 30, outstanding: 10}
     end
 
-    test "[RM_7_11] gives zero totals to a program without movements" do
+    test "[BE_7_11] gives zero totals to a program without movements" do
       assert [%{earned: 0, redeemed: 0, outstanding: 0}] =
                @partner
                |> LedgerStore.totals_by_program()
                |> Enum.filter(&(&1.program.currency == "ACME"))
     end
 
-    test "[RM_7_11] leaves out the activity of other partners", ctx do
+    test "[BE_7_11] leaves out the activity of other partners", ctx do
       other = insert_partner!("Activity Globex")
       {:ok, _earn} = LedgerStore.earn(@partner, request(ctx))
 
@@ -505,7 +505,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
     end
   end
 
-  test "[RM_7_17] records who moved and who reversed the points", ctx do
+  test "[BE_7_17] records who moved and who reversed the points", ctx do
     user = insert_user!("grace.t11@example.com")
     key = insert_api_key!()
 
@@ -528,7 +528,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
              LedgerStore.fetch_transaction(@partner, earn.public_id)
   end
 
-  test "[RM_7_17] the database refuses a transaction recorded by both a user and a key" do
+  test "[BE_7_17] the database refuses a transaction recorded by both a user and a key" do
     user = insert_user!("grace.t11@example.com")
     key = insert_api_key!()
 
@@ -540,7 +540,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
            ) == :check_violation
   end
 
-  test "[RM_7_18] sums the net points of every program of every partner", ctx do
+  test "[BE_7_18] sums the net points of every program of every partner", ctx do
     other = insert_partner!("Platform Globex")
     globex = insert_program!("GLOB", other)
     insert_system_account!(globex, "issuance")
@@ -555,7 +555,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
   end
 
   describe "list_partner_transactions/2" do
-    test "[RM_7_26] lists every transaction of the partner newest first, a page at a time", ctx do
+    test "[BE_7_26] lists every transaction of the partner newest first, a page at a time", ctx do
       {:ok, earn} = LedgerStore.earn(@partner, request(ctx))
       {:ok, redeem} = LedgerStore.redeem(@partner, redeem_request(ctx, %{}))
       {:ok, reversal} = LedgerStore.reverse(@partner, reversal_request(redeem))
@@ -575,7 +575,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       assert last.id == earn.id
     end
 
-    test "[RM_7_26] leaves out the transactions of other partners", ctx do
+    test "[BE_7_26] leaves out the transactions of other partners", ctx do
       other = insert_partner!("Transactions Globex")
       {:ok, _earn} = LedgerStore.earn(@partner, request(ctx))
       {:ok, page} = Page.new(%{})
@@ -585,7 +585,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
   end
 
   describe "a movement that is not loaded back" do
-    test "[RM_10_16] is recorded as any other", ctx do
+    test "[BE_10_16] is recorded as any other", ctx do
       assert {:ok, %Transaction{entries: %Ecto.Association.NotLoaded{}} = earn} =
                LedgerStore.earn(@partner, request(ctx), load: false)
 
@@ -598,7 +598,7 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
                LedgerStore.fetch_transaction(@partner, earn.public_id)
     end
 
-    test "[RM_10_16] gives its first transaction when repeated", ctx do
+    test "[BE_10_16] gives its first transaction when repeated", ctx do
       {:ok, %Transaction{id: id}} = LedgerStore.earn(@partner, request(ctx), load: false)
 
       assert {:ok, %Transaction{id: ^id, entries: %Ecto.Association.NotLoaded{}}} =

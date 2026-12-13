@@ -60,17 +60,17 @@ defmodule LoyaltyEngineApi.DemoReceiverTest do
         do: attributes
   end
 
-  test "[RM_8_5] fails every time without a number of times", ctx do
+  test "[BE_8_5] fails every time without a number of times", ctx do
     assert Enum.map(1..2, fn _try -> deliver(ctx, "evt_1", query: "?fail=500").status end) ==
              [500, 500]
   end
 
-  test "[RM_8_5] rejects a delivery for an unknown partner", ctx do
+  test "[BE_8_5] rejects a delivery for an unknown partner", ctx do
     assert deliver(%{ctx | partner: Ecto.UUID.generate()}, "evt_1").status == 404
     assert deliver(%{ctx | partner: "42"}, "evt_1").status == 404
   end
 
-  test "[RM_8_8] accepts a delivery signed with the partner's secret and lists it to the partner",
+  test "[BE_8_8] accepts a delivery signed with the partner's secret and lists it to the partner",
        ctx do
     assert deliver(ctx, "evt_1").status == 204
 
@@ -86,7 +86,7 @@ defmodule LoyaltyEngineApi.DemoReceiverTest do
            ] = received(bearer(ctx.token))
   end
 
-  test "[RM_8_8] fails a chosen number of times per event, then accepts it", ctx do
+  test "[BE_8_8] fails a chosen number of times per event, then accepts it", ctx do
     query = "?fail=503&times=2"
 
     assert Enum.map(1..3, fn _try -> deliver(ctx, "evt_1", query: query).status end) ==
@@ -102,7 +102,7 @@ defmodule LoyaltyEngineApi.DemoReceiverTest do
            ]
   end
 
-  test "[RM_8_8] lists the deliveries only to the partner's users, API keys, and operators",
+  test "[BE_8_8] lists the deliveries only to the partner's users, API keys, and operators",
        ctx do
     assert deliver(ctx, "evt_1").status == 204
 
@@ -131,7 +131,7 @@ defmodule LoyaltyEngineApi.DemoReceiverTest do
     assert get(build_conn(), "/api/demo/webhook-receiver/#{ctx.partner}").status == 405
   end
 
-  test "[RM_8_10] answers 413 to a body over its limit, without keeping it", ctx do
+  test "[BE_8_10] answers 413 to a body over its limit, without keeping it", ctx do
     body =
       Jason.encode!(%{
         id: "evt_big",
@@ -151,7 +151,7 @@ defmodule LoyaltyEngineApi.DemoReceiverTest do
     assert received(bearer(ctx.token)) == []
   end
 
-  test "[RM_8_10] counts the arrivals of an event only for a failure chosen with times", ctx do
+  test "[BE_8_10] counts the arrivals of an event only for a failure chosen with times", ctx do
     assert deliver(ctx, "evt_1").status == 204
     assert deliver(ctx, "evt_2", query: "?fail=503").status == 503
     assert deliver(ctx, "evt_3", query: "?fail=503&times=1").status == 503
@@ -162,7 +162,7 @@ defmodule LoyaltyEngineApi.DemoReceiverTest do
     assert Map.has_key?(arrivals, {ctx.partner, "evt_3"})
   end
 
-  test "[RM_8_25] fails the chosen percentage of the deliveries at random", ctx do
+  test "[BE_8_25] fails the chosen percentage of the deliveries at random", ctx do
     statuses = fn rate ->
       for n <- 1..100,
           do: deliver(ctx, "evt_#{rate}_#{n}", query: "?fail=503&rate=#{rate}").status
@@ -177,7 +177,7 @@ defmodule LoyaltyEngineApi.DemoReceiverTest do
     assert failures in 15..45
   end
 
-  test "[RM_11_17] rejects a forged delivery without keeping it, and keeps a signed one",
+  test "[BE_11_17] rejects a forged delivery without keeping it, and keeps a signed one",
        ctx do
     other = "whsec_" <> Base.encode64(:binary.copy(<<7>>, 32))
     assert deliver(ctx, "evt_forged", secret: other).status == 401

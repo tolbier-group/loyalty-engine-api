@@ -17,7 +17,7 @@ defmodule LoyaltyEngine.PartnersTest do
 
   @partner %Partner{public_id: "4c2a1f1e-3b5d-4e6f-8a9b-0c1d2e3f4a5b", name: "Acme"}
 
-  test "[RM_7_6] rejects an invalid name without reaching the store, and passes on a taken one" do
+  test "[BE_7_6] rejects an invalid name without reaching the store, and passes on a taken one" do
     assert Partners.register(%{name: " "}) == {:error, {:invalid, %{name: :required}}}
 
     assert Partners.register(%{name: String.duplicate("a", 101)}) ==
@@ -27,7 +27,7 @@ defmodule LoyaltyEngine.PartnersTest do
     assert Partners.register(%{name: "Acme"}) == {:error, :name_taken}
   end
 
-  test "[RM_7_6] fetches a partner by public id, and an id that is not a UUID is not found" do
+  test "[BE_7_6] fetches a partner by public id, and an id that is not a UUID is not found" do
     expect(PartnerFetcherMock, :fetch, fn "4c2a1f1e-3b5d-4e6f-8a9b-0c1d2e3f4a5b" ->
       {:ok, @partner}
     end)
@@ -36,12 +36,12 @@ defmodule LoyaltyEngine.PartnersTest do
     assert Partners.fetch_partner("42") == {:error, :not_found}
   end
 
-  test "[RM_7_6] names the demo partner that owns the demo program" do
+  test "[BE_7_6] names the demo partner that owns the demo program" do
     assert {:ok, _uuid} = Ecto.UUID.cast(Partners.demo_partner_id())
   end
 
   describe "the operator's views of partners" do
-    test "[RM_7_10] lists every partner of a valid page and rejects an invalid one" do
+    test "[BE_7_10] lists every partner of a valid page and rejects an invalid one" do
       partner = %Partner{public_id: Ecto.UUID.generate(), name: "Acme"}
 
       expect(PartnerCatalogMock, :list, fn %{number: 2, size: 5} ->
@@ -54,7 +54,7 @@ defmodule LoyaltyEngine.PartnersTest do
       assert Partners.list_partners(%{number: 0}) == {:error, :invalid_page}
     end
 
-    test "[RM_7_10] finds the partners of some ids, by id, skipping ids that are not UUIDs" do
+    test "[BE_7_10] finds the partners of some ids, by id, skipping ids that are not UUIDs" do
       id = Ecto.UUID.generate()
       partner = %Partner{public_id: id, name: "Acme"}
       expect(PartnerCatalogMock, :list_by_ids, fn [^id] -> [partner] end)
@@ -63,13 +63,13 @@ defmodule LoyaltyEngine.PartnersTest do
     end
   end
 
-  test "[RM_7_18] counts the partners of the platform" do
+  test "[BE_7_18] counts the partners of the platform" do
     expect(PartnerCatalogMock, :count, fn -> 3 end)
 
     assert Partners.count_partners() == 3
   end
 
-  test "[RM_8_7] registers a partner with a trimmed name, and tells the notifier, so it gets its endpoint" do
+  test "[BE_8_7] registers a partner with a trimmed name, and tells the notifier, so it gets its endpoint" do
     expect(PartnerRegistrarMock, :register, fn %Ecto.Changeset{valid?: true} = changeset ->
       assert Ecto.Changeset.get_field(changeset, :name) == "Acme"
       {:ok, @partner}

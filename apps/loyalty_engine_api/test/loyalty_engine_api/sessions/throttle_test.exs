@@ -11,7 +11,7 @@ defmodule LoyaltyEngineApi.Sessions.ThrottleTest do
     on_exit(fn -> Application.delete_env(:loyalty_engine_api, :client_ip_header) end)
   end
 
-  test "[RM_7_5] counts the address of the proxy's header, not the proxy's own" do
+  test "[BE_7_5] counts the address of the proxy's header, not the proxy's own" do
     client = "203.0.113.#{:rand.uniform(254)}-#{System.unique_integer([:positive])}"
 
     conn = fn peer ->
@@ -25,7 +25,7 @@ defmodule LoyaltyEngineApi.Sessions.ThrottleTest do
     assert seconds in 1..3600
   end
 
-  test "[RM_11_9] applies the configured limits and window" do
+  test "[BE_11_9] applies the configured limits and window" do
     previous = Application.fetch_env!(:loyalty_engine_api, Throttle)
 
     Application.put_env(:loyalty_engine_api, Throttle,

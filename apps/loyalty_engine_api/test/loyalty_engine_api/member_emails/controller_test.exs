@@ -96,7 +96,7 @@ defmodule LoyaltyEngineApi.MemberEmails.ControllerTest do
     |> Enum.map(& &1["attributes"]["currency"])
   end
 
-  test "[RM_9_4] a member verifies another email and sees the wallets of its member",
+  test "[BE_9_4] a member verifies another email and sees the wallets of its member",
        %{member_conn: conn} do
     test = self()
 
@@ -122,7 +122,7 @@ defmodule LoyaltyEngineApi.MemberEmails.ControllerTest do
              json_response(verify(token), 401, @media_type)["errors"]
   end
 
-  test "[RM_9_4] rejects an invalid email, and a request from a user who is not a member",
+  test "[BE_9_4] rejects an invalid email, and a request from a user who is not a member",
        %{member_conn: conn} do
     assert [%{"code" => "invalid_format", "source" => %{"pointer" => "/data/attributes/email"}}] =
              json_response(add_email(conn, "ada"), 422, @media_type)["errors"]
@@ -135,7 +135,7 @@ defmodule LoyaltyEngineApi.MemberEmails.ControllerTest do
              json_response(add_email(operator, "op.t25@work.example"), 403, @media_type)["errors"]
   end
 
-  test "[RM_9_9] answers 429 after 5 requests for an email in an hour", %{member_conn: conn} do
+  test "[BE_9_9] answers 429 after 5 requests for an email in an hour", %{member_conn: conn} do
     stub(SignInLinkSenderMock, :deliver_email_verification, fn _to, _link -> :ok end)
     email = "ada-#{System.unique_integer([:positive])}@work.example"
 

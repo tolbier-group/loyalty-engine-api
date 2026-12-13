@@ -49,14 +49,14 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
     Enum.each(@variables, &System.delete_env/1)
   end
 
-  test "[RM_2_2] reads the database port from PGPORT" do
+  test "[BE_2_2] reads the database port from PGPORT" do
     System.put_env("PGPORT", "6543")
 
     assert repo_config(:test)[:port] == 6543
   end
 
   for env <- [:dev, :test] do
-    test "[RM_2_2] uses the local database defaults in #{env} when variables are unset" do
+    test "[BE_2_2] uses the local database defaults in #{env} when variables are unset" do
       config = repo_config(unquote(env))
 
       assert config[:hostname] == "localhost"
@@ -65,7 +65,7 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
       assert config[:password] == "postgres"
     end
 
-    test "[RM_2_2] reads the database connection from the PG variables in #{env}" do
+    test "[BE_2_2] reads the database connection from the PG variables in #{env}" do
       System.put_env(%{
         "PGHOST" => "db.test",
         "PGPORT" => "6543",
@@ -82,7 +82,7 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
     end
   end
 
-  test "[RM_2_2] keeps variables that are set but empty" do
+  test "[BE_2_2] keeps variables that are set but empty" do
     System.put_env(%{"PGHOST" => "", "PGUSER" => "", "PGPASSWORD" => ""})
 
     config = repo_config(:test)
@@ -93,7 +93,7 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
   end
 
   for port <- [1, 65_535] do
-    test "[RM_2_2] accepts #{port} as PGPORT" do
+    test "[BE_2_2] accepts #{port} as PGPORT" do
       System.put_env("PGPORT", "#{unquote(port)}")
 
       assert repo_config(:test)[:port] == unquote(port)
@@ -101,7 +101,7 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
   end
 
   for value <- ["", "0", "65536", "-1", "abc", "5432abc", " 5432"] do
-    test "[RM_2_2] rejects #{inspect(value)} as PGPORT without showing secrets" do
+    test "[BE_2_2] rejects #{inspect(value)} as PGPORT without showing secrets" do
       System.put_env(%{"PGPORT" => unquote(value), "PGPASSWORD" => "a-password"})
 
       error = assert_raise RuntimeError, fn -> repo_config(:test) end
@@ -111,20 +111,20 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
     end
   end
 
-  test "[RM_2_6] does not read PGPORT in production, whatever POOL_SIZE the shell has" do
+  test "[BE_2_6] does not read PGPORT in production, whatever POOL_SIZE the shell has" do
     put_production_env()
     System.put_env("PGPORT", "abc")
 
     refute Keyword.has_key?(repo_config(:prod), :port)
   end
 
-  test "[RM_2_6] uses a pool size of 10 in production when POOL_SIZE is unset" do
+  test "[BE_2_6] uses a pool size of 10 in production when POOL_SIZE is unset" do
     put_production_env()
 
     assert repo_config(:prod)[:pool_size] == 10
   end
 
-  test "[RM_2_6] reads the production pool size from POOL_SIZE" do
+  test "[BE_2_6] reads the production pool size from POOL_SIZE" do
     put_production_env()
     System.put_env("POOL_SIZE", "5")
 
@@ -132,7 +132,7 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
   end
 
   for value <- ["", "0", "-1", "abc", "10abc"] do
-    test "[RM_2_6] rejects #{inspect(value)} as POOL_SIZE naming the variable" do
+    test "[BE_2_6] rejects #{inspect(value)} as POOL_SIZE naming the variable" do
       put_production_env()
       System.put_env("POOL_SIZE", unquote(value))
 
@@ -142,31 +142,31 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
     end
   end
 
-  test "[RM_3_1] reads HEALTH_CHECK_TIMEOUT_MS in production" do
+  test "[BE_3_1] reads HEALTH_CHECK_TIMEOUT_MS in production" do
     put_production_env()
     System.put_env("HEALTH_CHECK_TIMEOUT_MS", "1500")
 
     assert health_config(:prod)[:readiness_time_limit_ms] == 1_500
   end
 
-  test "[RM_3_2] uses a readiness time limit of 2000 ms in development when HEALTH_CHECK_TIMEOUT_MS is unset" do
+  test "[BE_3_2] uses a readiness time limit of 2000 ms in development when HEALTH_CHECK_TIMEOUT_MS is unset" do
     assert health_config(:dev)[:readiness_time_limit_ms] == 2_000
   end
 
-  test "[RM_3_2] reads the development readiness time limit from HEALTH_CHECK_TIMEOUT_MS" do
+  test "[BE_3_2] reads the development readiness time limit from HEALTH_CHECK_TIMEOUT_MS" do
     System.put_env("HEALTH_CHECK_TIMEOUT_MS", "500")
 
     assert health_config(:dev)[:readiness_time_limit_ms] == 500
   end
 
-  test "[RM_3_2] uses a fixed readiness time limit of 2000 ms in test, whatever HEALTH_CHECK_TIMEOUT_MS holds" do
+  test "[BE_3_2] uses a fixed readiness time limit of 2000 ms in test, whatever HEALTH_CHECK_TIMEOUT_MS holds" do
     System.put_env("HEALTH_CHECK_TIMEOUT_MS", "500")
 
     assert health_config(:test)[:readiness_time_limit_ms] == 2_000
   end
 
   for value <- ["", "0", "-1", "abc", "2000ms"] do
-    test "[RM_3_2] rejects #{inspect(value)} as HEALTH_CHECK_TIMEOUT_MS naming the variable" do
+    test "[BE_3_2] rejects #{inspect(value)} as HEALTH_CHECK_TIMEOUT_MS naming the variable" do
       System.put_env("HEALTH_CHECK_TIMEOUT_MS", unquote(value))
 
       assert_raise RuntimeError,
@@ -175,25 +175,25 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
     end
   end
 
-  test "[RM_5_3] uses pages of 20 members and at most 100 when the page variables are unset" do
+  test "[BE_5_3] uses pages of 20 members and at most 100 when the page variables are unset" do
     assert page_config(:dev) == [default_size: 20, max_size: 100]
   end
 
-  test "[RM_5_3] reads the page sizes from PAGE_DEFAULT_SIZE and PAGE_MAX_SIZE" do
+  test "[BE_5_3] reads the page sizes from PAGE_DEFAULT_SIZE and PAGE_MAX_SIZE" do
     put_production_env()
     System.put_env(%{"PAGE_DEFAULT_SIZE" => "10", "PAGE_MAX_SIZE" => "50"})
 
     assert page_config(:prod) == [default_size: 10, max_size: 50]
   end
 
-  test "[RM_5_3] uses fixed page sizes in test, whatever the page variables hold" do
+  test "[BE_5_3] uses fixed page sizes in test, whatever the page variables hold" do
     System.put_env(%{"PAGE_DEFAULT_SIZE" => "10", "PAGE_MAX_SIZE" => "50"})
 
     assert page_config(:test) == [default_size: 20, max_size: 100]
   end
 
   for value <- ["", "0", "-1", "abc"] do
-    test "[RM_5_3] rejects #{inspect(value)} as PAGE_MAX_SIZE naming the variable" do
+    test "[BE_5_3] rejects #{inspect(value)} as PAGE_MAX_SIZE naming the variable" do
       System.put_env("PAGE_MAX_SIZE", unquote(value))
 
       assert_raise RuntimeError,
@@ -203,7 +203,7 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
   end
 
   for value <- ["0", "51", "abc"] do
-    test "[RM_5_3] rejects #{inspect(value)} as PAGE_DEFAULT_SIZE above PAGE_MAX_SIZE or invalid" do
+    test "[BE_5_3] rejects #{inspect(value)} as PAGE_DEFAULT_SIZE above PAGE_MAX_SIZE or invalid" do
       System.put_env(%{"PAGE_DEFAULT_SIZE" => unquote(value), "PAGE_MAX_SIZE" => "50"})
 
       assert_raise RuntimeError,
@@ -212,23 +212,23 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
     end
   end
 
-  test "[RM_6_26] uses the development database when DEV_DATABASE is unset" do
+  test "[BE_6_26] uses the development database when DEV_DATABASE is unset" do
     assert repo_config(:dev)[:database] == "loyalty_engine_dev"
   end
 
-  test "[RM_6_26] reads the development database name from DEV_DATABASE" do
+  test "[BE_6_26] reads the development database name from DEV_DATABASE" do
     System.put_env("DEV_DATABASE", "loyalty_engine_requests")
 
     assert repo_config(:dev)[:database] == "loyalty_engine_requests"
   end
 
-  test "[RM_6_26] ignores DEV_DATABASE in test" do
+  test "[BE_6_26] ignores DEV_DATABASE in test" do
     System.put_env("DEV_DATABASE", "loyalty_engine_requests")
 
     refute Keyword.has_key?(repo_config(:test), :database)
   end
 
-  test "[RM_7_5] signs in at the local web client and sends to the local mailbox in dev" do
+  test "[BE_7_5] signs in at the local web client and sends to the local mailbox in dev" do
     config = Config.Reader.read!(@runtime_config, env: :dev)
 
     assert config[:loyalty_engine][LoyaltyEngine.Identity][:sign_in_url] ==
@@ -238,7 +238,7 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
   end
 
   for variable <- ~w(SIGN_IN_URL RESEND_API_KEY) do
-    test "[RM_7_5] requires #{variable} in production" do
+    test "[BE_7_5] requires #{variable} in production" do
       put_production_env()
       System.delete_env(unquote(variable))
 
@@ -248,7 +248,7 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
     end
   end
 
-  test "[RM_8_2] encrypts the webhook secrets with WEBHOOK_ENCRYPTION_KEY in production" do
+  test "[BE_8_2] encrypts the webhook secrets with WEBHOOK_ENCRYPTION_KEY in production" do
     put_production_env()
 
     config = Config.Reader.read!(@runtime_config, env: :prod)
@@ -258,7 +258,7 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
   end
 
   for value <- [nil, "not base64!", Base.encode64("too short")] do
-    test "[RM_8_2] requires 32 bytes in Base64 in WEBHOOK_ENCRYPTION_KEY, not #{inspect(value)}" do
+    test "[BE_8_2] requires 32 bytes in Base64 in WEBHOOK_ENCRYPTION_KEY, not #{inspect(value)}" do
       put_production_env()
 
       case unquote(value) do
@@ -272,7 +272,7 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
     end
   end
 
-  test "[RM_8_21] sends the sign-in emails with Resend in production, with the demo links off" do
+  test "[BE_8_21] sends the sign-in emails with Resend in production, with the demo links off" do
     put_production_env()
     System.put_env("MAIL_FROM", "sign-in@mail.example.com")
     config = Config.Reader.read!(@runtime_config, env: :prod)
@@ -299,7 +299,7 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
     assert config[:swoosh][:local] == false
   end
 
-  test "[RM_8_21] turns the demo links on with DEMO_LINKS_ENABLED, and on in tests" do
+  test "[BE_8_21] turns the demo links on with DEMO_LINKS_ENABLED, and on in tests" do
     put_production_env()
     System.put_env("DEMO_LINKS_ENABLED", "true")
     prod_config = Config.Reader.read!(@runtime_config, env: :prod)
@@ -311,13 +311,13 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
 
   for {variable, default, path, from_default, from_three} <- @tuning do
     @tag variable: variable, path: path
-    test "[RM_11_9] uses #{default} when #{variable} is unset", %{path: path} do
+    test "[BE_11_9] uses #{default} when #{variable} is unset", %{path: path} do
       assert get_in(Config.Reader.read!(@runtime_config, env: :dev), path) ==
                unquote(Macro.escape(from_default))
     end
 
     @tag variable: variable, path: path
-    test "[RM_11_9] reads #{variable}, in production too", %{variable: variable, path: path} do
+    test "[BE_11_9] reads #{variable}, in production too", %{variable: variable, path: path} do
       put_production_env()
       System.put_env(variable, "3")
 
@@ -328,7 +328,7 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
     end
 
     @tag variable: variable, path: path
-    test "[RM_11_9] uses #{default} in test, whatever #{variable} holds",
+    test "[BE_11_9] uses #{default} in test, whatever #{variable} holds",
          %{variable: variable, path: path} do
       System.put_env(variable, "3")
 
@@ -338,7 +338,7 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
 
     for value <- ["", "0", "-1", "abc", "5 "] do
       @tag variable: variable
-      test "[RM_11_9] rejects #{inspect(value)} as #{variable} naming the variable",
+      test "[BE_11_9] rejects #{inspect(value)} as #{variable} naming the variable",
            %{variable: variable} do
         System.put_env(variable, unquote(value))
 
@@ -349,7 +349,7 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
     end
   end
 
-  test "[RM_11_9] reads the client address from fly-client-ip in production only, by default" do
+  test "[BE_11_9] reads the client address from fly-client-ip in production only, by default" do
     put_production_env()
 
     assert client_ip_header(:prod) == "fly-client-ip"
@@ -357,7 +357,7 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
     assert client_ip_header(:test) == nil
   end
 
-  test "[RM_11_9] reads the client address header from CLIENT_IP_HEADER, in lowercase" do
+  test "[BE_11_9] reads the client address header from CLIENT_IP_HEADER, in lowercase" do
     put_production_env()
     System.put_env("CLIENT_IP_HEADER", "X-Forwarded-For")
 
@@ -366,7 +366,7 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
     assert client_ip_header(:test) == nil
   end
 
-  test "[RM_11_9] uses the peer's address when CLIENT_IP_HEADER is empty" do
+  test "[BE_11_9] uses the peer's address when CLIENT_IP_HEADER is empty" do
     put_production_env()
     System.put_env("CLIENT_IP_HEADER", "")
 
@@ -374,7 +374,7 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
   end
 
   for value <- ["x forwarded", "x-ip:", "ñ"] do
-    test "[RM_11_9] rejects #{inspect(value)} as CLIENT_IP_HEADER naming the variable" do
+    test "[BE_11_9] rejects #{inspect(value)} as CLIENT_IP_HEADER naming the variable" do
       System.put_env("CLIENT_IP_HEADER", unquote(value))
 
       assert_raise RuntimeError,
@@ -385,7 +385,7 @@ defmodule LoyaltyEngine.RuntimeConfigTest do
 
   for variable <- ~w(DATABASE_URL SECRET_KEY_BASE SIGN_IN_URL RESEND_API_KEY),
       value <- [nil, ""] do
-    test "[RM_11_13] requires #{variable} in production, rejecting #{inspect(value)}" do
+    test "[BE_11_13] requires #{variable} in production, rejecting #{inspect(value)}" do
       put_production_env()
 
       case unquote(value) do

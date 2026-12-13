@@ -16,7 +16,7 @@ defmodule Mix.Tasks.LoyaltyEngine.CreateUserTest do
     on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
   end
 
-  test "[RM_7_5] creates an operator with --operator" do
+  test "[BE_7_5] creates an operator with --operator" do
     CreateUser.run(["ada@example.com", "--operator"])
 
     assert_received {:mix_shell, :info, ["Created the user ada@example.com with roles: operator"]}
@@ -24,13 +24,13 @@ defmodule Mix.Tasks.LoyaltyEngine.CreateUserTest do
     assert Identity.roles(user) == [:operator]
   end
 
-  test "[RM_7_5] creates a user without roles by default" do
+  test "[BE_7_5] creates a user without roles by default" do
     CreateUser.run(["grace@example.com"])
 
     assert_received {:mix_shell, :info, ["Created the user grace@example.com with roles: none"]}
   end
 
-  test "[RM_7_5] reports a taken or invalid email, and the usage" do
+  test "[BE_7_5] reports a taken or invalid email, and the usage" do
     CreateUser.run(["ada@example.com"])
 
     assert_raise Mix.Error, "The email is already used by another user", fn ->
@@ -46,7 +46,7 @@ defmodule Mix.Tasks.LoyaltyEngine.CreateUserTest do
     end
   end
 
-  test "[RM_7_6] creates a partner user with --partner" do
+  test "[BE_7_6] creates a partner user with --partner" do
     partner = LoyaltyEngine.Partners.demo_partner_id()
     CreateUser.run(["ada@example.com", "--partner", partner])
 

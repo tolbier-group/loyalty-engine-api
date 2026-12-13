@@ -7,7 +7,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Swoosh.SignInMailerTest do
 
   alias LoyaltyEngine.Identity.Adapters.Swoosh.SignInMailer
 
-  test "[RM_7_5] emails the sign-in link to the user" do
+  test "[BE_7_5] emails the sign-in link to the user" do
     link = "https://app.test/sign-in#token=abc"
 
     assert SignInMailer.deliver("ada.t06@example.com", link) == :ok
@@ -21,7 +21,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Swoosh.SignInMailerTest do
     end)
   end
 
-  test "[RM_8_20] emails a new operator their invitation, valid for 7 days" do
+  test "[BE_8_20] emails a new operator their invitation, valid for 7 days" do
     link = "https://app.test/sign-in#token=abc"
 
     assert SignInMailer.deliver_operator_invitation("grace.t06@example.com", link) == :ok

@@ -90,7 +90,7 @@ defmodule LoyaltyEngineApi.PartnerScopeTest do
     )
   end
 
-  test "[RM_7_17] a partner user and an API key act for their own partner, recorded as the actor",
+  test "[BE_7_17] a partner user and an API key act for their own partner, recorded as the actor",
        ctx do
     grace_id = ctx.grace.public_id
     key_id = ctx.key.public_id
@@ -114,7 +114,7 @@ defmodule LoyaltyEngineApi.PartnerScopeTest do
              ctx.key_conn |> earn(ctx.wallet_id, "key-1") |> json_response(201)
   end
 
-  test "[RM_7_17] only an operator chooses a partner, and it must exist", ctx do
+  test "[BE_7_17] only an operator chooses a partner, and it must exist", ctx do
     demo = Partners.demo_partner_id()
 
     for conn <- [ctx.grace_conn, ctx.key_conn] do
@@ -131,7 +131,7 @@ defmodule LoyaltyEngineApi.PartnerScopeTest do
     end
   end
 
-  test "[RM_7_17] an operator manages the API keys of the partner they choose, recorded as the creator",
+  test "[BE_7_17] an operator manages the API keys of the partner they choose, recorded as the creator",
        ctx do
     body = ctx.operator_conn |> acting_for(ctx.acme) |> create_key() |> json_response(201)
     operator_id = ctx.operator.public_id
@@ -149,7 +149,7 @@ defmodule LoyaltyEngineApi.PartnerScopeTest do
     assert ctx.key_conn |> get(~p"/api/v1/api-keys") |> json_response(403)
   end
 
-  test "[RM_7_22] an operator must name the partner they act for", ctx do
+  test "[BE_7_22] an operator must name the partner they act for", ctx do
     for request <- [
           &get(&1, ~p"/api/v1/programs"),
           &get(&1, ~p"/api/v1/api-keys"),
@@ -171,7 +171,7 @@ defmodule LoyaltyEngineApi.PartnerScopeTest do
              ctx.grace_conn |> get(~p"/api/v1/programs") |> json_response(200)
   end
 
-  test "[RM_7_22] an operator earns only for the partner they name, recorded as the actor", ctx do
+  test "[BE_7_22] an operator earns only for the partner they name, recorded as the actor", ctx do
     assert ctx.operator_conn
            |> acting_for(Partners.demo_partner_id())
            |> earn(ctx.wallet_id, "op-demo")
@@ -193,7 +193,7 @@ defmodule LoyaltyEngineApi.PartnerScopeTest do
              body["data"]
   end
 
-  test "[RM_11_14] a user of no partner who is not an operator acts for no partner", ctx do
+  test "[BE_11_14] a user of no partner who is not an operator acts for no partner", ctx do
     %{wallet_id: demo_wallet} = enrol_member!(%{name: "Bob", email: "bob.t31@example.com"})
 
     for conn <- [ctx.member_conn, ctx.roleless_conn],

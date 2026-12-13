@@ -23,11 +23,11 @@ defmodule LoyaltyEngine.Infrastructure.OutageTest do
     end
   end
 
-  test "[RM_10_9] returns the result of a function that does not fail" do
+  test "[BE_10_9] returns the result of a function that does not fail" do
     assert Outage.wait_out(fn -> :done end) == :done
   end
 
-  test "[RM_10_9] calls again a function that fails while the database is unavailable" do
+  test "[BE_10_9] calls again a function that fails while the database is unavailable" do
     for error <- [
           %DBConnection.ConnectionError{message: "connection refused"},
           postgres_error(:admin_shutdown),
@@ -42,7 +42,7 @@ defmodule LoyaltyEngine.Infrastructure.OutageTest do
     end
   end
 
-  test "[RM_10_9] raises any other error, without calling again" do
+  test "[BE_10_9] raises any other error, without calling again" do
     for error <- [
           %RuntimeError{message: "boom"},
           postgres_error(:unique_violation),

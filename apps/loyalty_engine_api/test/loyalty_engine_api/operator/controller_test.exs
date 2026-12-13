@@ -78,7 +78,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
   describe "the operator role" do
     setup :partner_user
 
-    test "[RM_7_10] is required: no credentials get 401, an API key or a partner user 403", %{
+    test "[BE_7_10] is required: no credentials get 401, an API key or a partner user 403", %{
       conn: conn,
       user_conn: user_conn,
       key_conn: key_conn
@@ -98,7 +98,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
   describe "GET /api/v1/operator/partners" do
     setup :sign_in_operator
 
-    test "[RM_7_10] lists every partner with its programs and number of members", %{
+    test "[BE_7_10] lists every partner with its programs and number of members", %{
       conn: conn,
       acme: acme
     } do
@@ -122,7 +122,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
       assert "ACME" in Enum.map(body["included"], & &1["attributes"]["currency"])
     end
 
-    test "[RM_7_10] fetches one partner, and an unknown one is not found", %{
+    test "[BE_7_10] fetches one partner, and an unknown one is not found", %{
       conn: conn,
       acme: acme
     } do
@@ -145,7 +145,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
   describe "GET /api/v1/operator/members" do
     setup :sign_in_operator
 
-    test "[RM_7_10] lists every member with every enrolment and their balances in every program",
+    test "[BE_7_10] lists every member with every enrolment and their balances in every program",
          %{conn: conn, member_id: member_id} do
       conn = get(conn, ~p"/api/v1/operator/members")
       body = conn |> json_response(200, @media_type)
@@ -164,7 +164,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
       assert balances == [{"ACME", 30}]
     end
 
-    test "[RM_7_10] fetches one member, and an unknown one is not found", %{
+    test "[BE_7_10] fetches one member, and an unknown one is not found", %{
       conn: conn,
       member_id: member_id
     } do
@@ -193,7 +193,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
       "userEmail" => "hank.t29@globex.com"
     }
 
-    test "[RM_7_13] is for operators only", %{conn: conn} = context do
+    test "[BE_7_13] is for operators only", %{conn: conn} = context do
       %{user_conn: user_conn, key_conn: key_conn} = partner_user(context)
 
       assert conn |> onboard(@onboarding) |> json_response(401)
@@ -201,7 +201,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
       assert user_conn |> onboard(@onboarding) |> json_response(403)
     end
 
-    test "[RM_7_13] onboards a partner with its first program and user, who is invited",
+    test "[BE_7_13] onboards a partner with its first program and user, who is invited",
          context do
       %{conn: conn} = sign_in_operator(context)
       test = self()
@@ -233,7 +233,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
       assert {:ok, %{user: %{partner_id: ^id}}} = Identity.sign_in(token)
     end
 
-    test "[RM_7_13] rejects invalid and taken values, and creates nothing", context do
+    test "[BE_7_13] rejects invalid and taken values, and creates nothing", context do
       %{conn: conn} = sign_in_operator(context)
       expect(SignInLinkSenderMock, :deliver_invitation, 0, fn _to, _link, _partner -> :ok end)
       {:ok, _user} = Identity.register_user(%{email: "taken.t29@example.com"})
@@ -259,7 +259,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
   end
 
   describe "GET /api/v1/operator/summary" do
-    test "[RM_7_18] is for operators only", %{conn: conn} = context do
+    test "[BE_7_18] is for operators only", %{conn: conn} = context do
       %{user_conn: user_conn, key_conn: key_conn} = partner_user(context)
 
       assert conn |> get(~p"/api/v1/operator/summary") |> json_response(401)
@@ -267,7 +267,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
       assert user_conn |> get(~p"/api/v1/operator/summary") |> json_response(403)
     end
 
-    test "[RM_7_18] counts the partners and members, and sums the points of every program",
+    test "[BE_7_18] counts the partners and members, and sums the points of every program",
          %{acme: acme} = context do
       %{conn: conn} = sign_in_operator(context)
       acme_id = acme.public_id
@@ -298,7 +298,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
       assert Enum.any?(programs, &(&1["partnerId"] == Partners.demo_partner_id()))
     end
 
-    test "[RM_7_18] rejects query parameters", context do
+    test "[BE_7_18] rejects query parameters", context do
       %{conn: conn} = sign_in_operator(context)
 
       assert conn |> get(~p"/api/v1/operator/summary?page[size]=1") |> json_response(400)
@@ -322,7 +322,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
       :ok
     end
 
-    test "[RM_7_19] finds members by a part of their email, in any case, keeping the filter in the links",
+    test "[BE_7_19] finds members by a part of their email, in any case, keeping the filter in the links",
          %{conn: conn} do
       body =
         conn
@@ -340,14 +340,14 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
       assert other =~ ~r/ada/i and other != email
     end
 
-    test "[RM_7_19] finds no member for an email nobody has", %{conn: conn} do
+    test "[BE_7_19] finds no member for an email nobody has", %{conn: conn} do
       assert %{"data" => [], "meta" => %{"total" => 0}} =
                conn
                |> get(~p"/api/v1/operator/members?filter[email]=nobody")
                |> json_response(200, @media_type)
     end
 
-    test "[RM_7_19] rejects an empty email and another filter", %{conn: conn} do
+    test "[BE_7_19] rejects an empty email and another filter", %{conn: conn} do
       for query <- ["filter[email]=", "filter[name]=Ada", "filter=ada"] do
         assert %{"errors" => [%{"code" => "bad_request"}]} =
                  conn |> get("/api/v1/operator/members?" <> query) |> json_response(400)
@@ -378,7 +378,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
       %{globex: globex}
     end
 
-    test "[RM_7_25] finds a partner's members, by email too, keeping both filters in the links",
+    test "[BE_7_25] finds a partner's members, by email too, keeping both filters in the links",
          %{conn: conn, acme: acme, globex: globex} do
       assert %{
                "meta" => %{"total" => 1},
@@ -403,7 +403,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
       assert body["links"]["first"] =~ "filter[email]=BYRON&filter[partner]=#{acme.public_id}&"
     end
 
-    test "[RM_7_25] finds no member for a partner id that is not a UUID, and rejects an empty one",
+    test "[BE_7_25] finds no member for a partner id that is not a UUID, and rejects an empty one",
          %{conn: conn} do
       assert %{"data" => [], "meta" => %{"total" => 0}} =
                conn
@@ -415,7 +415,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
   end
 
   describe "GET /api/v1/operator/reconciliation" do
-    test "[RM_7_20] is for operators only", %{conn: conn} = context do
+    test "[BE_7_20] is for operators only", %{conn: conn} = context do
       %{user_conn: user_conn, key_conn: key_conn} = partner_user(context)
 
       assert conn |> get(~p"/api/v1/operator/reconciliation") |> json_response(401)
@@ -423,7 +423,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
       assert user_conn |> get(~p"/api/v1/operator/reconciliation") |> json_response(403)
     end
 
-    test "[RM_7_20] reports a ledger that reconciles", context do
+    test "[BE_7_20] reports a ledger that reconciles", context do
       %{conn: conn} = sign_in_operator(context)
 
       assert %{
@@ -439,7 +439,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
                |> json_response(200, @media_type)
     end
 
-    test "[RM_7_20] reports each discrepancy with its kind, subject, currency, and amounts",
+    test "[BE_7_20] reports each discrepancy with its kind, subject, currency, and amounts",
          context do
       %{conn: conn} = sign_in_operator(context)
 
@@ -466,7 +466,7 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
              }
     end
 
-    test "[RM_7_20] rejects query parameters", context do
+    test "[BE_7_20] rejects query parameters", context do
       %{conn: conn} = sign_in_operator(context)
 
       assert conn |> get(~p"/api/v1/operator/reconciliation?page[size]=1") |> json_response(400)

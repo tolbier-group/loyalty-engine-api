@@ -14,7 +14,7 @@ defmodule LoyaltyEngine.Ledger.MovementRequestTest do
     )
   end
 
-  test "[RM_6_8] requires the wallet, the currency, the amount, and the idempotency key" do
+  test "[BE_6_8] requires the wallet, the currency, the amount, and the idempotency key" do
     assert MovementRequest.validate(:earn, %{}) ==
              {:error,
               %{
@@ -25,7 +25,7 @@ defmodule LoyaltyEngine.Ledger.MovementRequestTest do
               }}
   end
 
-  test "[RM_6_8] rejects an invalid idempotency key or a too long external reference" do
+  test "[BE_6_8] rejects an invalid idempotency key or a too long external reference" do
     assert MovementRequest.validate(:earn, attrs(%{idempotency_key: "clé"})) ==
              {:error, %{idempotency_key: :invalid_format}}
 
@@ -37,7 +37,7 @@ defmodule LoyaltyEngine.Ledger.MovementRequestTest do
   end
 
   for type <- [:earn, :redeem] do
-    test "[RM_6_9] validates a #{type} request and fingerprints it with SHA-256" do
+    test "[BE_6_9] validates a #{type} request and fingerprints it with SHA-256" do
       assert {:ok,
               %MovementRequest{
                 type: unquote(type),
@@ -49,7 +49,7 @@ defmodule LoyaltyEngine.Ledger.MovementRequestTest do
       assert byte_size(fingerprint) == 32
     end
 
-    test "[RM_6_9] rejects a #{type} amount that is not a positive integer" do
+    test "[BE_6_9] rejects a #{type} amount that is not a positive integer" do
       for {amount, code} <- [{0, :not_positive}, {-5, :not_positive}, {1.5, :invalid_format}] do
         assert MovementRequest.validate(unquote(type), attrs(%{amount: amount})) ==
                  {:error, %{amount: code}}
@@ -57,7 +57,7 @@ defmodule LoyaltyEngine.Ledger.MovementRequestTest do
     end
   end
 
-  test "[RM_6_9] gives the same request the same fingerprint, whatever the key or the id's case" do
+  test "[BE_6_9] gives the same request the same fingerprint, whatever the key or the id's case" do
     {:ok, first} = MovementRequest.validate(:earn, attrs())
 
     {:ok, retry} =
@@ -69,7 +69,7 @@ defmodule LoyaltyEngine.Ledger.MovementRequestTest do
     assert first.request_fingerprint == retry.request_fingerprint
   end
 
-  test "[RM_6_9] gives a different fingerprint to another type or any other parameter" do
+  test "[BE_6_9] gives a different fingerprint to another type or any other parameter" do
     {:ok, original} = MovementRequest.validate(:earn, attrs())
     {:ok, redeem} = MovementRequest.validate(:redeem, attrs())
     refute redeem.request_fingerprint == original.request_fingerprint
@@ -86,7 +86,7 @@ defmodule LoyaltyEngine.Ledger.MovementRequestTest do
   end
 
   for type <- [:earn, :redeem] do
-    test "[RM_6_16] caps a #{type} amount at the business limit" do
+    test "[BE_6_16] caps a #{type} amount at the business limit" do
       limit = MovementRequest.max_amount()
 
       assert {:ok, %MovementRequest{amount: ^limit}} =
@@ -99,7 +99,7 @@ defmodule LoyaltyEngine.Ledger.MovementRequestTest do
     end
   end
 
-  test "[RM_6_17] counts the external reference in code points, as the database does" do
+  test "[BE_6_17] counts the external reference in code points, as the database does" do
     assert {:ok, _request} =
              MovementRequest.validate(
                :earn,
@@ -113,7 +113,7 @@ defmodule LoyaltyEngine.Ledger.MovementRequestTest do
              {:error, %{external_reference: :too_long}}
   end
 
-  test "[RM_6_17] rejects NUL characters in the text fields" do
+  test "[BE_6_17] rejects NUL characters in the text fields" do
     assert MovementRequest.validate(
              :earn,
              attrs(%{external_reference: <<0>>, currency: "DE\0MO"})

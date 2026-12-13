@@ -23,7 +23,7 @@ defmodule LoyaltyEngine.Identity.DemoLinksTest do
 
   defp token_of("https://app.test/sign-in#token=" <> token), do: token
 
-  test "[RM_8_21] a demo link makes an operator, who signs in with it any number of times" do
+  test "[BE_8_21] a demo link makes an operator, who signs in with it any number of times" do
     assert {:ok, %{user: user, url: url}} = Identity.create_demo_link(" demo@example.com ")
     assert {user.email, Identity.roles(user)} == {"demo@example.com", [:operator]}
 
@@ -33,7 +33,7 @@ defmodule LoyaltyEngine.Identity.DemoLinksTest do
     end
   end
 
-  test "[RM_8_21] gives an existing operator a link, and a new one replaces the old" do
+  test "[BE_8_21] gives an existing operator a link, and a new one replaces the old" do
     {:ok, operator} = Identity.register_user(%{email: "op@example.com", operator: true})
 
     assert {:ok, %{user: ^operator, url: old}} = Identity.create_demo_link("OP@example.com")
@@ -43,7 +43,7 @@ defmodule LoyaltyEngine.Identity.DemoLinksTest do
     assert {:ok, %{via: :demo_link}} = Identity.sign_in(token_of(new))
   end
 
-  test "[RM_8_21] refuses an invalid email and a partner user's" do
+  test "[BE_8_21] refuses an invalid email and a partner user's" do
     partner = LoyaltyEngine.SqlConstraints.insert_partner!("Demo Links Inc")
     {:ok, _ada} = Identity.register_user(%{email: "ada@demo.example", partner_id: partner})
 
@@ -51,7 +51,7 @@ defmodule LoyaltyEngine.Identity.DemoLinksTest do
     assert Identity.create_demo_link("ada@demo.example") == {:error, :email_taken}
   end
 
-  test "[RM_8_21] a deleted link, or a revoked operator's, signs in no more" do
+  test "[BE_8_21] a deleted link, or a revoked operator's, signs in no more" do
     {:ok, %{url: url}} = Identity.create_demo_link("demo@example.com")
     {:ok, %{user: other, url: other_url}} = Identity.create_demo_link("other@example.com")
     {:ok, revoker} = Identity.register_user(%{email: "op@example.com", operator: true})
@@ -65,7 +65,7 @@ defmodule LoyaltyEngine.Identity.DemoLinksTest do
     assert Identity.sign_in(token_of(other_url)) == {:error, :invalid_link}
   end
 
-  test "[RM_8_21] no demo link signs in while they are switched off" do
+  test "[BE_8_21] no demo link signs in while they are switched off" do
     {:ok, %{url: url}} = Identity.create_demo_link("demo@example.com")
     config = Application.fetch_env!(:loyalty_engine, Identity)
     on_exit(fn -> Application.put_env(:loyalty_engine, Identity, config) end)

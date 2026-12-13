@@ -3,11 +3,11 @@ defmodule LoyaltyEngineApi.ConventionsTest do
 
   @moduletag :unit
 
-  test "[RM_3_1] every API test file declares exactly one test type" do
+  test "[BE_3_1] every API test file declares exactly one test type" do
     assert LoyaltyEngine.TestTypes.files_without_one_type(Path.expand(".", __DIR__)) == []
   end
 
-  test "[RM_7_3] every documented route is requested by a file of requests/" do
+  test "[BE_7_3] every documented route is requested by a file of requests/" do
     requests =
       Path.expand("../requests", __DIR__)
       |> Path.join("**/*.http")

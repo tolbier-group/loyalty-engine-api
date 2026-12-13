@@ -23,7 +23,7 @@ defmodule LoyaltyEngine.ReleaseTest do
     :ok
   end
 
-  test "[RM_7_13] the release commands print their errors and return them" do
+  test "[BE_7_13] the release commands print their errors and return them" do
     stderr =
       capture_io(:stderr, fn -> assert {:error, _message} = Release.create_user("nope") end)
 
@@ -37,7 +37,7 @@ defmodule LoyaltyEngine.ReleaseTest do
     assert stderr =~ "The currency is already used by another program"
   end
 
-  test "[RM_8_21] the release console prints a new demo link, and deletes it" do
+  test "[BE_8_21] the release console prints a new demo link, and deletes it" do
     output =
       capture_io(fn -> assert Release.create_demo_link("demo@example.com") == :ok end)
 

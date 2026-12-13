@@ -26,7 +26,7 @@ defmodule LoyaltyEngine.Imports.Pipeline.ProducerTest do
 
   defp ids(messages), do: Enum.map(messages, & &1.data.id)
 
-  test "[RM_10_3] emits as many pending rows as demanded", %{state: state} do
+  test "[BE_10_3] emits as many pending rows as demanded", %{state: state} do
     expect_pending(2, [], {:ok, [%Row{id: 1}, %Row{id: 2}]})
 
     assert {:noreply, messages, _state} = Producer.handle_demand(2, state)
@@ -34,7 +34,7 @@ defmodule LoyaltyEngine.Imports.Pipeline.ProducerTest do
     refute_receive :poll, 20
   end
 
-  test "[RM_10_3] looks again later when no rows are left", %{state: state} do
+  test "[BE_10_3] looks again later when no rows are left", %{state: state} do
     expect_pending(3, [], {:ok, [%Row{id: 1}]})
     {:noreply, [_message], state} = Producer.handle_demand(3, state)
     assert_receive :poll
@@ -44,14 +44,14 @@ defmodule LoyaltyEngine.Imports.Pipeline.ProducerTest do
     assert ids(messages) == [2, 3]
   end
 
-  test "[RM_10_3] looks again later when the database is unavailable", %{state: state} do
+  test "[BE_10_3] looks again later when the database is unavailable", %{state: state} do
     expect_pending(1, [], {:error, :unavailable})
 
     assert {:noreply, [], _state} = Producer.handle_demand(1, state)
     assert_receive :poll
   end
 
-  test "[RM_10_3] looks for no more rows while it drains", %{state: state} do
+  test "[BE_10_3] looks for no more rows while it drains", %{state: state} do
     expect_pending(1, [], {:ok, []})
     {:noreply, [], state} = Producer.handle_demand(1, state)
 
@@ -59,7 +59,7 @@ defmodule LoyaltyEngine.Imports.Pipeline.ProducerTest do
     assert {:noreply, [], _state} = Producer.handle_info(:poll, state)
   end
 
-  test "[RM_11_7] emits a row again only once it is acknowledged, and reads at once then",
+  test "[BE_11_7] emits a row again only once it is acknowledged, and reads at once then",
        %{state: state} do
     expect_pending(1, [], {:ok, [%Row{id: 1}]})
     {:noreply, [message], state} = Producer.handle_demand(1, state)
@@ -76,7 +76,7 @@ defmodule LoyaltyEngine.Imports.Pipeline.ProducerTest do
     assert {:noreply, [%Message{}], _state} = Producer.handle_info(acknowledged, state)
   end
 
-  test "[RM_11_7] reads at once when an import's rows are stored", %{state: state} do
+  test "[BE_11_7] reads at once when an import's rows are stored", %{state: state} do
     expect_pending(2, [], {:ok, []})
     {:noreply, [], state} = Producer.handle_demand(2, state)
 

@@ -81,12 +81,12 @@ defmodule LoyaltyEngineApi.Activity.ControllerTest do
   end
 
   describe "GET /api/v1/activity" do
-    test "[RM_7_11] rejects query parameters and requests without credentials", %{conn: conn} do
+    test "[BE_7_11] rejects query parameters and requests without credentials", %{conn: conn} do
       assert conn |> get(~p"/api/v1/activity?page[size]=5") |> response(400)
       assert build_conn() |> get(~p"/api/v1/activity") |> response(401)
     end
 
-    test "[RM_8_13] summarizes the partner's members and net points per program, without transactions",
+    test "[BE_8_13] summarizes the partner's members and net points per program, without transactions",
          %{conn: conn, acme: acme} do
       body = conn |> get(~p"/api/v1/activity") |> json_response(200, @media_type)
       acme_id = acme.public_id
@@ -114,7 +114,7 @@ defmodule LoyaltyEngineApi.Activity.ControllerTest do
   end
 
   describe "GET /api/v1/activity for an operator" do
-    test "[RM_7_18] gives any partner's activity to an operator who names it", %{
+    test "[BE_7_18] gives any partner's activity to an operator who names it", %{
       conn: conn,
       acme: acme
     } do

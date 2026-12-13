@@ -21,7 +21,7 @@ defmodule Mix.Tasks.LoyaltyEngine.SeedMembersTest do
     on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
   end
 
-  test "[RM_11_14] reports the usage without a partner or with an invalid count" do
+  test "[BE_11_14] reports the usage without a partner or with an invalid count" do
     partner = Partners.demo_partner_id()
 
     for args <- [
@@ -37,7 +37,7 @@ defmodule Mix.Tasks.LoyaltyEngine.SeedMembersTest do
     end
   end
 
-  test "[RM_11_14] seeds fake customers of the given partner and creates only the missing ones again" do
+  test "[BE_11_14] seeds fake customers of the given partner and creates only the missing ones again" do
     acme = insert_partner!("Acme")
     SeedMembers.run(["--partner", acme, "--count", "3"])
 
@@ -57,7 +57,7 @@ defmodule Mix.Tasks.LoyaltyEngine.SeedMembersTest do
     assert_received {:mix_shell, :info, ["Created 2 fake members; 3 already existed"]}
   end
 
-  test "[RM_11_14] refuses a partner that does not exist" do
+  test "[BE_11_14] refuses a partner that does not exist" do
     for partner <- [Ecto.UUID.generate(), "not-a-uuid"] do
       assert_raise Mix.Error, "The partner does not exist", fn ->
         SeedMembers.run(["--partner", partner])

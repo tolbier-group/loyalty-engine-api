@@ -61,7 +61,7 @@ defmodule LoyaltyEngineApi.PartnerUsers.ControllerTest do
     end)
   end
 
-  test "[RM_7_14] a partner user invites a colleague, who signs in as a user of the partner",
+  test "[BE_7_14] a partner user invites a colleague, who signs in as a user of the partner",
        %{ada: ada, acme: acme, operator: operator} do
     expect_invitation()
 
@@ -94,7 +94,7 @@ defmodule LoyaltyEngineApi.PartnerUsers.ControllerTest do
     assert acme_id == acme.public_id
   end
 
-  test "[RM_7_14] an operator invites a user to the partner they act for",
+  test "[BE_7_14] an operator invites a user to the partner they act for",
        %{operator: operator, globex: globex} do
     expect_invitation()
 
@@ -108,7 +108,7 @@ defmodule LoyaltyEngineApi.PartnerUsers.ControllerTest do
     assert_received {:invitation, "kim.t32@globex.com", _link, "Globex"}
   end
 
-  test "[RM_7_14] rejects an invalid or taken email, a user of no partner, and an API key",
+  test "[BE_7_14] rejects an invalid or taken email, a user of no partner, and an API key",
        %{ada: ada} do
     assert %{"errors" => [%{"code" => "invalid_format", "source" => %{"pointer" => pointer}}]} =
              ada |> bearer() |> invite("nope") |> document(422)
@@ -144,7 +144,7 @@ defmodule LoyaltyEngineApi.PartnerUsers.ControllerTest do
     Jason.decode!(conn.resp_body)
   end
 
-  test "[RM_7_24] lists the partner's users, oldest first, to its users and operators",
+  test "[BE_7_24] lists the partner's users, oldest first, to its users and operators",
        %{ada: ada, operator: operator, acme: acme, globex: globex} do
     {:ok, _lin} = Identity.register_user(%{email: "lin.t32@acme.com", partner_id: acme.public_id})
 

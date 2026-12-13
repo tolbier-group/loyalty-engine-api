@@ -28,20 +28,20 @@ defmodule LoyaltyEngine.LedgerTest do
 
   setup :verify_on_exit!
 
-  test "[RM_5_6] returns not found for a wallet id that is not a UUID, without a lookup" do
+  test "[BE_5_6] returns not found for a wallet id that is not a UUID, without a lookup" do
     assert Ledger.fetch_wallet(@partner, "42") == {:error, :not_found}
   end
 
-  test "[RM_5_6] returns not found for a member id that is not a UUID, without a lookup" do
+  test "[BE_5_6] returns not found for a member id that is not a UUID, without a lookup" do
     assert Ledger.list_wallets(@partner, "42", %{}) == {:error, :not_found}
   end
 
-  test "[RM_5_6] rejects an invalid page without listing wallets" do
+  test "[BE_5_6] rejects an invalid page without listing wallets" do
     assert Ledger.list_wallets(@partner, "6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f", %{number: 0}) ==
              {:error, :invalid_page}
   end
 
-  test "[RM_5_8] fetches a wallet by public id through the configured store" do
+  test "[BE_5_8] fetches a wallet by public id through the configured store" do
     wallet = %Wallet{public_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"}
 
     expect(WalletDirectoryMock, :fetch, fn @partner, "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5" ->
@@ -51,7 +51,7 @@ defmodule LoyaltyEngine.LedgerTest do
     assert Ledger.fetch_wallet(@partner, wallet.public_id) == {:ok, wallet}
   end
 
-  test "[RM_5_8] lists the wallets of a member one page at a time" do
+  test "[BE_5_8] lists the wallets of a member one page at a time" do
     wallet = %Wallet{public_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"}
 
     expect(WalletDirectoryMock, :list_wallets_by_member, fn @partner,
@@ -70,7 +70,7 @@ defmodule LoyaltyEngine.LedgerTest do
               }}
   end
 
-  test "[RM_5_8] opens a wallet for the public id of a member" do
+  test "[BE_5_8] opens a wallet for the public id of a member" do
     wallet = %Wallet{public_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"}
 
     expect(WalletOpenerMock, :open, fn "6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f" -> {:ok, wallet} end)
@@ -78,7 +78,7 @@ defmodule LoyaltyEngine.LedgerTest do
     assert Ledger.open_wallet("6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f") == {:ok, wallet}
   end
 
-  test "[RM_5_8] lists the wallets of several members, with an empty list for a member without one" do
+  test "[BE_5_8] lists the wallets of several members, with an empty list for a member without one" do
     with_wallet = "6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f"
     without_wallet = "7a2e6d8b-9f1d-4b8c-8e4f-1b2c3d4e5f60"
     wallet = %Wallet{public_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5", member_id: with_wallet}
@@ -92,14 +92,14 @@ defmodule LoyaltyEngine.LedgerTest do
              %{with_wallet => [wallet], without_wallet => []}
   end
 
-  test "[RM_6_12] reconciles through the configured store and returns its discrepancies" do
+  test "[BE_6_12] reconciles through the configured store and returns its discrepancies" do
     discrepancy = %Discrepancy{kind: :balance_mismatch, expected: 0, actual: 5}
     expect(LedgerReconcilerMock, :reconcile, fn -> {:ok, [discrepancy]} end)
 
     assert Ledger.reconcile() == {:ok, [discrepancy]}
   end
 
-  test "[RM_6_13] fetches a transaction through the configured store" do
+  test "[BE_6_13] fetches a transaction through the configured store" do
     transaction = %Transaction{public_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"}
 
     expect(
@@ -113,11 +113,11 @@ defmodule LoyaltyEngine.LedgerTest do
     assert Ledger.fetch_transaction(@partner, transaction.public_id) == {:ok, transaction}
   end
 
-  test "[RM_6_13] returns not found for a transaction id that is not a UUID, without a lookup" do
+  test "[BE_6_13] returns not found for a transaction id that is not a UUID, without a lookup" do
     assert Ledger.fetch_transaction(@partner, "42") == {:error, :not_found}
   end
 
-  test "[RM_6_14] lists a wallet's transactions through the configured store with the page" do
+  test "[BE_6_14] lists a wallet's transactions through the configured store with the page" do
     wallet_id = "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"
 
     expect(TransactionHistoryMock, :list_transactions, fn @partner,
@@ -130,7 +130,7 @@ defmodule LoyaltyEngine.LedgerTest do
              Ledger.list_transactions(@partner, String.upcase(wallet_id), %{number: 2, size: 5})
   end
 
-  test "[RM_6_14] rejects an invalid page or a wallet id that is not a UUID, without a lookup" do
+  test "[BE_6_14] rejects an invalid page or a wallet id that is not a UUID, without a lookup" do
     assert Ledger.list_transactions(@partner, "42", %{}) == {:error, :not_found}
 
     assert Ledger.list_transactions(@partner, "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5", %{number: 0}) ==
@@ -138,7 +138,7 @@ defmodule LoyaltyEngine.LedgerTest do
   end
 
   describe "programs" do
-    test "[RM_7_6] creates a program of the partner through the configured store" do
+    test "[BE_7_6] creates a program of the partner through the configured store" do
       expect(ProgramCreatorMock, :create, fn %Ecto.Changeset{valid?: true} = changeset ->
         {:ok, Ecto.Changeset.apply_changes(changeset)}
       end)
@@ -147,7 +147,7 @@ defmodule LoyaltyEngine.LedgerTest do
                Ledger.create_program(@partner, %{name: " Acme Points ", currency: "ACME"})
     end
 
-    test "[RM_7_6] rejects an invalid program or partner id without reaching the store" do
+    test "[BE_7_6] rejects an invalid program or partner id without reaching the store" do
       assert Ledger.create_program(@partner, %{name: "", currency: "acme"}) ==
                {:error, {:invalid, %{name: :required, currency: :invalid_format}}}
 
@@ -155,14 +155,14 @@ defmodule LoyaltyEngine.LedgerTest do
                {:error, :partner_not_found}
     end
 
-    test "[RM_7_6] passes on a taken currency" do
+    test "[BE_7_6] passes on a taken currency" do
       expect(ProgramCreatorMock, :create, fn _changeset -> {:error, :currency_taken} end)
 
       assert Ledger.create_program(@partner, %{name: "Acme", currency: "DEMO"}) ==
                {:error, :currency_taken}
     end
 
-    test "[RM_7_6] lists the partner's programs one page at a time" do
+    test "[BE_7_6] lists the partner's programs one page at a time" do
       program = %Program{partner_id: @partner, currency: "ACME"}
 
       expect(ProgramDirectoryMock, :list_by_partner, fn @partner, %Page{number: 2, size: 5} ->
@@ -177,7 +177,7 @@ defmodule LoyaltyEngine.LedgerTest do
   end
 
   describe "the operator's views of the ledger" do
-    test "[RM_7_10] lists the programs of partners, [] for one without any" do
+    test "[BE_7_10] lists the programs of partners, [] for one without any" do
       [acme, empty] = [Ecto.UUID.generate(), Ecto.UUID.generate()]
       program = %Program{currency: "ACME"}
 
@@ -188,7 +188,7 @@ defmodule LoyaltyEngine.LedgerTest do
       assert Ledger.list_programs_by_partners([acme, empty]) == %{acme => [program], empty => []}
     end
 
-    test "[RM_7_10] lists the wallets of members in every program, [] for one without any" do
+    test "[BE_7_10] lists the wallets of members in every program, [] for one without any" do
       [ada, lin] = [Ecto.UUID.generate(), Ecto.UUID.generate()]
       wallet = %Wallet{member_id: ada, accounts: []}
 
@@ -203,14 +203,14 @@ defmodule LoyaltyEngine.LedgerTest do
     end
   end
 
-  test "[RM_7_18] sums the points of every program of the platform" do
+  test "[BE_7_18] sums the points of every program of the platform" do
     totals = [%{program: %Program{currency: "ACME"}, earned: 40, redeemed: 30, outstanding: 10}]
     expect(LedgerOverviewMock, :platform_totals, fn -> totals end)
 
     assert Ledger.summarize_platform() == totals
   end
 
-  test "[RM_7_26] lists the partner's transactions through the configured store with the page" do
+  test "[BE_7_26] lists the partner's transactions through the configured store with the page" do
     expect(TransactionHistoryMock, :list_partner_transactions, fn @partner,
                                                                   %Page{number: 2, size: 5} ->
       {:ok, %{entries: [], total: 5}}
@@ -220,11 +220,11 @@ defmodule LoyaltyEngine.LedgerTest do
              Ledger.list_partner_transactions(@partner, %{number: 2, size: 5})
   end
 
-  test "[RM_7_26] rejects an invalid page of the partner's transactions without a lookup" do
+  test "[BE_7_26] rejects an invalid page of the partner's transactions without a lookup" do
     assert Ledger.list_partner_transactions(@partner, %{number: 0}) == {:error, :invalid_page}
   end
 
-  test "[RM_8_13] summarizes the partner's activity by program, without its transactions" do
+  test "[BE_8_13] summarizes the partner's activity by program, without its transactions" do
     partner = Ecto.UUID.generate()
     totals = [%{program: %Program{currency: "ACME"}, earned: 40, redeemed: 30, outstanding: 10}]
     expect(ActivitySummarizerMock, :totals_by_program, fn ^partner -> totals end)
@@ -232,7 +232,7 @@ defmodule LoyaltyEngine.LedgerTest do
     assert Ledger.summarize_activity(partner) == %{programs: totals}
   end
 
-  test "[RM_9_6] lists the members' movements with their own signed amount and program" do
+  test "[BE_9_6] lists the members' movements with their own signed amount and program" do
     [first, second, _other] = ids = for _member <- 1..3, do: Ecto.UUID.generate()
     program = %Program{name: "Acme Points", currency: "ACME"}
 
@@ -277,7 +277,7 @@ defmodule LoyaltyEngine.LedgerTest do
               }}
   end
 
-  test "[RM_10_13] looks up the public id of a member's wallet" do
+  test "[BE_10_13] looks up the public id of a member's wallet" do
     member = "6f1d5c7a-8f0c-4a7b-9d3e-0a1b2c3d4e5f"
     wallet = "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5"
 

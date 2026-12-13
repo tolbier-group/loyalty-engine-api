@@ -10,7 +10,7 @@ defmodule LoyaltyEngineApi.Health.ControllerTest do
 
   setup :verify_on_exit!
 
-  test "[RM_3_1] GET /api/health returns 200 with a JSON:API meta document", %{conn: conn} do
+  test "[BE_3_1] GET /api/health returns 200 with a JSON:API meta document", %{conn: conn} do
     stub_with(DatabaseCheckerMock, DatabaseProbe)
 
     conn = get(conn, ~p"/api/health")
@@ -21,7 +21,7 @@ defmodule LoyaltyEngineApi.Health.ControllerTest do
   end
 
   for accept <- ["*/*", "application/json", "application/vnd.api+json"] do
-    test "[RM_3_1] GET /api/health accepts #{accept}", %{conn: conn} do
+    test "[BE_3_1] GET /api/health accepts #{accept}", %{conn: conn} do
       stub(DatabaseCheckerMock, :check, fn _time_limit_ms -> :ok end)
 
       conn = conn |> put_req_header("accept", unquote(accept)) |> get(~p"/api/health")
@@ -31,7 +31,7 @@ defmodule LoyaltyEngineApi.Health.ControllerTest do
     end
   end
 
-  test "[RM_5_4] GET /api/health returns 503 with a JSON:API error document when the database is unavailable",
+  test "[BE_5_4] GET /api/health returns 503 with a JSON:API error document when the database is unavailable",
        %{conn: conn} do
     expect(DatabaseCheckerMock, :check, fn _time_limit_ms -> {:error, :unavailable} end)
 

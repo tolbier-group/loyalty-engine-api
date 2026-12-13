@@ -24,7 +24,7 @@ defmodule LoyaltyEngine.Audit.Adapters.Ecto.EntryStoreTest do
 
   defp page(number, size), do: %Page{number: number, size: size}
 
-  test "[RM_7_21] lists the entries newest first, a page at a time, and filters them by partner" do
+  test "[BE_7_21] lists the entries newest first, a page at a time, and filters them by partner" do
     :ok = EntryStore.insert_entry(entry(:points_earned, @demo))
     :ok = EntryStore.insert_entry(entry(:personal_token_created, nil))
     :ok = EntryStore.insert_entry(entry(:points_redeemed, @demo))
@@ -45,7 +45,7 @@ defmodule LoyaltyEngine.Audit.Adapters.Ecto.EntryStoreTest do
              EntryStore.list_entries(page(1, 10), %{partner_id: @demo})
   end
 
-  test "[RM_7_21] records an action on a subject for a partner once, so a retried request adds nothing" do
+  test "[BE_7_21] records an action on a subject for a partner once, so a retried request adds nothing" do
     subject_id = Ecto.UUID.generate()
     :ok = EntryStore.insert_entry(entry(:points_earned, @demo, subject_id))
     :ok = EntryStore.insert_entry(entry(:points_earned, @demo, subject_id))
@@ -54,7 +54,7 @@ defmodule LoyaltyEngine.Audit.Adapters.Ecto.EntryStoreTest do
     assert %{total: 2} = EntryStore.list_entries(page(1, 10), %{})
   end
 
-  test "[RM_7_21] keeps the log append-only: the database rejects updates and deletes" do
+  test "[BE_7_21] keeps the log append-only: the database rejects updates and deletes" do
     :ok = EntryStore.insert_entry(entry(:points_earned, @demo))
 
     assert_raise Postgrex.Error, ~r/append-only/, fn ->
@@ -64,7 +64,7 @@ defmodule LoyaltyEngine.Audit.Adapters.Ecto.EntryStoreTest do
     assert_raise Postgrex.Error, ~r/append-only/, fn -> Repo.delete_all(Entry) end
   end
 
-  test "[RM_7_23] keeps an entry's details" do
+  test "[BE_7_23] keeps an entry's details" do
     details = %{"member" => %{"email" => "ada.t01@example.com"}, "amount" => 50}
     :ok = EntryStore.insert_entry(%{entry(:points_earned, @demo) | details: details})
 

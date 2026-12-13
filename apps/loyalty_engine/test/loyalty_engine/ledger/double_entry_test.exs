@@ -17,7 +17,7 @@ defmodule LoyaltyEngine.Ledger.DoubleEntryTest do
 
   defp sum(entries), do: entries |> Enum.map(& &1.amount) |> Enum.sum()
 
-  test "[RM_8_12] an earn moves points from the system account to the member's, and credits it" do
+  test "[BE_8_12] an earn moves points from the system account to the member's, and credits it" do
     {entries, balance_changes} = DoubleEntry.movement(request(:earn), @system, @member)
 
     assert entries == [
@@ -29,7 +29,7 @@ defmodule LoyaltyEngine.Ledger.DoubleEntryTest do
     assert balance_changes == [{@member, 30}]
   end
 
-  test "[RM_8_12] a redemption moves points from the member's account to the system's, and debits it" do
+  test "[BE_8_12] a redemption moves points from the member's account to the system's, and debits it" do
     {entries, balance_changes} = DoubleEntry.movement(request(:redeem), @system, @member)
 
     assert entries == [
@@ -41,7 +41,7 @@ defmodule LoyaltyEngine.Ledger.DoubleEntryTest do
     assert balance_changes == [{@member, -30}]
   end
 
-  test "[RM_8_12] a reversal records the opposite entries, and changes only member balances" do
+  test "[BE_8_12] a reversal records the opposite entries, and changes only member balances" do
     program = %Program{currency: "PTS"}
 
     original = %Transaction{

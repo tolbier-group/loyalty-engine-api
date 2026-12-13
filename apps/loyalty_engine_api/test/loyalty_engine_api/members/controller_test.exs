@@ -34,7 +34,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
   setup :sign_in_operator
 
   describe "POST /api/v1/members" do
-    test "[RM_7_3] POST /api/v1/members returns one 422 error per invalid attribute",
+    test "[BE_7_3] POST /api/v1/members returns one 422 error per invalid attribute",
          %{conn: conn} do
       conn = post_member(conn, %{"name" => "", "email" => "ada"})
 
@@ -48,7 +48,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
       assert Enum.all?(errors, &(&1["status"] == "422" and is_binary(&1["title"])))
     end
 
-    test "[RM_7_3] POST /api/v1/members returns 422, not 500, for a NUL character in the name",
+    test "[BE_7_3] POST /api/v1/members returns 422, not 500, for a NUL character in the name",
          %{conn: conn} do
       conn = post_member(conn, %{"name" => "Ada\u0000", "email" => "ada.t27@example.com"})
 
@@ -56,14 +56,14 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
                json_response(conn, 422, @media_type)["errors"]
     end
 
-    test "[RM_7_3] POST /api/v1/members treats missing attributes as required", %{conn: conn} do
+    test "[BE_7_3] POST /api/v1/members treats missing attributes as required", %{conn: conn} do
       conn = post_document(conn, %{"data" => %{"type" => "members"}})
 
       assert %{"errors" => errors} = json_response(conn, 422, @media_type)
       assert errors |> Enum.map(& &1["code"]) |> Enum.uniq() == ["required"]
     end
 
-    test "[RM_7_3] POST /api/v1/members returns 409 for a type other than members",
+    test "[BE_7_3] POST /api/v1/members returns 409 for a type other than members",
          %{conn: conn} do
       conn = post_document(conn, %{"data" => %{"type" => "wallets", "attributes" => %{}}})
 
@@ -71,7 +71,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
                json_response(conn, 409, @media_type)
     end
 
-    test "[RM_7_3] POST /api/v1/members returns 403 for a client-generated id", %{conn: conn} do
+    test "[BE_7_3] POST /api/v1/members returns 403 for a client-generated id", %{conn: conn} do
       document = %{
         "data" => %{"type" => "members", "id" => Ecto.UUID.generate(), "attributes" => %{}}
       }
@@ -83,7 +83,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
     end
 
     for body <- [~s({"data": []}), ~s([]), ~s({"meta": {}})] do
-      test "[RM_7_3] POST /api/v1/members returns 400 for the document #{body}", %{conn: conn} do
+      test "[BE_7_3] POST /api/v1/members returns 400 for the document #{body}", %{conn: conn} do
         conn =
           conn
           |> put_req_header("content-type", @media_type)
@@ -94,7 +94,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
       end
     end
 
-    test "[RM_7_3] POST /api/v1/members returns 400 for malformed JSON", %{conn: conn} do
+    test "[BE_7_3] POST /api/v1/members returns 400 for malformed JSON", %{conn: conn} do
       {400, _headers, body} =
         assert_error_sent(400, fn ->
           conn
@@ -106,7 +106,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
     end
 
     for content_type <- ["application/json", "application/vnd.api+json; charset=utf-8"] do
-      test "[RM_7_3] POST /api/v1/members returns 415 for Content-Type #{content_type}",
+      test "[BE_7_3] POST /api/v1/members returns 415 for Content-Type #{content_type}",
            %{conn: conn} do
         conn =
           conn
@@ -130,7 +130,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
       %{ids: ids}
     end
 
-    test "[RM_7_3] GET /api/v1/members lists members in order with pagination links",
+    test "[BE_7_3] GET /api/v1/members lists members in order with pagination links",
          %{conn: conn, ids: ids} do
       conn = get(conn, ~p"/api/v1/members")
 
@@ -148,7 +148,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
              }
     end
 
-    test "[RM_7_3] GET /api/v1/members returns the requested page", %{conn: conn, ids: ids} do
+    test "[BE_7_3] GET /api/v1/members returns the requested page", %{conn: conn, ids: ids} do
       conn = get(conn, "/api/v1/members?page[number]=2&page[size]=2")
 
       assert %{"data" => [%{"id" => id}], "links" => links} =
@@ -160,7 +160,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
       assert links["last"] == "/api/v1/members?page[number]=2&page[size]=2"
     end
 
-    test "[RM_7_3] GET /api/v1/members links to the next page", %{conn: conn} do
+    test "[BE_7_3] GET /api/v1/members links to the next page", %{conn: conn} do
       conn = get(conn, "/api/v1/members?page[number]=1&page[size]=2")
 
       assert json_response(conn, 200, @media_type)["links"]["next"] ==
@@ -176,7 +176,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
           "page=1",
           "sort=name"
         ] do
-      test "[RM_7_3] GET /api/v1/members returns 400 for #{query}", %{conn: conn} do
+      test "[BE_7_3] GET /api/v1/members returns 400 for #{query}", %{conn: conn} do
         conn = get(conn, "/api/v1/members?" <> unquote(query))
 
         assert %{"errors" => [%{"status" => "400", "code" => "bad_request"}]} =
@@ -187,7 +187,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
 
   describe "GET /api/v1/members/:id" do
     for id <- [Ecto.UUID.generate(), "42"] do
-      test "[RM_7_3] GET /api/v1/members/#{id} returns 404 for an unknown member", %{conn: conn} do
+      test "[BE_7_3] GET /api/v1/members/#{id} returns 404 for an unknown member", %{conn: conn} do
         conn = get(conn, "/api/v1/members/" <> unquote(id))
 
         assert %{"errors" => [%{"status" => "404", "code" => "not_found"}]} =
@@ -195,7 +195,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
       end
     end
 
-    test "[RM_7_3] GET /api/v1/members/:id returns 400 for a query parameter", %{conn: conn} do
+    test "[BE_7_3] GET /api/v1/members/:id returns 400 for a query parameter", %{conn: conn} do
       conn = get(conn, "/api/v1/members/#{Ecto.UUID.generate()}?include=wallet")
 
       assert json_response(conn, 400, @media_type)["errors"] |> hd() |> Map.get("code") ==
@@ -203,7 +203,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
     end
   end
 
-  test "[RM_7_3] returns 406 for an Accept header that admits no JSON format", %{conn: conn} do
+  test "[BE_7_3] returns 406 for an Accept header that admits no JSON format", %{conn: conn} do
     {406, _headers, body} =
       assert_error_sent(406, fn ->
         conn |> put_req_header("accept", "text/html") |> get(~p"/api/v1/members")
@@ -212,7 +212,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
     assert %{"errors" => [%{"status" => "406", "code" => "not_acceptable"}]} = Jason.decode!(body)
   end
 
-  test "[RM_7_3] responses never contain the internal member id", %{conn: conn} do
+  test "[BE_7_3] responses never contain the internal member id", %{conn: conn} do
     created = post_member(conn, %{"name" => "Ada", "email" => "ada.t27@example.com"})
     id = json_response(created, 201, @media_type)["data"]["id"]
     {:ok, %{member: member}} = LoyaltyEngine.Members.fetch_member(Partners.demo_partner_id(), id)
@@ -235,7 +235,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
     end
   end
 
-  test "[RM_7_3] GET /api/v1/members/:id identifies and includes the member's wallets", %{
+  test "[BE_7_3] GET /api/v1/members/:id identifies and includes the member's wallets", %{
     conn: conn
   } do
     created = post_member(conn, %{"name" => "Ada", "email" => "ada.t27@example.com"})
@@ -259,7 +259,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
     end
   end
 
-  test "[RM_7_3] GET /api/v1/members identifies and includes each member's wallets", %{conn: conn} do
+  test "[BE_7_3] GET /api/v1/members identifies and includes each member's wallets", %{conn: conn} do
     for n <- 1..2, do: post_member(conn, %{"name" => "M#{n}", "email" => "m#{n}.t27@example.com"})
 
     document = json_response(get(conn, ~p"/api/v1/members"), 200, @media_type)
@@ -288,7 +288,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
            )
   end
 
-  test "[RM_7_3] GET /api/v1/members/:id returns the same document as its creation", %{conn: conn} do
+  test "[BE_7_3] GET /api/v1/members/:id returns the same document as its creation", %{conn: conn} do
     created = conn |> post_member(%{"name" => "Ada", "email" => "ada.t27@example.com"})
     %{"data" => %{"id" => id}} = document = json_response(created, 201, @media_type)
 
@@ -297,7 +297,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
     assert json_response(conn, 200, @media_type) == document
   end
 
-  test "[RM_7_3] POST /api/v1/members returns 422 too_long for a name of 101 code points",
+  test "[BE_7_3] POST /api/v1/members returns 422 too_long for a name of 101 code points",
        %{conn: conn} do
     name = String.duplicate("e\u0301", 50) <> "a"
 
@@ -310,7 +310,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
            |> Map.get(:total) == 0
   end
 
-  test "[RM_7_3] GET /api/v1/members returns 400 for a page whose offset does not fit in a bigint",
+  test "[BE_7_3] GET /api/v1/members returns 400 for a page whose offset does not fit in a bigint",
        %{conn: conn} do
     conn = get(conn, "/api/v1/members?page[number]=9223372036854775807")
 
@@ -318,7 +318,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
   end
 
   for {content_type, status} <- [{"application/json", 415}, {"application/vnd.api+json", 400}] do
-    test "[RM_7_3] POST /api/v1/members with a malformed #{content_type} body returns #{status}",
+    test "[BE_7_3] POST /api/v1/members with a malformed #{content_type} body returns #{status}",
          %{conn: conn} do
       request = fn ->
         conn
@@ -337,7 +337,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
     end
   end
 
-  test "[RM_7_3] POST /api/v1/members returns 500 if the new member already has a wallet",
+  test "[BE_7_3] POST /api/v1/members returns 500 if the new member already has a wallet",
        %{conn: conn} do
     expect(WalletOpenerMock, :open, fn _member_id -> {:error, :wallet_exists} end)
 
@@ -347,7 +347,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
              json_response(conn, 500, @media_type)
   end
 
-  test "[RM_7_7] POST /api/v1/members enrols a new member with its wallet, without accounts", %{
+  test "[BE_7_7] POST /api/v1/members enrols a new member with its wallet, without accounts", %{
     conn: conn
   } do
     created =
@@ -396,7 +396,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
            ]
   end
 
-  test "[RM_7_7] POST /api/v1/members returns 422 taken for an email the partner already enrolled",
+  test "[BE_7_7] POST /api/v1/members returns 422 taken for an email the partner already enrolled",
        %{conn: conn} do
     post_member(conn, %{
       "customerReference" => "C-1",
@@ -416,7 +416,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
     assert error["source"] == %{"pointer" => "/data/attributes/email"}
   end
 
-  test "[RM_7_7] POST /api/v1/members returns 422 taken for a customer reference already used",
+  test "[BE_7_7] POST /api/v1/members returns 422 taken for a customer reference already used",
        %{conn: conn} do
     post_member(conn, %{
       "customerReference" => "C-1",
@@ -436,7 +436,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
     assert error["source"] == %{"pointer" => "/data/attributes/customerReference"}
   end
 
-  test "[RM_7_7] POST /api/v1/members links the member another partner enrolled and emails a notice",
+  test "[BE_7_7] POST /api/v1/members links the member another partner enrolled and emails a notice",
        %{conn: conn} do
     %{member_id: member_id, wallet_id: wallet_id} =
       enrol_member!(%{name: "A. Lovelace", email: "ada.t27@example.com"}, insert_partner!("Acme"))
@@ -456,7 +456,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
     assert_email_sent(subject: "Demo partner enrolled you in its loyalty program")
   end
 
-  test "[RM_7_7] a partner reaches only the members it enrolled", %{conn: conn} do
+  test "[BE_7_7] a partner reaches only the members it enrolled", %{conn: conn} do
     %{member_id: other_id} =
       enrol_member!(%{name: "Grace", email: "grace.t27@example.com"}, insert_partner!("Acme"))
 
@@ -471,7 +471,7 @@ defmodule LoyaltyEngineApi.Members.ControllerTest do
     end
   end
 
-  test "[RM_11_1] shows the member's email to a partner that enrolled it in another case", %{
+  test "[BE_11_1] shows the member's email to a partner that enrolled it in another case", %{
     conn: conn
   } do
     %{member_id: member_id} =

@@ -22,7 +22,7 @@ defmodule LoyaltyEngine.Ledger.TablesTest do
     }
   end
 
-  test "[RM_6_7] the migrations create the demo program with its system accounts" do
+  test "[BE_6_7] the migrations create the demo program with its system accounts" do
     %{rows: rows} =
       Repo.query!(
         "SELECT a.kind FROM ledger.accounts a JOIN ledger.programs p ON p.id = a.program_id " <>
@@ -33,14 +33,14 @@ defmodule LoyaltyEngine.Ledger.TablesTest do
   end
 
   describe "accounts" do
-    test "[RM_6_7] reject a negative member balance", ctx do
+    test "[BE_6_7] reject a negative member balance", ctx do
       assert error_code("UPDATE ledger.accounts SET balance = -1 WHERE id = $1", [
                ctx.member_account
              ]) ==
                :check_violation
     end
 
-    test "[RM_6_7] reject a member account without a wallet or a balance", ctx do
+    test "[BE_6_7] reject a member account without a wallet or a balance", ctx do
       sql =
         "INSERT INTO ledger.accounts (public_id, program_id, kind, wallet_id, balance, inserted_at, updated_at) " <>
           "VALUES (gen_random_uuid(), $1, 'member', $2, $3, now(), now())"
@@ -49,7 +49,7 @@ defmodule LoyaltyEngine.Ledger.TablesTest do
       assert error_code(sql, [ctx.program_id, ctx.wallet_id, nil]) == :check_violation
     end
 
-    test "[RM_6_7] reject a system account with a wallet or a balance", ctx do
+    test "[BE_6_7] reject a system account with a wallet or a balance", ctx do
       sql =
         "INSERT INTO ledger.accounts (public_id, program_id, kind, wallet_id, balance, inserted_at, updated_at) " <>
           "VALUES (gen_random_uuid(), $1, 'redemption', $2, $3, now(), now())"
@@ -58,7 +58,7 @@ defmodule LoyaltyEngine.Ledger.TablesTest do
       assert error_code(sql, [ctx.program_id, nil, 0]) == :check_violation
     end
 
-    test "[RM_6_7] reject an unknown kind", ctx do
+    test "[BE_6_7] reject an unknown kind", ctx do
       assert error_code(
                "INSERT INTO ledger.accounts (public_id, program_id, kind, inserted_at, updated_at) " <>
                  "VALUES (gen_random_uuid(), $1, 'bonus', now(), now())",
@@ -66,7 +66,7 @@ defmodule LoyaltyEngine.Ledger.TablesTest do
              ) == :check_violation
     end
 
-    test "[RM_6_7] allow one member account per wallet and program", ctx do
+    test "[BE_6_7] allow one member account per wallet and program", ctx do
       assert error_code(
                "INSERT INTO ledger.accounts (public_id, program_id, kind, wallet_id, balance, inserted_at, updated_at) " <>
                  "VALUES (gen_random_uuid(), $1, 'member', $2, 0, now(), now())",
@@ -74,7 +74,7 @@ defmodule LoyaltyEngine.Ledger.TablesTest do
              ) == :unique_violation
     end
 
-    test "[RM_6_7] allow one system account per program and kind", ctx do
+    test "[BE_6_7] allow one system account per program and kind", ctx do
       assert error_code(
                "INSERT INTO ledger.accounts (public_id, program_id, kind, inserted_at, updated_at) " <>
                  "VALUES (gen_random_uuid(), $1, 'issuance', now(), now())",
@@ -84,31 +84,31 @@ defmodule LoyaltyEngine.Ledger.TablesTest do
   end
 
   describe "transactions" do
-    test "[RM_6_7] reject an unknown type" do
+    test "[BE_6_7] reject an unknown type" do
       assert error_code(insert_transaction_sql(), ["bonus", "key-1", fingerprint(), nil]) ==
                :check_violation
     end
 
-    test "[RM_6_7] reject a reused idempotency key" do
+    test "[BE_6_7] reject a reused idempotency key" do
       insert_transaction!("key-1")
 
       assert error_code(insert_transaction_sql(), ["earn", "key-1", fingerprint(), nil]) ==
                :unique_violation
     end
 
-    test "[RM_6_7] reject an idempotency key that is empty, too long, or not printable ASCII" do
+    test "[BE_6_7] reject an idempotency key that is empty, too long, or not printable ASCII" do
       for key <- ["", String.duplicate("k", 256), "clé"] do
         assert error_code(insert_transaction_sql(), ["earn", key, fingerprint(), nil]) ==
                  :check_violation
       end
     end
 
-    test "[RM_6_7] reject a fingerprint that is not a SHA-256 hash" do
+    test "[BE_6_7] reject a fingerprint that is not a SHA-256 hash" do
       assert error_code(insert_transaction_sql(), ["earn", "key-1", <<1, 2, 3>>, nil]) ==
                :check_violation
     end
 
-    test "[RM_6_7] require a reversal, and only a reversal, to reverse a transaction" do
+    test "[BE_6_7] require a reversal, and only a reversal, to reverse a transaction" do
       original = insert_transaction!("key-1")
 
       assert error_code(insert_transaction_sql(), ["reversal", "key-2", fingerprint(), nil]) ==
@@ -118,7 +118,7 @@ defmodule LoyaltyEngine.Ledger.TablesTest do
                :check_violation
     end
 
-    test "[RM_6_7] reverse a transaction at most once" do
+    test "[BE_6_7] reverse a transaction at most once" do
       original = insert_transaction!("key-1")
       insert_transaction!("key-2", "reversal", original)
 
@@ -128,14 +128,14 @@ defmodule LoyaltyEngine.Ledger.TablesTest do
   end
 
   describe "entries" do
-    test "[RM_6_7] reject a zero amount", ctx do
+    test "[BE_6_7] reject a zero amount", ctx do
       transaction = insert_transaction!("key-1")
 
       assert error_code(insert_entry_sql(), [transaction, ctx.member_account, 0]) ==
                :check_violation
     end
 
-    test "[RM_6_7] accept a transaction whose entries sum to zero", ctx do
+    test "[BE_6_7] accept a transaction whose entries sum to zero", ctx do
       assert error_code_at_commit(fn ->
                transaction = insert_transaction!("key-1")
                insert_entry!(transaction, ctx.issuance, -100)
@@ -143,7 +143,7 @@ defmodule LoyaltyEngine.Ledger.TablesTest do
              end) == :accepted
     end
 
-    test "[RM_6_7] reject at commit a transaction whose entries do not sum to zero", ctx do
+    test "[BE_6_7] reject at commit a transaction whose entries do not sum to zero", ctx do
       assert error_code_at_commit(fn ->
                transaction = insert_transaction!("key-1")
                insert_entry!(transaction, ctx.issuance, -100)
@@ -151,7 +151,7 @@ defmodule LoyaltyEngine.Ledger.TablesTest do
              end) == :check_violation
     end
 
-    test "[RM_6_7] reject at commit a transaction that balances only across currencies", ctx do
+    test "[BE_6_7] reject at commit a transaction that balances only across currencies", ctx do
       other_program = insert_program!("BETA")
       other_account = insert_member_account!(other_program, ctx.wallet_id)
 
@@ -162,7 +162,7 @@ defmodule LoyaltyEngine.Ledger.TablesTest do
              end) == :check_violation
     end
 
-    test "[RM_6_7] accept a transaction that sums to zero in each of its currencies", ctx do
+    test "[BE_6_7] accept a transaction that sums to zero in each of its currencies", ctx do
       other_program = insert_program!("BETA")
       other_issuance = insert_system_account!(other_program, "issuance")
       other_account = insert_member_account!(other_program, ctx.wallet_id)
@@ -176,7 +176,7 @@ defmodule LoyaltyEngine.Ledger.TablesTest do
              end) == :accepted
     end
 
-    test "[RM_6_7] reject at commit a transaction without entries" do
+    test "[BE_6_7] reject at commit a transaction without entries" do
       assert error_code_at_commit(fn -> insert_transaction!("key-1") end) == :check_violation
     end
   end
@@ -190,7 +190,7 @@ defmodule LoyaltyEngine.Ledger.TablesTest do
       %{transaction: transaction, entry: entry}
     end
 
-    test "[RM_6_7] reject updating or deleting a transaction", ctx do
+    test "[BE_6_7] reject updating or deleting a transaction", ctx do
       assert error_code("UPDATE ledger.transactions SET type = 'redeem' WHERE id = $1", [
                ctx.transaction
              ]) ==
@@ -200,7 +200,7 @@ defmodule LoyaltyEngine.Ledger.TablesTest do
                :restrict_violation
     end
 
-    test "[RM_6_7] reject updating or deleting an entry", ctx do
+    test "[BE_6_7] reject updating or deleting an entry", ctx do
       assert error_code("UPDATE ledger.entries SET amount = 1 WHERE id = $1", [ctx.entry]) ==
                :restrict_violation
 
@@ -210,14 +210,14 @@ defmodule LoyaltyEngine.Ledger.TablesTest do
   end
 
   describe "reversal reasons" do
-    test "[RM_6_10] the migrations create the catalog of reversal reasons" do
+    test "[BE_6_10] the migrations create the catalog of reversal reasons" do
       %{rows: rows} = Repo.query!("SELECT code FROM ledger.reversal_reasons ORDER BY code")
 
       assert List.flatten(rows) ==
                ["correction", "fraud", "other", "refund", "reward_not_delivered"]
     end
 
-    test "[RM_6_10] require a reason on a reversal, and only on a reversal" do
+    test "[BE_6_10] require a reason on a reversal, and only on a reversal" do
       original = insert_transaction!("key-1")
 
       sql =
@@ -236,7 +236,7 @@ defmodule LoyaltyEngine.Ledger.TablesTest do
   end
 
   describe "Transaction.record_changeset/1" do
-    test "[RM_6_7] inserts a transaction with its entries", ctx do
+    test "[BE_6_7] inserts a transaction with its entries", ctx do
       assert {:ok, %Transaction{entries: [_issuance, _member]}} =
                ctx |> earn_attrs("key-1") |> Transaction.record_changeset() |> Repo.insert()
 
@@ -244,7 +244,7 @@ defmodule LoyaltyEngine.Ledger.TablesTest do
       assert count("ledger.entries") == 2
     end
 
-    test "[RM_6_7] turns a reused idempotency key into a changeset error", ctx do
+    test "[BE_6_7] turns a reused idempotency key into a changeset error", ctx do
       {:ok, _transaction} =
         ctx |> earn_attrs("key-1") |> Transaction.record_changeset() |> Repo.insert()
 

@@ -54,7 +54,7 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
     Enum.map(entries, &{&1.customer_reference, &1.name, &1.member.email})
   end
 
-  test "[RM_10_3] enrols an unknown customer with their wallet, once" do
+  test "[BE_10_3] enrols an unknown customer with their wallet, once" do
     assert ada() == :applied
     assert ada() == :applied
 
@@ -62,14 +62,14 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
     assert SqlConstraints.count("ledger.wallets") == 1
   end
 
-  test "[RM_10_3] changes only the name of a known customer" do
+  test "[BE_10_3] changes only the name of a known customer" do
     :applied = ada()
 
     assert ada(%{"name" => "Ada Lovelace", "email" => " ADA.t09@example.com "}) == :applied
     assert enrolments() == [{"C-1", "Ada Lovelace", "ada.t09@example.com"}]
   end
 
-  test "[RM_10_3] a missing or blank name or email changes nothing of a known customer" do
+  test "[BE_10_3] a missing or blank name or email changes nothing of a known customer" do
     :applied = ada()
 
     for blank <- [nil, " "] do
@@ -79,7 +79,7 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
     assert enrolments() == [{"C-1", "Ada", "ada.t09@example.com"}]
   end
 
-  test "[RM_10_3] fails a known customer with another email, and keeps their name" do
+  test "[BE_10_3] fails a known customer with another email, and keeps their name" do
     :applied = ada()
 
     assert ada(%{"name" => "Eve", "email" => "eve.t09@example.com"}) ==
@@ -88,14 +88,14 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
     assert enrolments() == [{"C-1", "Ada", "ada.t09@example.com"}]
   end
 
-  test "[RM_10_3] fails a customer whose email another reference of the partner has" do
+  test "[BE_10_3] fails a customer whose email another reference of the partner has" do
     :applied = ada()
 
     assert apply_customer("C-2", %{"name" => "Ada", "email" => "ada.t09@example.com"}) ==
              {:failed, "already_enrolled"}
   end
 
-  test "[RM_10_3] fails a customer with invalid data, naming the first field" do
+  test "[BE_10_3] fails a customer with invalid data, naming the first field" do
     assert ada(%{"name" => nil, "email" => nil}) == {:failed, "name_required"}
     assert ada(%{"email" => nil}) == {:failed, "email_required"}
     assert ada(%{"email" => "nope"}) == {:failed, "email_invalid_format"}
@@ -109,7 +109,7 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
     assert ada(%{"name" => String.duplicate("x", 101)}) == {:failed, "name_too_long"}
   end
 
-  test "[RM_10_3] tries an unexpected error three times, and then fails the row" do
+  test "[BE_10_3] tries an unexpected error three times, and then fails the row" do
     expect(MemberDirectoryMock, :fetch_enrolment_by_reference, 3, fn _partner, _reference ->
       raise "boom"
     end)
@@ -117,7 +117,7 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
     assert capture_log(fn -> assert ada() == {:failed, "internal_error"} end) =~ "boom"
   end
 
-  test "[RM_10_3] applies a row whose unexpected error does not repeat" do
+  test "[BE_10_3] applies a row whose unexpected error does not repeat" do
     expect(MemberDirectoryMock, :fetch_enrolment_by_reference, fn _partner, _reference ->
       raise "boom"
     end)
@@ -128,7 +128,7 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
     assert capture_log(fn -> assert ada() == :applied end) =~ "boom"
   end
 
-  test "[RM_10_9] waits for an unavailable database, however long, instead of failing the row" do
+  test "[BE_10_9] waits for an unavailable database, however long, instead of failing the row" do
     expect(MemberDirectoryMock, :fetch_enrolment_by_reference, 4, fn _partner, _reference ->
       raise DBConnection.ConnectionError, "connection refused"
     end)
@@ -165,7 +165,7 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
       })
     end
 
-    test "[RM_10_4] moves the customer's points as the actor of the import, notifying nothing",
+    test "[BE_10_4] moves the customer's points as the actor of the import, notifying nothing",
          context do
       assert {:applied, id} = apply_operation(context)
 
@@ -189,7 +189,7 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
       assert {:ok, %{type: :redeem}} = Ledger.fetch_transaction(partner, redemption)
     end
 
-    test "[RM_10_4] records the API key that uploaded the file", context do
+    test "[BE_10_4] records the API key that uploaded the file", context do
       key = SqlConstraints.insert_api_key!()
 
       assert {:applied, id} = apply_operation(context, %{}, "C-1", {:api_key, key})
@@ -198,23 +198,23 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
                Ledger.fetch_transaction(Partners.demo_partner_id(), id)
     end
 
-    test "[RM_10_4] applied again gives its first transaction", context do
+    test "[BE_10_4] applied again gives its first transaction", context do
       assert {:applied, id} = apply_operation(context)
       assert apply_operation(context) == {:applied, id}
       assert SqlConstraints.count("ledger.transactions") == 1
     end
 
-    test "[RM_10_4] fails when its id was another operation's", context do
+    test "[BE_10_4] fails when its id was another operation's", context do
       {:applied, _id} = apply_operation(context)
 
       assert apply_operation(context, %{"amount" => 5}) == {:failed, "idempotency_key_reused"}
     end
 
-    test "[RM_10_4] fails on a customer the partner does not have", context do
+    test "[BE_10_4] fails on a customer the partner does not have", context do
       assert apply_operation(context, %{}, "C-9") == {:failed, "unknown_customer"}
     end
 
-    test "[RM_10_4] fails with the reason the ledger rejects it", context do
+    test "[BE_10_4] fails with the reason the ledger rejects it", context do
       for {changes, reason} <- [
             {%{"type" => "redeem"}, "insufficient_balance"},
             {%{"currency" => "NOPE"}, "program_not_found"},
@@ -226,7 +226,7 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
       end
     end
 
-    test "[RM_10_16] makes at most 11 queries, and reads nothing once it is recorded", context do
+    test "[BE_10_16] makes at most 11 queries, and reads nothing once it is recorded", context do
       sources = QueryLog.sources(fn -> {:applied, _id} = apply_operation(context) end)
 
       # Those before the transaction that moves the points.
@@ -237,7 +237,7 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
       assert Enum.take(sources, -4) == ["transactions", "entries", "accounts", nil]
     end
 
-    test "[RM_10_16] applied again loads nothing of its first transaction", context do
+    test "[BE_10_16] applied again loads nothing of its first transaction", context do
       {:applied, id} = apply_operation(context)
 
       sources = QueryLog.sources(fn -> assert apply_operation(context) == {:applied, id} end)

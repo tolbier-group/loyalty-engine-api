@@ -71,7 +71,7 @@ defmodule LoyaltyEngineApi.Operator.AuditEntriesControllerTest do
      attributes["partner"] && attributes["partner"]["name"], attributes["subject"]["type"]}
   end
 
-  test "[RM_7_21] records every action that changes state, which an operator reads newest first",
+  test "[BE_7_21] records every action that changes state, which an operator reads newest first",
        %{conn: conn, grace_conn: grace} do
     enrolment =
       resource("members", %{
@@ -138,7 +138,7 @@ defmodule LoyaltyEngineApi.Operator.AuditEntriesControllerTest do
            ]
   end
 
-  test "[RM_7_21] names an API key as the actor, and a retried request is recorded once",
+  test "[BE_7_21] names an API key as the actor, and a retried request is recorded once",
        %{conn: conn, grace_conn: grace, acme: acme} do
     key =
       grace
@@ -173,7 +173,7 @@ defmodule LoyaltyEngineApi.Operator.AuditEntriesControllerTest do
     assert earned["type"] == "auditEntries"
   end
 
-  test "[RM_7_21] pages the log and filters it by partner, keeping the filter in its links",
+  test "[BE_7_21] pages the log and filters it by partner, keeping the filter in its links",
        %{conn: conn, grace_conn: grace, acme: acme} do
     grace
     |> write(:post, "/api/v1/me/tokens", resource("personalTokens", %{"name" => "CLI"}))
@@ -199,7 +199,7 @@ defmodule LoyaltyEngineApi.Operator.AuditEntriesControllerTest do
     assert conn |> get("/api/v1/operator/audit-entries?filter[member]=x") |> json_response(400)
   end
 
-  test "[RM_7_21] records an action with its change: when the entry fails, nothing changes",
+  test "[BE_7_21] records an action with its change: when the entry fails, nothing changes",
        %{conn: conn, grace_conn: grace} do
     expect(EntryRecorderMock, :insert_entry, fn _entry -> raise "the audit log is down" end)
 
@@ -218,7 +218,7 @@ defmodule LoyaltyEngineApi.Operator.AuditEntriesControllerTest do
     assert body["data"] == []
   end
 
-  test "[RM_7_21] is for operators only", %{grace_conn: grace} do
+  test "[BE_7_21] is for operators only", %{grace_conn: grace} do
     assert build_conn() |> get("/api/v1/operator/audit-entries") |> json_response(401)
     assert grace |> get("/api/v1/operator/audit-entries") |> json_response(403)
   end
@@ -228,7 +228,7 @@ defmodule LoyaltyEngineApi.Operator.AuditEntriesControllerTest do
     body["data"]["attributes"]["email"]
   end
 
-  test "[RM_7_23] records each action's details as they were when it occurred",
+  test "[BE_7_23] records each action's details as they were when it occurred",
        %{conn: conn, grace_conn: grace} do
     enrolment =
       resource("members", %{

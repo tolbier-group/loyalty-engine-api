@@ -79,7 +79,7 @@ defmodule LoyaltyEngineApi.Programs.ControllerTest do
   end
 
   describe "GET /api/v1/programs" do
-    test "[RM_7_6] lists the programs of the signed-in partner user's partner", %{
+    test "[BE_7_6] lists the programs of the signed-in partner user's partner", %{
       session: session
     } do
       conn = get(signed_in(session), ~p"/api/v1/programs")
@@ -90,7 +90,7 @@ defmodule LoyaltyEngineApi.Programs.ControllerTest do
                json_response(conn, 200, @media_type)
     end
 
-    test "[RM_7_6] rejects credentials that are sent but invalid", %{conn: conn} do
+    test "[BE_7_6] rejects credentials that are sent but invalid", %{conn: conn} do
       conn = conn |> put_req_header("authorization", "Bearer nope") |> get(~p"/api/v1/programs")
 
       assert %{"errors" => [%{"code" => "unauthenticated"}]} =
@@ -99,7 +99,7 @@ defmodule LoyaltyEngineApi.Programs.ControllerTest do
   end
 
   describe "the partner's scope over HTTP" do
-    test "[RM_7_6] a write with the session cookie needs its CSRF token",
+    test "[BE_7_6] a write with the session cookie needs its CSRF token",
          %{session: session, wallet_id: wallet_id} do
       conn = session |> signed_in() |> earn(wallet_id, "ACME", "order-1")
 
@@ -109,7 +109,7 @@ defmodule LoyaltyEngineApi.Programs.ControllerTest do
   end
 
   describe "required authentication" do
-    test "[RM_7_9] lists the demo partner's programs to an operator" do
+    test "[BE_7_9] lists the demo partner's programs to an operator" do
       %{conn: conn} = sign_in_operator(%{conn: build_conn()})
       conn = get(conn, ~p"/api/v1/programs?page[size]=1")
 
@@ -119,7 +119,7 @@ defmodule LoyaltyEngineApi.Programs.ControllerTest do
                json_response(conn, 200, @media_type)
     end
 
-    test "[RM_7_9] a partner user earns only in their partner's programs, and an operator does not see them",
+    test "[BE_7_9] a partner user earns only in their partner's programs, and an operator does not see them",
          %{session: session, wallet_id: wallet_id} do
       token = csrf(session)
       as_partner = fn -> session |> signed_in() |> put_req_header("x-csrf-token", token) end
@@ -167,7 +167,7 @@ defmodule LoyaltyEngineApi.Programs.ControllerTest do
           get: "/api/v1/transactions/42",
           post: "/api/v1/transactions/42/reversal"
         ] do
-      test "[RM_7_9] #{method |> to_string() |> String.upcase()} #{path} rejects a request without credentials",
+      test "[BE_7_9] #{method |> to_string() |> String.upcase()} #{path} rejects a request without credentials",
            %{conn: conn} do
         conn = dispatch(conn, @endpoint, unquote(method), unquote(path), nil)
 

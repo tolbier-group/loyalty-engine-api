@@ -20,7 +20,7 @@ defmodule LoyaltyEngine.Infrastructure.SchemasTest do
     "webhooks" => ["attempts", "endpoints", "events"]
   }
 
-  test "[RM_11_10] keeps each table in its context's schema" do
+  test "[BE_11_10] keeps each table in its context's schema" do
     %{rows: rows} =
       Repo.query!(
         "SELECT table_schema, table_name FROM information_schema.tables " <>
@@ -32,7 +32,7 @@ defmodule LoyaltyEngine.Infrastructure.SchemasTest do
     assert Enum.group_by(rows, &hd/1, &List.last/1) == @tables
   end
 
-  test "[RM_11_10] keeps the trigger functions in the schemas of their tables" do
+  test "[BE_11_10] keeps the trigger functions in the schemas of their tables" do
     %{rows: rows} =
       Repo.query!(
         "SELECT n.nspname, p.proname FROM pg_proc p " <>

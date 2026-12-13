@@ -5,11 +5,11 @@ defmodule LoyaltyEngine.Health.Adapters.Ecto.DatabaseProbeTest do
 
   alias LoyaltyEngine.Health.Adapters.Ecto.DatabaseProbe
 
-  test "[RM_3_1] reports a reachable PostgreSQL database within the time limit" do
+  test "[BE_3_1] reports a reachable PostgreSQL database within the time limit" do
     assert DatabaseProbe.check(2_000) == :ok
   end
 
-  test "[RM_4_1] reports an unavailable database when it cannot get a connection" do
+  test "[BE_4_1] reports an unavailable database when it cannot get a connection" do
     # A process without access to the test's sandbox connection, as when the
     # pool has no connection to give.
     parent = self()
@@ -18,7 +18,7 @@ defmodule LoyaltyEngine.Health.Adapters.Ecto.DatabaseProbeTest do
     assert_receive {:checked, {:error, :unavailable}}, 2_000
   end
 
-  test "[RM_4_1] reports an unavailable database when it does not answer within the time limit" do
+  test "[BE_4_1] reports an unavailable database when it does not answer within the time limit" do
     # A transaction holds the test's only connection, so the check waits for it.
     parent = self()
 

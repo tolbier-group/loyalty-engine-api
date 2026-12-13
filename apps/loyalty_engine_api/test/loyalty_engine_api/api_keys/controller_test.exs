@@ -55,7 +55,7 @@ defmodule LoyaltyEngineApi.ApiKeys.ControllerTest do
     )
   end
 
-  test "[RM_7_8] a partner user creates a key, shown once, and lists the partner's keys",
+  test "[BE_7_8] a partner user creates a key, shown once, and lists the partner's keys",
        %{token: token} do
     conn = token |> bearer() |> create_key(" Shop ")
 
@@ -74,7 +74,7 @@ defmodule LoyaltyEngineApi.ApiKeys.ControllerTest do
     refute listed |> Jason.encode!() |> String.contains?(secret)
   end
 
-  test "[RM_7_8] a partner system reaches the partner's data with its key, until it is revoked",
+  test "[BE_7_8] a partner system reaches the partner's data with its key, until it is revoked",
        %{token: token} do
     %{"data" => %{"id" => id, "attributes" => %{"key" => key}}} =
       token |> bearer() |> create_key() |> json_response(201, @media_type)
@@ -100,7 +100,7 @@ defmodule LoyaltyEngineApi.ApiKeys.ControllerTest do
     assert %{"errors" => [%{"code" => "unauthenticated"}]} = json_response(conn, 401, @media_type)
   end
 
-  test "[RM_7_8] an API key does not manage keys or users", %{token: token} do
+  test "[BE_7_8] an API key does not manage keys or users", %{token: token} do
     %{"data" => %{"attributes" => %{"key" => key}}} =
       token |> bearer() |> create_key() |> json_response(201, @media_type)
 
@@ -113,7 +113,7 @@ defmodule LoyaltyEngineApi.ApiKeys.ControllerTest do
     end
   end
 
-  test "[RM_7_8] revokes only the partner's keys", %{token: token} do
+  test "[BE_7_8] revokes only the partner's keys", %{token: token} do
     {:ok, other} = Partners.register(%{name: "Other Keys Inc"})
     %{token: other_token} = user_token!("grace.t22@other.example", partner_id: other.public_id)
 
@@ -126,7 +126,7 @@ defmodule LoyaltyEngineApi.ApiKeys.ControllerTest do
     end
   end
 
-  test "[RM_7_8] a key needs a name, and a cookie request needs its CSRF token", %{token: token} do
+  test "[BE_7_8] a key needs a name, and a cookie request needs its CSRF token", %{token: token} do
     conn = token |> bearer() |> create_key("")
 
     assert [%{"code" => "required", "source" => %{"pointer" => "/data/attributes/name"}}] =
@@ -142,7 +142,7 @@ defmodule LoyaltyEngineApi.ApiKeys.ControllerTest do
              json_response(conn, 403, @media_type)
   end
 
-  test "[RM_7_8] an unknown API key is rejected on the partner's routes" do
+  test "[BE_7_8] an unknown API key is rejected on the partner's routes" do
     conn = "le_live_unknown_secret" |> bearer() |> get(~p"/api/v1/programs")
 
     assert %{"errors" => [%{"code" => "unauthenticated"}]} = json_response(conn, 401, @media_type)
@@ -155,7 +155,7 @@ defmodule LoyaltyEngineApi.ApiKeys.ControllerTest do
     Jason.decode!(conn.resp_body)
   end
 
-  test "[RM_7_22] an operator manages the keys of the partner they name, and a user without roles none",
+  test "[BE_7_22] an operator manages the keys of the partner they name, and a user without roles none",
        %{operator: operator} do
     demo = fn conn -> put_req_header(conn, "x-partner-id", Partners.demo_partner_id()) end
 
@@ -179,7 +179,7 @@ defmodule LoyaltyEngineApi.ApiKeys.ControllerTest do
     end
   end
 
-  test "[RM_8_17] a partner user archives a revoked key, which leaves the list for good",
+  test "[BE_8_17] a partner user archives a revoked key, which leaves the list for good",
        %{token: token, partner: partner} do
     %{"data" => %{"id" => id}} =
       token |> bearer() |> create_key() |> json_response(201, @media_type)
@@ -204,7 +204,7 @@ defmodule LoyaltyEngineApi.ApiKeys.ControllerTest do
     assert :api_key_archived in audit_actions(partner)
   end
 
-  test "[RM_11_3] a key created with address ranges reaches the partner's data only from them",
+  test "[BE_11_3] a key created with address ranges reaches the partner's data only from them",
        %{token: token, partner: partner} do
     conn =
       token
@@ -244,7 +244,7 @@ defmodule LoyaltyEngineApi.ApiKeys.ControllerTest do
     assert :api_key_created in audit_actions(partner)
   end
 
-  test "[RM_11_3] a partner user replaces the address ranges of an active key",
+  test "[BE_11_3] a partner user replaces the address ranges of an active key",
        %{token: token, partner: partner} do
     %{"data" => %{"id" => id, "attributes" => %{"key" => key, "allowedIps" => []}}} =
       token |> bearer() |> create_key() |> json_response(201, @media_type)

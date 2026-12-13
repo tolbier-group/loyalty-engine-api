@@ -58,7 +58,7 @@ defmodule LoyaltyEngineApi.Operator.OperatorsControllerTest do
     Enum.map(entries, & &1["attributes"])
   end
 
-  test "[RM_8_20] an operator invites an operator, listed as invited until they sign in",
+  test "[BE_8_20] an operator invites an operator, listed as invited until they sign in",
        %{op: op, operator: operator} do
     test = self()
 
@@ -99,7 +99,7 @@ defmodule LoyaltyEngineApi.Operator.OperatorsControllerTest do
     assert details == %{"userId" => grace_id, "email" => "grace.t30@example.com"}
   end
 
-  test "[RM_8_20] revokes another operator, whose tokens stop working, but never oneself",
+  test "[BE_8_20] revokes another operator, whose tokens stop working, but never oneself",
        %{op: op, operator: operator} do
     {:ok, grace} = Identity.register_user(%{email: "grace.t30@example.com", operator: true})
     grace_token = token!(grace)
@@ -126,7 +126,7 @@ defmodule LoyaltyEngineApi.Operator.OperatorsControllerTest do
     assert details == %{"userId" => grace.public_id, "email" => "grace.t30@example.com"}
   end
 
-  test "[RM_8_20] rejects an invalid or taken email, and anyone but an operator", %{op: op} do
+  test "[BE_8_20] rejects an invalid or taken email, and anyone but an operator", %{op: op} do
     {:ok, acme} = Partners.register(%{name: "Operators Test Partner"})
     {:ok, ada} = Identity.register_user(%{email: "ada.t30@acme.com", partner_id: acme.public_id})
 
