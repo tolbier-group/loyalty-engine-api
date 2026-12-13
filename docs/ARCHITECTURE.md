@@ -2082,7 +2082,7 @@ in the current state above.
   to 6.10. Each member account keeps a balance projected in the
   same transaction as its entries; a system account's balance is the sum of
   its entries (D27).
-- The exchange of section 13 will touch two member accounts in one
+- The exchange of section 14 will touch two member accounts in one
   transaction. The store already updates member balances in ascending account
   id and debits with one conditional update that locks only the member's
   account row (D27).

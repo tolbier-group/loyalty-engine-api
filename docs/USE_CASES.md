@@ -140,10 +140,10 @@ cases 1 to 5 build the core ledger with the demo program; the rest extend it.
 | 6 | Serve several partners and programs | Partner | Multi-tenancy, API keys, customer references | Section 7 |
 | 7 | Notify a partner of movements | System | Delivery guarantees, retries, signatures | Section 8 |
 | 8 | Import operations in bulk | Partner, operator | Ordered, resumable processing of many operations | Section 10 |
-| 9 | Expire points | System | Time-based rules, scheduled jobs | Section 12 |
-| 10 | Exchange points between programs | Member | Several currencies in one transaction, rates | 13.1, 13.2 |
-| 11 | Settle exchanges between programs | Operator, system | Settlement and its reconciliation | 13.3 |
-| 12 | Follow movements in real time | Member client | Events published after commit | Section 14 |
+| 9 | Expire points | System | Time-based rules, scheduled jobs | Section 13 |
+| 10 | Exchange points between programs | Member | Several currencies in one transaction, rates | 14.1, 14.2 |
+| 11 | Settle exchanges between programs | Operator, system | Settlement and its reconciliation | 14.3 |
+| 12 | Follow movements in real time | Member client | Events published after commit | Section 12 |
 
 ### 0. Register a member
 
@@ -291,7 +291,7 @@ the system applies it in the background (D68).
 
 The system removes points that a program's rules consider expired.
 
-- **Rules:** step 12.1 decides the expiration rule, per earned lot, oldest
+- **Rules:** step 13.1 decides the expiration rule, per earned lot, oldest
   first, or global after a period without activity. Expiration only removes
   available balance and never makes it negative.
 - **Entries:**
@@ -308,7 +308,7 @@ programs agree on.
 
 - **Input:** the wallet, the source and target programs, the source amount,
   and an idempotency key.
-- **Rules:** both programs accept the exchange and step 13.1 decides the
+- **Rules:** both programs accept the exchange and step 14.1 decides the
   source of the rate. The source account needs enough balance. Both movements
   belong to one transaction, and each currency sums to zero.
 - **Errors:** insufficient balance, no rate between the programs, and the same
@@ -331,7 +331,7 @@ reconciles it.
 - **Rules:** settlement is recorded in the ledger in a settlement currency,
   such as EUR, without real payments. Each settlement reconciles with the
   exchanges it covers.
-- **Entries:** step 13.3 decides them.
+- **Entries:** step 14.3 decides them.
 
 ### 12. Follow movements in real time
 
@@ -358,5 +358,5 @@ These answers bound the model that step 6.2 decides:
   earn whose points were already spent is rejected.
 - **External reference:** an earn or a redemption can carry the partner's
   optional reference, which is not an idempotency key.
-- **Expiration:** described by earned lot or global; step 12.1 decides. The
+- **Expiration:** described by earned lot or global; step 13.1 decides. The
   model of section 6 must not prevent expiration per lot.

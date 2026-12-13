@@ -1112,7 +1112,7 @@ performs them, so step 6.1 defines them first in
   were already spent is rejected, so a member account never becomes negative.
 - An earn or a redemption can carry an optional external reference of the
   partner, separate from the idempotency key.
-- The expiration rule, per earned lot or global, is left to step 12.1, and the
+- The expiration rule, per earned lot or global, is left to step 13.1, and the
   model of section 6 must not prevent expiration per lot.
 
 **Reason.** Deciding the operations first keeps the model driven by the domain
@@ -1403,7 +1403,7 @@ could disagree with its account.
   tests in `Ledger.TablesTest` document and verify them.
 - Tests check deferred triggers with `SET CONSTRAINTS ALL IMMEDIATE`, because
   the sandbox never commits.
-- Settlement accounts in a currency of no points program, in section 13, may
+- Settlement accounts in a currency of no points program, in section 14, may
   need the currency on the account instead of its program.
 - The RM6 review found that a later database transaction could still insert a
   balanced pair of entries into a committed transaction, which the balance
@@ -1564,7 +1564,7 @@ earns and redemptions.
 - Adding a reason is a migration that inserts a row. If section 7 lets
   partners or operators define their own reasons, the catalog gains an owner
   and an API; the existing codes stay valid.
-- Reversing an exchange of section 13, with entries in two member accounts,
+- Reversing an exchange of section 14, with entries in two member accounts,
   already works through the ascending lock order.
 - Step 6.13 exposes the reversal and the catalog of reasons through the API.
 - Step 6.18, from the RM6 review, loads the original's entries with their
@@ -1651,7 +1651,7 @@ Public ids let an operator find each discrepancy through the API.
 - The check scans the whole ledger. When it grows, the reconciliation can be
   limited to transactions since the last clean run, or run on a replica.
 - Section 10 adds scheduled jobs, which can run the reconciliation and alert on
-  discrepancies; section 13 can expose its result as a metric.
+  discrepancies; step 15.2 can expose its result as a metric.
 - A correction, if ever needed, would be a separate and explicit operation
   run by an operator after investigating, not part of the check: rebuilding a
   member balance from its entries, or recording a compensating transaction
@@ -2050,7 +2050,7 @@ session can live in an `HttpOnly` cookie.
   Cloudflare, with its key as a Fly.io secret. Step 7.5 configures it.
 - **Cloudflare Access** keeps protecting the web client while sign-in and
   authorization are built, and is removed only when the public demo opens
-  (section 15 and the web client's step 13.1).
+  (section 16 and the web client's step 14.1).
 
 **Reason.** Magic links avoid storing passwords and need one flow for every
 role, including members enrolled by a partner who never chose a password.
@@ -2194,7 +2194,7 @@ operator's onboarding of partners and the invitations of their users.
   has the `partner_user` role.
 - **Currencies unique on the platform.** A currency code names one program in
   every view: a member's wallet holds accounts of several partners, operators
-  see them all, and exchanges between programs (section 13) name both. Two
+  see them all, and exchanges between programs (section 14) name both. Two
   partners cannot use the same code, and a taken code answers
   `currency_taken`.
 - **The scope is an argument.** Every `Ledger` operation but opening a wallet
@@ -3451,7 +3451,7 @@ points behind, so a file cannot do it.
   deletes them yet.
 - `Ledger` needs an option that skips the notification of a movement, and
   `Members` a use case that renames an enrolment.
-- The asynchronous batches of section 16 may become unnecessary; that section
+- The asynchronous batches of section 17 may become unnecessary; that section
   is reviewed when its turn comes.
 
 ## D69. Keep each context's tables in a PostgreSQL schema of its own
@@ -3665,3 +3665,40 @@ deployed demo shows, for no gain in security.
   linked, sees nothing until they get a role.
 - Seeding fake members needs the public id of a partner, such as an
   operator's `GET /api/v1/operator/partners` gives.
+
+## D73. Bring real-time updates first, and harden before the public demo
+
+**Status.** Accepted on 2026-12-13, after the review of section 11; it
+reorders the roadmap's later sections.
+
+**Context.** After section 11, the roadmap went on with expiration (12),
+exchanges (13), and real-time updates (14), then the public demo (15) and
+asynchronous batches (16). The project is now also a public portfolio, read
+by people who judge it as an Elixir/OTP system. The review also found gaps that
+are not security: no property tests of the ledger, no error tracking or
+metrics, a cold start on the first request, an untested restore, and no test
+of the web client against the real API.
+
+**Decision.**
+
+- Real-time updates become section 12, before expiration (13) and exchanges
+  (14): Phoenix PubSub and Channels show the platform's strengths best.
+- A new section 15 hardens the platform for production before the demo opens:
+  property tests of the ledger, error tracking and metrics with a scheduled
+  reconciliation, the cold start, and a proven restore.
+- The public demo becomes section 16, and asynchronous batches section 17.
+- The web client's new section 13 generates its types from `openapi.json` and
+  adds end-to-end tests against the real API; its portfolio milestone becomes
+  section 14.
+
+**Reason.** Real-time updates need nothing from expiration or exchanges, and
+they are what a reader of the portfolio expects from Elixir. Hardening before
+the demo opens means visitors meet a monitored, tested platform, and its
+failures reach someone.
+
+**Consequences.**
+
+- The references to sections and steps 12 to 16 in the documents follow the
+  new numbers.
+- The end-to-end tests that the verification guidance left optional belong to
+  the web client's section 13.
