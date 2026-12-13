@@ -65,11 +65,71 @@ defmodule LoyaltyEngineApi.UseCasesDocumentTest do
     assert documented -- Enum.uniq(documented) == []
   end
 
+  test "[BE_11_26] names the port callbacks each use case module calls, and their adapters",
+       %{document: document} do
+    wrong =
+      for %{modules: [module], ports: ports} <- UseCasesDocument.use_cases(document),
+          use_case = UseCasesDocument.resolve(module),
+          {port_name, function, arity, adapter_name} = call <- ports,
+          port = UseCasesDocument.resolve(port_name),
+          adapter = UseCasesDocument.resolve(adapter_name),
+          not calls?(use_case, function) or not implements?(adapter, port, function, arity),
+          do: {module, call}
+
+    assert wrong == []
+  end
+
+  test "[BE_11_26] gives every callback of each port to a use case, as its table does",
+       %{document: document} do
+    documented =
+      for %{ports: ports} <- UseCasesDocument.use_cases(document), call <- ports, do: call
+
+    callbacks =
+      for {port, function, arity, _adapter} <- documented, uniq: true, do: {port, function, arity}
+
+    {:ok, modules} = :application.get_key(:loyalty_engine, :modules)
+
+    uncalled =
+      for context <- UseCasesDocument.contexts(document),
+          prefix = "Elixir.LoyaltyEngine.#{context}.Ports.",
+          port <- modules,
+          String.starts_with?(Atom.to_string(port), prefix),
+          {function, arity} <- port.behaviour_info(:callbacks),
+          name = String.replace_prefix(inspect(port), "LoyaltyEngine.", ""),
+          {name, function, arity} not in callbacks,
+          do: {port, function, arity}
+
+    assert uncalled == []
+    assert Enum.sort(UseCasesDocument.port_rows(document)) == Enum.sort(documented)
+  end
+
   defp exists?({:module, name}), do: UseCasesDocument.resolve(name) != nil
 
   defp exists?({:function, name, function, arity}) do
     module = UseCasesDocument.resolve(name)
-    module != nil and function_exported?(module, function, arity)
+
+    module != nil and
+      (function_exported?(module, function, arity) or {function, arity} in callbacks(module))
+  end
+
+  defp callbacks(module) do
+    if function_exported?(module, :behaviour_info, 1),
+      do: module.behaviour_info(:callbacks),
+      else: []
+  end
+
+  # The use case calls the callback through the port's configured adapter, as
+  # `member_store().function(`; its source names it so.
+  defp calls?(use_case, function) do
+    source = use_case.module_info(:compile)[:source] |> to_string() |> File.read!()
+    String.contains?(source, ").#{function}(")
+  end
+
+  defp implements?(adapter, port, function, arity) do
+    behaviours =
+      adapter.module_info(:attributes) |> Keyword.get_values(:behaviour) |> List.flatten()
+
+    port in behaviours and function_exported?(adapter, function, arity)
   end
 
   # A function with default arguments is documented by its widest arity.

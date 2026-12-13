@@ -21,6 +21,8 @@ table. Each use case then has:
   call it.
 - **Facade** and **Module**: the facade's functions and the use case module
   behind them, under `LoyaltyEngine`.
+- **Ports**: the callbacks of the context's ports that the use case calls,
+  each with the adapter that implements it.
 - **Preconditions**, **Main flow**, **Alternative flows and errors**, and
   **Postconditions**.
 - **Tables** and **Other contexts**: what it reads or writes, and what it asks
@@ -35,7 +37,10 @@ model:
 
 The test suite checks that every module, function, and endpoint in code here
 exists, that every public function of each documented facade belongs to a use
-case, and that every use case module is exactly one use case.
+case, that every use case module is exactly one use case, and that each use
+case's module calls the port callbacks it lists, each implemented by its
+adapter, with every callback of the context's ports in a use case and in its
+table.
 
 ## Members
 
@@ -80,14 +85,33 @@ flowchart LR
   Identity --> MEM6
 ```
 
-| Use case | Actor | Entry points | Facade |
+| Use case | Actor | Entry points | Module |
 | --- | --- | --- | --- |
-| MEM-1 Enrol a customer | Partner, Imports | `POST /api/v1/members`, an import's customer | `enrol/3` |
-| MEM-2 Rename a customer | Imports | An import's known customer | `rename/2` |
-| MEM-3 List the partner's members | Partner | `GET /api/v1/members` | `list_members/2` |
-| MEM-4 Fetch a partner's member | Partner, Imports, Webhooks | `GET /api/v1/members/:id`, wallets, transactions, imports, webhooks | `fetch_member/2`, `fetch_member_by_reference/2`, `list_members_by_ids/2` |
-| MEM-5 Browse every member | Operator; a partner, for its own count | `GET /api/v1/operator/members`, activity, partners, summary | `list_all_members/2`, `fetch_any_member/1`, `count_enrolments_by_partners/1`, `count_members/0` |
-| MEM-6 Find the member of an email | Identity | Sign-in links, sign-in, email verification | `fetch_member_by_email/1` |
+| MEM-1 Enrol a customer | Partner, Imports | `POST /api/v1/members`, an import's customer | `EnrolMember` |
+| MEM-2 Rename a customer | Imports | An import's known customer | `RenameMember` |
+| MEM-3 List the partner's members | Partner | `GET /api/v1/members` | `ListMembers` |
+| MEM-4 Fetch a partner's member | Partner, Imports, Webhooks | `GET /api/v1/members/:id`, wallets, transactions, imports, webhooks | `FetchMember` |
+| MEM-5 Browse every member | Operator; a partner, for its own count | `GET /api/v1/operator/members`, activity, partners, summary | `BrowseMembers` |
+| MEM-6 Find the member of an email | Identity | Sign-in links, sign-in, email verification | `FindMemberByEmail` |
+
+Each facade function runs its use case, which calls the ports below; the
+adapter implements each port's callback in a function of the same name.
+
+| Use case | Facade | Port | Adapter |
+| --- | --- | --- | --- |
+| MEM-1 | `enrol/3` | `Members.Ports.MemberEnroller.link_member/1` | `Members.Adapters.Ecto.MemberStore` |
+| MEM-1 | `enrol/3` | `Members.Ports.MemberEnroller.enrol/2` | `Members.Adapters.Ecto.MemberStore` |
+| MEM-1 | `enrol/3` | `Members.Ports.EnrolmentNotifier.notify/2` | `Members.Adapters.Swoosh.EnrolmentMailer` |
+| MEM-2 | `rename/2` | `Members.Ports.MemberEnroller.rename/1` | `Members.Adapters.Ecto.MemberStore` |
+| MEM-3 | `list_members/2` | `Members.Ports.MemberDirectory.list_enrolments/2` | `Members.Adapters.Ecto.MemberStore` |
+| MEM-4 | `fetch_member/2` | `Members.Ports.MemberDirectory.fetch_enrolment/2` | `Members.Adapters.Ecto.MemberStore` |
+| MEM-4 | `fetch_member_by_reference/2` | `Members.Ports.MemberDirectory.fetch_enrolment_by_reference/2` | `Members.Adapters.Ecto.MemberStore` |
+| MEM-4 | `list_members_by_ids/2` | `Members.Ports.MemberDirectory.list_enrolments_of/2` | `Members.Adapters.Ecto.MemberStore` |
+| MEM-5 | `list_all_members/2` | `Members.Ports.MemberCatalog.list_members/2` | `Members.Adapters.Ecto.MemberStore` |
+| MEM-5 | `fetch_any_member/1` | `Members.Ports.MemberCatalog.fetch_member/1` | `Members.Adapters.Ecto.MemberStore` |
+| MEM-5 | `count_enrolments_by_partners/1` | `Members.Ports.MemberCatalog.count_by_partners/1` | `Members.Adapters.Ecto.MemberStore` |
+| MEM-5 | `count_members/0` | `Members.Ports.MemberCatalog.count_members/0` | `Members.Adapters.Ecto.MemberStore` |
+| MEM-6 | `fetch_member_by_email/1` | `Members.Ports.MemberCatalog.fetch_member_by_email/1` | `Members.Adapters.Ecto.MemberStore` |
 
 ### MEM-1. Enrol a customer
 
@@ -103,6 +127,10 @@ member who already has that email.
   `mix loyalty_engine.seed_members`, without a notice.
 - **Facade:** `Members.enrol/3`.
 - **Module:** `Members.UseCases.EnrolMember`.
+- **Ports:** `Members.Ports.MemberEnroller.link_member/1` and
+  `Members.Ports.MemberEnroller.enrol/2`, in
+  `Members.Adapters.Ecto.MemberStore`; `Members.Ports.EnrolmentNotifier.notify/2`,
+  in `Members.Adapters.Swoosh.EnrolmentMailer`.
 - **Preconditions:** the partner exists.
 
 ```mermaid
@@ -202,6 +230,8 @@ A partner's file changes the name it gives a customer it already enrolled.
   `Members.fetch_member_by_reference/2` finds the enrolment (MEM-4).
 - **Facade:** `Members.rename/2`.
 - **Module:** `Members.UseCases.RenameMember`.
+- **Ports:** `Members.Ports.MemberEnroller.rename/1`, in
+  `Members.Adapters.Ecto.MemberStore`.
 - **Preconditions:** the caller holds the partner's enrolment; the use case
   does not check the partner again. Imports applies a name only when the
   row's email, if any, is the member's, without regard to case; otherwise the
@@ -239,6 +269,8 @@ A partner pages through the customers it enrolled.
   `page[size]`.
 - **Facade:** `Members.list_members/2`.
 - **Module:** `Members.UseCases.ListMembers`.
+- **Ports:** `Members.Ports.MemberDirectory.list_enrolments/2`, in
+  `Members.Adapters.Ecto.MemberStore`.
 - **Preconditions:** none.
 
 **Main flow:**
@@ -285,6 +317,10 @@ the member's public id, one by its own reference, or several by public ids.
 - **Facade:** `Members.fetch_member/2`, `Members.fetch_member_by_reference/2`,
   and `Members.list_members_by_ids/2`.
 - **Module:** `Members.UseCases.FetchMember`.
+- **Ports:** `Members.Ports.MemberDirectory.fetch_enrolment/2`,
+  `Members.Ports.MemberDirectory.fetch_enrolment_by_reference/2`, and
+  `Members.Ports.MemberDirectory.list_enrolments_of/2`, in
+  `Members.Adapters.Ecto.MemberStore`.
 - **Preconditions:** none.
 
 **Main flow:**
@@ -331,6 +367,11 @@ each partner.
 - **Facade:** `Members.list_all_members/2`, `Members.fetch_any_member/1`,
   `Members.count_enrolments_by_partners/1`, and `Members.count_members/0`.
 - **Module:** `Members.UseCases.BrowseMembers`.
+- **Ports:** `Members.Ports.MemberCatalog.list_members/2`,
+  `Members.Ports.MemberCatalog.fetch_member/1`,
+  `Members.Ports.MemberCatalog.count_by_partners/1`, and
+  `Members.Ports.MemberCatalog.count_members/0`, in
+  `Members.Adapters.Ecto.MemberStore`.
 - **Preconditions:** browsing needs an operator; any other user answers `403`
   `operator_required`, and an API key never reaches these routes (D49).
   Counting needs nothing: the partner's activity asks only for its own
@@ -402,6 +443,8 @@ member (D67).
   `POST /api/v1/email-verifications`.
 - **Facade:** `Members.fetch_member_by_email/1`.
 - **Module:** `Members.UseCases.FindMemberByEmail`.
+- **Ports:** `Members.Ports.MemberCatalog.fetch_member_by_email/1`, in
+  `Members.Adapters.Ecto.MemberStore`.
 - **Preconditions:** none.
 
 **Main flow:**

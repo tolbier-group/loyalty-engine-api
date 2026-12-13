@@ -9,11 +9,17 @@ defmodule LoyaltyEngineApi.UseCasesDocument do
   `LoyaltyEngineApi` prefix. Every inline code such as `GET /api/v1/members`
   is an endpoint. Each context is a second-level heading named after its
   facade, and each use case lists its facade functions on a `**Facade:**`
-  item and its use case modules on a `**Module:**` item.
+  item, its use case modules on a `**Module:**` item, and the port callbacks
+  it calls on a `**Ports:**` item, in groups separated by `;`, each ending
+  with `in` and the adapter that implements them. Each context's table of
+  ports gives a row per callback: its use case, facade function, port
+  callback, and adapter.
   """
 
   @type citation :: {:module, String.t()} | {:function, String.t(), atom(), arity()}
   @type endpoint :: {String.t(), String.t()}
+  @type port_call :: {port :: String.t(), atom(), arity(), adapter :: String.t()}
+  @type use_case :: %{modules: [String.t()], ports: [port_call()]}
 
   @path Path.expand("../../../../docs/use-cases/use_cases.md", __DIR__)
   @prefixes ["", "LoyaltyEngine.", "LoyaltyEngineApi."]
@@ -59,6 +65,36 @@ defmodule LoyaltyEngineApi.UseCasesDocument do
     |> Enum.flat_map(&references/1)
   end
 
+  @doc """
+  Each use case of the document, a third-level heading, with the modules of
+  its `**Module:**` item and the port calls of its `**Ports:**` item.
+  """
+  @spec use_cases(String.t()) :: [use_case()]
+  def use_cases(markdown) do
+    for section <- markdown |> String.split(~r/^### /m) |> tl() do
+      modules = for {:module, module} <- labelled(section, "Module"), do: module
+
+      ports =
+        for item <- items(section),
+            String.starts_with?(item, "**Ports:**"),
+            group <- String.split(item, ";"),
+            port_call <- port_calls(group),
+            do: port_call
+
+      %{modules: modules, ports: ports}
+    end
+  end
+
+  @doc "The port calls of the ports tables: rows whose third cell is a port callback."
+  @spec port_rows(String.t()) :: [port_call()]
+  def port_rows(markdown) do
+    for line <- String.split(markdown, "\n"),
+        [_, _, _, port, adapter | _] <- [String.split(line, "|")],
+        [{:function, module, function, arity}] <- [references(port)],
+        [{:module, adapter_module}] <- [references(adapter)],
+        do: {module, function, arity, adapter_module}
+  end
+
   @doc "The module a reference names, with the first prefix that exists, or `nil`."
   @spec resolve(String.t()) :: module() | nil
   def resolve(name) do
@@ -66,6 +102,14 @@ defmodule LoyaltyEngineApi.UseCasesDocument do
       module = Module.concat([prefix <> name])
       if Code.ensure_loaded?(module), do: module
     end)
+  end
+
+  # The callbacks of a group of a `**Ports:**` item, with the adapter it ends
+  # with.
+  defp port_calls(group) do
+    {functions, adapters} = Enum.split_with(references(group), &match?({:function, _, _, _}, &1))
+    [{:module, adapter}] = adapters
+    for {:function, port, function, arity} <- functions, do: {port, function, arity, adapter}
   end
 
   defp reference([module]),
