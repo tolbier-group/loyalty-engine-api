@@ -2058,6 +2058,10 @@ GitHub Actions workflow `.github/workflows/quality.yml`, against PostgreSQL.
 Changes reach `main` only through pull requests whose `quality` check passes,
 as decided in
 [D15](DECISIONS.md#d15-merge-into-main-only-through-pull-requests-that-pass-ci).
+The `Checks comment` workflow, `.github/workflows/checks-comment.yml` with
+`.github/scripts/checks-comment.sh`, keeps the outcome and link of every job
+in one comment of the issue that the pull request closes, before and after the
+merge (step 11.23).
 
 ```mermaid
 flowchart LR

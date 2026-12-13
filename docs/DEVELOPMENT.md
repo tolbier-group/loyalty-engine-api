@@ -87,6 +87,18 @@ gh pr create --fill
 gh pr merge --auto --squash
 ```
 
+When the pull request's description closes an issue, such as with
+`Closes #12`, the `Checks comment` workflow keeps one comment in that issue
+with every job of the pull request's runs and, after the merge, of the runs on
+`main`, the deploy included, each with its outcome and link. It updates the
+comment whenever a run is requested or completes. To preview a comment
+locally, with the GitHub CLI signed in:
+
+```bash
+REPO=tolbier/loyalty-engine-api SHA=<commit> DRY_RUN=1 \
+  .github/scripts/checks-comment.sh
+```
+
 ## Configuration
 
 The local defaults need no setup. A variable replaces its default only when it
