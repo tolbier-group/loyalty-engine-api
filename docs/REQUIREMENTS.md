@@ -612,12 +612,6 @@ with a step for each improvement that the review finds.
   document, sheet by sheet, of every table, column, index, and rule, with its
   review comments checked against the current model, and the draw.io diagram
   updated, printed together as one A4 PDF in the order of the first prints.
-- [ ] **11.25** Store the balances of each program's system accounts,
-  `issuance` and `redemption`, and keep them up to date with a durable job,
-  outside the movement's transaction, so no movement waits on a row shared by
-  the program: the job never skips an entry committed out of id order, the
-  summaries read the stored balance and when it was last updated, and the
-  reconciliation checks it against the entries. Amend D27.
 
 Acceptance: every improvement that the review accepted is delivered, and the
 documentation describes the result.
@@ -695,11 +689,20 @@ data or exhausting the API.
 - [ ] **17.3** Apply the items with supervised workers in bounded database
   transactions, at a controlled rate, retrying failures without applying an
   item twice.
-- [ ] **17.4** Expose the batch status and each item's outcome, and verify
+- [ ] **17.4** Store the balances of each program's system accounts,
+  `issuance` and `redemption`, and keep them up to date with a durable job,
+  outside the movement's transaction, so no movement waits on a row shared by
+  the program: each transaction records its PostgreSQL transaction id, and
+  each pass adds the entries of the transactions finished since the last one,
+  below the oldest transaction still running, so it never skips one committed
+  out of order; the summaries read the stored balance and when it was last
+  updated, and the reconciliation checks it against the entries. Amend D27.
+- [ ] **17.5** Expose the batch status and each item's outcome, and verify
   retries, duplicates, and a load test against the synchronous endpoints.
 
 Acceptance: a large earn campaign is accepted at once, every item is applied
-exactly once, the synchronous endpoints stay responsive while it runs, and the
+exactly once, the synchronous endpoints stay responsive while it runs, the
+summaries read the system balances without summing every entry, and the
 ledger reconciles.
 
 ## Acceptance checklist
