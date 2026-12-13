@@ -65,7 +65,7 @@ defmodule LoyaltyEngineApi.UseCasesDocumentTest do
     assert documented -- Enum.uniq(documented) == []
   end
 
-  test "[BE_11_26] names the port callbacks each use case module calls, and their adapters",
+  test "[BE_11_26] names the ports each use case module calls, and the adapter functions",
        %{document: document} do
     wrong =
       for %{modules: [module], ports: ports} <- UseCasesDocument.use_cases(document),
@@ -73,7 +73,8 @@ defmodule LoyaltyEngineApi.UseCasesDocumentTest do
           {port_name, function, arity, adapter_name} = call <- ports,
           port = UseCasesDocument.resolve(port_name),
           adapter = UseCasesDocument.resolve(adapter_name),
-          not calls?(use_case, function) or not implements?(adapter, port, function, arity),
+          port == nil or {function, arity} not in callbacks(port) or
+            not calls?(use_case, function) or not implements?(adapter, port, function, arity),
           do: {module, call}
 
     assert wrong == []
@@ -85,7 +86,9 @@ defmodule LoyaltyEngineApi.UseCasesDocumentTest do
       for %{ports: ports} <- UseCasesDocument.use_cases(document), call <- ports, do: call
 
     callbacks =
-      for {port, function, arity, _adapter} <- documented, uniq: true, do: {port, function, arity}
+      for {port, function, arity, _adapter} <- documented,
+          uniq: true,
+          do: {UseCasesDocument.resolve(port), function, arity}
 
     {:ok, modules} = :application.get_key(:loyalty_engine, :modules)
 
@@ -95,10 +98,10 @@ defmodule LoyaltyEngineApi.UseCasesDocumentTest do
           port <- modules,
           String.starts_with?(Atom.to_string(port), prefix),
           {function, arity} <- port.behaviour_info(:callbacks),
-          name = String.replace_prefix(inspect(port), "LoyaltyEngine.", ""),
-          {name, function, arity} not in callbacks,
+          {port, function, arity} not in callbacks,
           do: {port, function, arity}
 
+    assert documented != []
     assert uncalled == []
     assert Enum.sort(UseCasesDocument.port_rows(document)) == Enum.sort(documented)
   end

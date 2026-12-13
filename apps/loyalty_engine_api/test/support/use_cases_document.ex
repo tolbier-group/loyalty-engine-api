@@ -5,15 +5,17 @@ defmodule LoyaltyEngineApi.UseCasesDocument do
 
   Every inline code outside the diagrams that names a module, such as
   `Members.UseCases.EnrolMember`, or a function, such as `Members.enrol/3`,
-  is a reference; a module is written as is or without its `LoyaltyEngine` or
-  `LoyaltyEngineApi` prefix. Every inline code such as `GET /api/v1/members`
+  is a reference; a module is written as is, without its `LoyaltyEngine` or
+  `LoyaltyEngineApi` prefix, or, for a port or an adapter, without the
+  `LoyaltyEngine.<Context>.Ports` or `.Adapters` prefix of its context. Every inline code such as `GET /api/v1/members`
   is an endpoint. Each context is a second-level heading named after its
   facade, and each use case lists its facade functions on a `**Facade:**`
-  item, its use case modules on a `**Module:**` item, and the port callbacks
-  it calls on a `**Ports:**` item, in groups separated by `;`, each ending
-  with `in` and the adapter that implements them. Each context's table of
-  ports gives a row per callback: its use case, facade function, port
-  callback, and adapter.
+  item, its use case modules on a `**Module:**` item, and the ports it calls
+  on a `**Ports:**` item, in groups separated by `;`: a port, `in`, and the
+  adapter functions that implement the callbacks it calls, such as
+  `MemberEnroller`, in `Ecto.MemberStore.link_member/1`. Each context's table
+  of ports gives a row per adapter function: its use case, facade function,
+  port, and adapter function.
   """
 
   @type citation :: {:module, String.t()} | {:function, String.t(), atom(), arity()}
@@ -22,7 +24,13 @@ defmodule LoyaltyEngineApi.UseCasesDocument do
   @type use_case :: %{modules: [String.t()], ports: [port_call()]}
 
   @path Path.expand("../../../../docs/use-cases/use_cases.md", __DIR__)
-  @prefixes ["", "LoyaltyEngine.", "LoyaltyEngineApi."]
+  @external_resource @path
+  @prefixes ["", "LoyaltyEngine.", "LoyaltyEngineApi."] ++
+              for(
+                [_, context] <- Regex.scan(~r/^## (\w+)$/m, File.read!(@path)),
+                kind <- ["Ports", "Adapters"],
+                do: "LoyaltyEngine.#{context}.#{kind}."
+              )
   @reference ~r/^((?:[A-Z]\w*\.)*[A-Z]\w*)(?:\.([a-z_]\w*[?!]?)\/(\d+))?$/
   @endpoint ~r/^(GET|POST|PUT|PATCH|DELETE) (\/\S*)$/
 
@@ -85,14 +93,15 @@ defmodule LoyaltyEngineApi.UseCasesDocument do
     end
   end
 
-  @doc "The port calls of the ports tables: rows whose third cell is a port callback."
+  @doc "The port calls of the ports tables: rows of a port and an adapter function."
   @spec port_rows(String.t()) :: [port_call()]
   def port_rows(markdown) do
     for line <- String.split(markdown, "\n"),
-        [_, _, _, port, adapter | _] <- [String.split(line, "|")],
-        [{:function, module, function, arity}] <- [references(port)],
-        [{:module, adapter_module}] <- [references(adapter)],
-        do: {module, function, arity, adapter_module}
+        [_, _, _, port_cell, adapter_cell, _] <- [String.split(line, "|")],
+        [port] <- [inline_codes(port_cell)],
+        Regex.match?(~r/^[A-Z]\w*$/, port),
+        [{:function, adapter, function, arity}] <- [references(adapter_cell)],
+        do: {port, function, arity, adapter}
   end
 
   @doc "The module a reference names, with the first prefix that exists, or `nil`."
@@ -104,12 +113,13 @@ defmodule LoyaltyEngineApi.UseCasesDocument do
     end)
   end
 
-  # The callbacks of a group of a `**Ports:**` item, with the adapter it ends
-  # with.
+  # The calls of a group of a `**Ports:**` item: its port, the first inline
+  # code, and the adapter functions after it.
   defp port_calls(group) do
-    {functions, adapters} = Enum.split_with(references(group), &match?({:function, _, _, _}, &1))
-    [{:module, adapter}] = adapters
-    for {:function, port, function, arity} <- functions, do: {port, function, arity, adapter}
+    [port | _] = inline_codes(group)
+
+    for {:function, adapter, function, arity} <- references(group),
+        do: {port, function, arity, adapter}
   end
 
   defp reference([module]),
