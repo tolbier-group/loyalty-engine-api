@@ -2936,8 +2936,8 @@ request per row to show its member.
 ## D62. Notify partners of movements with signed webhooks delivered by Oban
 
 **Status.** Accepted in step 8.1; steps 8.2 to 8.4 implement it, step 11.16
-restricts where a delivery connects, and step 11.17 what the demo receiver
-keeps.
+restricts where a delivery connects, step 11.17 what the demo receiver keeps,
+and step 11.19 how much of an answer a delivery reads.
 
 **Context.** Partners learn of earns, redemptions, and reversals only by
 asking the API. A partner's systems, such as a shop or a CRM, need to react
@@ -2981,7 +2981,11 @@ that rolls back, and a partner that is down must receive it later.
   event is lost (transactional outbox). The job carries only the event's id.
 - **Delivery.** A `Webhooks.Deliver` worker in its own Oban queue `POST`s the
   stored body with a 10-second timeout. Only a `2xx` answer delivers it; any
-  other status, a timeout, or a connection error fails the attempt.
+  other status, a timeout, or a connection error fails the attempt. Since
+  step 11.19 a delivery keeps only the answer's status and stops reading at
+  the body's first chunk: Req's timeout bounds each wait for data, not the
+  whole body, so an endpoint answering an endless body would otherwise fill
+  the API's memory before the job's timeout stops it.
 - **Retries.** Oban retries a failed attempt up to 8 attempts in all, with a
   growing backoff: 5 seconds, 5 minutes, 30 minutes, 2 hours, 5 hours, and
   10 hours twice, about 28 hours in all. A partner's outage of a day loses

@@ -1431,28 +1431,27 @@ sequenceDiagram
 
 Oban runs `DeliveryWorker` in the `webhooks` queue. Each attempt runs
 `DeliverEvent`: it reads the event and its partner's endpoint through the
-`DeliveryLog` port, signs the stored payload with the endpoint's secret and
-the current time as Standard Webhooks defines (`webhook-id`,
-`webhook-timestamp`, and `webhook-signature`, `v1,` and the Base64
-HMAC-SHA256 of `id.timestamp.body`), and posts it through the
-`WebhookSender` port, `WebhookClient` with Req, which waits 10 seconds,
-follows no redirect, and does not retry. Since step 11.16 it first asks
-`Destination` where to connect: the host's addresses, through the
-`AddressResolver` port, must all be public as `PublicAddress` judges them,
-or the attempt fails without connecting, with a neutral error. The client
-connects to the checked address itself and gives Mint the URL's host for
-the `Host` header, SNI, and the certificate's check, so a name that resolves
-elsewhere in between changes nothing. Setting the endpoint refuses such a
-host as well. Only a `2xx` answer delivers the
-event. Every attempt is recorded in `webhooks.attempts` with the next number,
-the URL, the duration, and the status or the error, and the event's status
-changes with it, under a lock on the event, where its status is read too: a
-`delivered` event stays delivered, since an attempt that overlapped the one
-that delivered it may end after it (step 8.9). A failed attempt returns an
-error, so Oban retries it after 5 seconds, 5 minutes, 30 minutes, 2 hours,
-5 hours, and 10 hours twice, 8 attempts in all; the last one marks the event
-`failed`. A delivered event is not posted again, and a job whose event no
-longer exists is cancelled.
+`DeliveryLog` port, signs the stored payload with the endpoint's secret and the
+current time as Standard Webhooks defines (`webhook-id`, `webhook-timestamp`,
+and `webhook-signature`, `v1,` and the Base64 HMAC-SHA256 of
+`id.timestamp.body`), and posts it through the `WebhookSender` port,
+`WebhookClient` with Req, which waits 10 seconds, follows no redirect, does not
+retry, and keeps only the answer's status, reading no further than the body's
+first chunk (step 11.19). Since step 11.16 it first asks `Destination` where to
+connect: the host's addresses, through the `AddressResolver` port, must all be
+public as `PublicAddress` judges them, or the attempt fails without connecting,
+with a neutral error. The client connects to the checked address itself and
+gives Mint the URL's host for the `Host` header, SNI, and the certificate's
+check, so a name that resolves elsewhere in between changes nothing. Setting the
+endpoint refuses such a host as well. Only a `2xx` answer delivers the event.
+Every attempt is recorded in `webhooks.attempts` with the next number, the URL,
+the duration, and the status or the error, and the event's status changes with
+it, under a lock on the event, where its status is read too: a `delivered` event
+stays delivered, since an attempt that overlapped the one that delivered it may
+end after it (step 8.9). A failed attempt returns an error, so Oban retries it
+after 5 seconds, 5 minutes, 30 minutes, 2 hours, 5 hours, and 10 hours twice, 8
+attempts in all; the last one marks the event `failed`. A delivered event is not
+posted again, and a job whose event no longer exists is cancelled.
 
 Since step 8.4 `Webhooks.Signature.verify/4` checks a delivery as its
 partner does, so the tests verify what was sent, and the demo receiver of
