@@ -619,6 +619,14 @@ with a step for each improvement that the review finds.
   database, and the draw.io diagram shows every table with its columns, so a
   migration that changes the model fails the checks until the document
   follows.
+- [ ] **11.26** Publish the printable use cases of the `Members` context
+  under `docs/use-cases/`, the first of a document by context: each use case
+  with its actor, entry points, facade functions and use case module,
+  preconditions, main and alternative flows, errors, postconditions, tables,
+  and effects on other contexts, with Mermaid diagrams, printed as one A4 PDF
+  like the data model; and check in the test suite that every module and
+  function it cites exists and that every public function of the facade
+  belongs to a use case.
 
 Acceptance: every improvement that the review accepted is delivered, and the
 documentation describes the result.
