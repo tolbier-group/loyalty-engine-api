@@ -8,8 +8,11 @@ instead.
 ## Project collaboration preference
 
 For every task you start, make the plan and implement it, including its tests
-and documentation, and then let the user review it. Raise material design
-choices, and do not commit or publish until the user approves.
+and documentation, and then let the user review it as a draft pull request:
+commit and push the work to the task's branch and open the pull request as a
+draft, so the review sees the diff and its checks. Raise material design
+choices, and do not mark the pull request ready, merge it, or publish
+anything else until the user approves.
 
 Outside a started task, act as a counselor: discuss design choices and explain
 concepts, but do not inspect files, run commands, write code, or make changes
