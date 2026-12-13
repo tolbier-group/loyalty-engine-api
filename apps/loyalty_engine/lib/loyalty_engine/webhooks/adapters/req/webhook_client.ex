@@ -5,7 +5,9 @@ defmodule LoyaltyEngine.Webhooks.Adapters.Req.WebhookClient do
   the retries to the job mechanism. It connects to the address that
   `Destination` checked, and gives Mint the URL's host for the `Host`
   header, TLS's server name, and the certificate's check, so no second
-  lookup of the name happens (step 11.16).
+  lookup of the name happens (step 11.16). It keeps only the answer's
+  status: it stops reading at the body's first chunk, so an endpoint that
+  answers an endless body cannot fill the memory (step 11.19).
   The configured `req_options` route the tests' requests to a stub.
   """
 
@@ -32,7 +34,8 @@ defmodule LoyaltyEngine.Webhooks.Adapters.Req.WebhookClient do
           connect_options: [timeout: timeout_ms] ++ connect_options,
           redirect: false,
           retry: false,
-          decode_body: false
+          decode_body: false,
+          into: &skip_body/2
         ],
         Config.fetch!(LoyaltyEngine.Webhooks, :req_options)
       )
@@ -42,6 +45,8 @@ defmodule LoyaltyEngine.Webhooks.Adapters.Req.WebhookClient do
       {:error, exception} -> {:error, Exception.message(exception)}
     end
   end
+
+  defp skip_body({:data, _chunk}, request_and_response), do: {:halt, request_and_response}
 
   defp connection(uri, :local), do: {uri, []}
 
