@@ -2925,7 +2925,8 @@ request per row to show its member.
 
 ## D62. Notify partners of movements with signed webhooks delivered by Oban
 
-**Status.** Accepted in step 8.1; steps 8.2 to 8.4 implement it.
+**Status.** Accepted in step 8.1; steps 8.2 to 8.4 implement it, and step
+11.16 restricts where a delivery connects.
 
 **Context.** Partners learn of earns, redemptions, and reversals only by
 asking the API. A partner's systems, such as a shop or a CRM, need to react
@@ -3013,6 +3014,25 @@ history after Oban prunes them, and lets partners see why a delivery failed.
 - Step 8.4 verifies the guarantees end to end, with Oban running the queue,
   and adds `Signature.verify/4`, the partner's check, which the tests and
   the demo receiver of step 8.5 use.
+- Since step 11.16 a delivery connects only to public addresses. An `https`
+  URL could name `127.0.0.1`, `169.254.169.254`, a private range, or a
+  `*.internal` name of Fly's network, and each attempt's error, which the
+  partner reads, told whether the connection was refused, timed out, or
+  failed TLS: a blind probe of the platform's network. `PublicAddress`
+  judges an address public outside IANA's reserved IPv4 blocks and inside
+  IPv6's global unicast `2000::/3` outside its reserved blocks, judging an
+  IPv4 address written as IPv6, mapped or through NAT64, as IPv4.
+  `Destination` resolves the host through the `AddressResolver` port, and
+  only when every address is public returns one. Setting the endpoint
+  refuses a host that is or resolves to another with `invalid_format`, and
+  accepts a name that does not resolve yet. Each delivery resolves it again,
+  so a name that later resolves elsewhere (DNS rebinding) fails the attempt
+  without connecting, with a neutral error, and connects to the checked
+  address itself, giving Mint the host for `Host`, SNI, and the
+  certificate's check. Plain `http` to the local server, where
+  `allow_local_http` allows it, and the demo receiver are exempt. The errors
+  of an attempt to a public address keep their detail, which helps a partner
+  fix its own server.
 - Since step 8.5 every partner has an endpoint at the demo receiver, a plug
   of the API that checks each delivery's signature and lists what it
   received, so the demo notifies with no setup and the web client's switch

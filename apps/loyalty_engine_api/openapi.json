@@ -1461,7 +1461,7 @@
                 "type": "string"
               },
               "url": {
-                "description": "An https URL",
+                "description": "An https URL whose host is, and resolves to, only public addresses",
                 "format": "uri",
                 "type": "string"
               }
@@ -3985,7 +3985,7 @@
                 "type": "string"
               },
               "url": {
-                "description": "An https URL",
+                "description": "An https URL whose host is, and resolves to, only public addresses",
                 "format": "uri",
                 "type": "string"
               }
