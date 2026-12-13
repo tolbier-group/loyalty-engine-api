@@ -623,10 +623,11 @@ with a step for each improvement that the review finds.
   under `docs/use-cases/`, the first of a document by context: each use case
   with its actor, entry points, facade functions and use case module,
   preconditions, main and alternative flows, errors, postconditions, tables,
-  and effects on other contexts, with Mermaid diagrams, printed as one A4 PDF
-  like the data model; and check in the test suite that every module and
-  function it cites exists and that every public function of the facade
-  belongs to a use case.
+  and effects on other contexts, with a Mermaid diagram of the context and a
+  sequence diagram of each use case, printed as one A4 PDF like the data
+  model, each use case on two pages; and check in the test suite that every
+  module and function it cites exists and that every public function of the
+  facade belongs to a use case.
 
 Acceptance: every improvement that the review accepted is delivered, and the
 documentation describes the result.

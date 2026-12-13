@@ -10,6 +10,7 @@ h2#members { break-before: page; margin-top: 0; }
 h3 { font-size: 14pt; border-bottom: 1px solid #a78bfa; color: #4c1d95;
   padding-bottom: 2pt; margin: 0 0 6pt; break-before: page; }
 p { margin: 4pt 0 6pt; orphans: 3; widows: 3; }
+p.flows { break-before: page; }
 p > strong:only-child { display: block; margin-top: 8pt; color: #4c1d95;
   break-after: avoid; }
 ul, ol { margin: 3pt 0 5pt; padding-left: 16pt; }

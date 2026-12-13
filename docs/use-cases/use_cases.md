@@ -23,14 +23,17 @@ table. Each use case then has:
   behind them, under `LoyaltyEngine`.
 - **Ports**: the context's ports that the use case calls, each with the
   adapter functions that implement the callbacks it calls.
-- **Preconditions**, **Main flow**, **Alternative flows and errors**, and
+- **Preconditions**, then a sequence diagram of its main flow, from the actor
+  to the database.
+- **Main flow**, **Alternative flows and errors**, and
   **Postconditions**.
 - **Tables** and **Other contexts**: what it reads or writes, and what it asks
   of or gives other contexts.
 
 Each use case is one use case module of the context, with every facade
-function that module serves. The comments are of two kinds, as in the data
-model:
+function that module serves. Its print takes two pages: the first with its
+card and its sequence diagram, the second with its flows. The comments are of
+two kinds, as in the data model:
 
 - **Review**: something that may cause problems and deserves a decision.
 - **Note**: a limitation or a detail worth knowing.
@@ -238,6 +241,21 @@ A partner's file changes the name it gives a customer it already enrolled.
   row's email, if any, is the member's, without regard to case; otherwise the
   row fails with `email_mismatch`, and a blank name changes nothing.
 
+```mermaid
+sequenceDiagram
+  participant I as Imports
+  participant M as Members
+  participant DB as PostgreSQL
+
+  I->>M: fetch_member_by_reference(partner_id, reference)
+  M->>DB: select the enrolment
+  M-->>I: the enrolment
+  I->>M: rename(enrolment, name)
+  M->>M: validate the name
+  M->>DB: update the enrolment's name
+  M-->>I: the renamed enrolment
+```
+
 **Main flow:**
 
 1. `Members.Enrolment.name_changeset/2` trims the name and validates it with
@@ -272,6 +290,25 @@ A partner pages through the customers it enrolled.
 - **Module:** `Members.UseCases.ListMembers`.
 - **Ports:** `MemberDirectory`, in `Ecto.MemberStore.list_enrolments/2`.
 - **Preconditions:** none.
+
+```mermaid
+sequenceDiagram
+  participant C as Partner
+  participant A as API
+  participant M as Members
+  participant L as Ledger
+  participant DB as PostgreSQL
+
+  C->>A: GET /api/v1/members
+  A->>M: list_members(partner_id, page)
+  M->>M: validate the page
+  M->>DB: select a page of enrolments, with members
+  M->>DB: count the enrolments
+  M-->>A: the page and its total
+  A->>L: list_wallets_by_members(partner_id, member_ids)
+  L->>DB: select the wallets and accounts
+  A-->>C: 200, the members and their wallets
+```
 
 **Main flow:**
 
@@ -321,6 +358,28 @@ the member's public id, one by its own reference, or several by public ids.
   `Ecto.MemberStore.fetch_enrolment_by_reference/2`, and
   `Ecto.MemberStore.list_enrolments_of/2`.
 - **Preconditions:** none.
+
+```mermaid
+sequenceDiagram
+  participant C as Partner
+  participant A as API
+  participant M as Members
+  participant L as Ledger
+  participant DB as PostgreSQL
+
+  C->>A: GET /api/v1/members/:id
+  A->>M: fetch_member(partner_id, member_id)
+  M->>DB: select the partner's enrolment, with the member
+  alt enrolled
+    M-->>A: the enrolment
+    A->>L: list_wallets_by_members(partner_id, [member_id])
+    L->>DB: select the wallets and accounts
+    A-->>C: 200, the member and their wallets
+  else not enrolled
+    M-->>A: not_found
+    A-->>C: 404
+  end
+```
 
 **Main flow:**
 
@@ -373,6 +432,26 @@ each partner.
   `operator_required`, and an API key never reaches these routes (D49).
   Counting needs nothing: the partner's activity asks only for its own
   count.
+
+```mermaid
+sequenceDiagram
+  participant O as Operator
+  participant A as API
+  participant M as Members
+  participant P as Partners
+  participant L as Ledger
+  participant DB as PostgreSQL
+
+  O->>A: GET /api/v1/operator/members
+  A->>M: list_all_members(page, filter)
+  M->>M: validate the page
+  M->>DB: select a page of members, with enrolments
+  M->>DB: count the members
+  M-->>A: the page and its total
+  A->>P: list_partners_by_ids(partner_ids)
+  A->>L: list_wallets_in_every_program(member_ids)
+  A-->>O: 200, the members, enrolments, and wallets
+```
 
 **Main flow:**
 
@@ -442,6 +521,30 @@ member (D67).
 - **Module:** `Members.UseCases.FindMemberByEmail`.
 - **Ports:** `MemberCatalog`, in `Ecto.MemberStore.fetch_member_by_email/1`.
 - **Preconditions:** none.
+
+```mermaid
+sequenceDiagram
+  participant C as Person
+  participant A as API
+  participant I as Identity
+  participant B as Bridge
+  participant M as Members
+  participant DB as PostgreSQL
+
+  C->>A: POST /api/v1/sign-in-links
+  A->>I: request a sign-in link(email)
+  I->>DB: select the user of the email
+  alt no user
+    I->>B: fetch_member_by_email(email)
+    B->>M: fetch_member_by_email(email)
+    M->>DB: select the member, by lower(email)
+    M-->>B: the member, or not_found
+    B-->>I: the member's public id and email
+    I->>DB: register a user of no role, if a member
+  end
+  I-->>C: the sign-in link, by email, if a user
+  A-->>C: 202, whether or not a member exists
+```
 
 **Main flow:**
 
