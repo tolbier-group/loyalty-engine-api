@@ -86,14 +86,6 @@ defmodule LoyaltyEngineApi.DemoReceiverTest do
            ] = received(bearer(ctx.token))
   end
 
-  test "[RM_8_8] rejects a delivery signed with another secret, and lists it as unverified",
-       ctx do
-    other = "whsec_" <> Base.encode64(:binary.copy(<<7>>, 32))
-    assert deliver(ctx, "evt_1", secret: other).status == 401
-
-    assert [%{"verified" => false, "answeredWith" => 401}] = received(bearer(ctx.token))
-  end
-
   test "[RM_8_8] fails a chosen number of times per event, then accepts it", ctx do
     query = "?fail=503&times=2"
 
@@ -183,5 +175,17 @@ defmodule LoyaltyEngineApi.DemoReceiverTest do
     :rand.seed(:exsss, {1, 2, 3})
     failures = statuses.(30) |> Enum.count(&(&1 == 503))
     assert failures in 15..45
+  end
+
+  test "[RM_11_17] rejects a forged delivery without keeping it, and keeps a signed one",
+       ctx do
+    other = "whsec_" <> Base.encode64(:binary.copy(<<7>>, 32))
+    assert deliver(ctx, "evt_forged", secret: other).status == 401
+    assert received(bearer(ctx.token)) == []
+
+    assert deliver(ctx, "evt_signed").status == 204
+
+    assert [%{"webhookId" => "evt_signed", "verified" => true, "answeredWith" => 204}] =
+             received(bearer(ctx.token))
   end
 end

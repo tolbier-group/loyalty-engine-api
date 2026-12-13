@@ -18,7 +18,11 @@ defmodule LoyaltyEngineApi.DemoDeliveries.OpenApi do
             OpenApiSchema.object(%{
               webhookId: %Schema{type: :string, nullable: true},
               eventType: %Schema{type: :string, nullable: true},
-              verified: %Schema{type: :boolean},
+              verified: %Schema{
+                type: :boolean,
+                description:
+                  "Always true: since step 11.17 the receiver keeps only deliveries whose signature verifies"
+              },
               answeredWith: %Schema{type: :integer, minimum: 100, maximum: 599},
               receivedAt: %Schema{type: :string, format: :"date-time"},
               payload: %Schema{

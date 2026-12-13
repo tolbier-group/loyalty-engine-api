@@ -22,8 +22,9 @@ defmodule LoyaltyEngineApi.DemoDeliveries.Controller do
     summary: "List what the demo receiver received for the partner",
     description: """
     The last deliveries of the partner's events that the demo receiver took,
-    newest first: whether each one's signature verified, the status it
-    answered, and its payload. The receiver keeps them in memory only.
+    newest first: the status each one answered, and its payload. It keeps
+    only deliveries whose signature verifies, so a forged one never appears,
+    and keeps them in memory only.
     """,
     parameters: [OpenApiSchema.partner_parameter()],
     security: OpenApiSchema.security(),
