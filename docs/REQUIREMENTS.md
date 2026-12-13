@@ -608,6 +608,10 @@ with a step for each improvement that the review finds.
   the merge a run of `main`, is requested or completes, with every check's
   outcome and link, so the ticket shows them without opening the pull
   request. Amend D15.
+- [x] **11.24** Publish the printable data model under `docs/data-model/`: one
+  document, sheet by sheet, of every table, column, index, and rule, with its
+  review comments checked against the current model, and the draw.io diagram
+  updated, printed together as one A4 PDF in the order of the first prints.
 
 Acceptance: every improvement that the review accepted is delivered, and the
 documentation describes the result.
