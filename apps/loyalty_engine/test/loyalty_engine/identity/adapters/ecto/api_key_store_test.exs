@@ -24,7 +24,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStoreTest do
     %{partner: insert_partner!("Keys Partner"), other: insert_partner!("Keys Other")}
   end
 
-  test "[RM_7_8] stores a key with a public id and finds it as active by its lookup id",
+  test "[BE_7_8] stores a key with a public id and finds it as active by its lookup id",
        %{partner: partner} do
     api_key = insert!(partner)
 
@@ -33,7 +33,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStoreTest do
     assert ApiKeyStore.fetch_active("unknown") == {:error, :not_found}
   end
 
-  test "[RM_7_8] lists only the partner's keys, oldest first", %{partner: partner, other: other} do
+  test "[BE_7_8] lists only the partner's keys, oldest first", %{partner: partner, other: other} do
     first = insert!(partner, "First")
     second = insert!(partner, "Second")
     insert!(other)
@@ -41,7 +41,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStoreTest do
     assert ApiKeyStore.list(partner) == [first, second]
   end
 
-  test "[RM_7_8] revokes a key of the partner once, and a revoked key is not active",
+  test "[BE_7_8] revokes a key of the partner once, and a revoked key is not active",
        %{partner: partner, other: other} do
     api_key = insert!(partner)
     revoked_at = ~U[2026-12-08 10:00:00.000000Z]
@@ -58,7 +58,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStoreTest do
     assert [%ApiKey{revoked_at: ^revoked_at}] = ApiKeyStore.list(partner)
   end
 
-  test "[RM_7_8] records the time a key was used", %{partner: partner} do
+  test "[BE_7_8] records the time a key was used", %{partner: partner} do
     api_key = insert!(partner)
     used_at = ~U[2026-12-08 11:00:00.000000Z]
 
@@ -66,7 +66,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStoreTest do
     assert {:ok, %ApiKey{last_used_at: ^used_at}} = ApiKeyStore.fetch_active(api_key.lookup_id)
   end
 
-  test "[RM_7_8] the table rejects a repeated lookup id and an unknown partner",
+  test "[BE_7_8] the table rejects a repeated lookup id and an unknown partner",
        %{partner: partner} do
     api_key = insert!(partner)
 
@@ -83,7 +83,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStoreTest do
     assert insert.(Ecto.UUID.generate(), "fresh") == :foreign_key_violation
   end
 
-  test "[RM_8_17] archives a revoked key of the partner, which leaves its list for good",
+  test "[BE_8_17] archives a revoked key of the partner, which leaves its list for good",
        %{partner: partner, other: other} do
     kept = insert!(partner, "Kept")
     api_key = insert!(partner)
@@ -102,7 +102,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStoreTest do
     assert ApiKeyStore.revoke(partner, api_key.public_id, now, nil) == {:error, :not_found}
   end
 
-  test "[RM_11_3] stores the address ranges of a new key, and none by default", %{
+  test "[BE_11_3] stores the address ranges of a new key, and none by default", %{
     partner: partner
   } do
     {:ok, restricted} =
@@ -119,7 +119,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStoreTest do
     assert %ApiKey{allowed_ips: []} = insert!(partner)
   end
 
-  test "[RM_11_3] replaces the address ranges of an active key of the partner",
+  test "[BE_11_3] replaces the address ranges of an active key of the partner",
        %{partner: partner, other: other} do
     api_key = insert!(partner)
     ranges = ["203.0.113.0/24", "2001:db8::/32"]
@@ -138,7 +138,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStoreTest do
              {:error, :revoked}
   end
 
-  test "[RM_11_3] the table keeps at most 20 address ranges of a key", %{partner: partner} do
+  test "[BE_11_3] the table keeps at most 20 address ranges of a key", %{partner: partner} do
     api_key = insert!(partner)
 
     sql =
@@ -149,7 +149,7 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.ApiKeyStoreTest do
     assert error_code(sql, [21, api_key.id]) == :check_violation
   end
 
-  test "[RM_11_5] the table requires the user who created a key", %{partner: partner} do
+  test "[BE_11_5] the table requires the user who created a key", %{partner: partner} do
     assert error_code(
              "INSERT INTO identity.api_keys (public_id, partner_id, lookup_id, secret_hash, name, inserted_at) " <>
                "VALUES (gen_random_uuid(), $1, 'no-creator', 'x', 'Shop', now())",

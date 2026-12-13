@@ -62,7 +62,7 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
         after_movement: "a movement is committed, but not its row's outcome",
         in_settlement: "the outcomes of a batch are not committed yet"
       ] do
-    test "[RM_10_7] an import whose pipeline crashes while #{description} loses and duplicates nothing",
+    test "[BE_10_7] an import whose pipeline crashes while #{description} loses and duplicates nothing",
          %{partner: partner} = context do
       import = import!(context, file(context.currency))
       stall(unquote(moment))
@@ -82,7 +82,7 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
     end
   end
 
-  test "[RM_10_9] a redemption rejected before a crash is not applied after it",
+  test "[BE_10_9] a redemption rejected before a crash is not applied after it",
        %{
          partner: partner,
          currency: currency
@@ -121,7 +121,7 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
         Batcher_default: :after_movement,
         BatchProcessor_default_0: :in_settlement
       ] do
-    test "[RM_10_11] an import whose #{stage} dies alone loses and duplicates nothing",
+    test "[BE_10_11] an import whose #{stage} dies alone loses and duplicates nothing",
          %{partner: partner} = context do
       import = import!(context, file(context.currency))
       stall(unquote(moment))
@@ -139,7 +139,7 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
     end
   end
 
-  test "[RM_10_11] a redemption rejected is not applied when the producer dies and reads it again",
+  test "[BE_10_11] a redemption rejected is not applied when the producer dies and reads it again",
        %{partner: partner, currency: currency} = context do
     ada = %{customer_reference: "C-3", name: "Ada", email: "ada-#{currency}@recovery.example"}
     {:ok, _enrolment} = Members.enrol(partner, ada, notify: false)
@@ -172,7 +172,7 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
     assert balance(partner, "C-3") == 11
   end
 
-  test "[RM_10_14] deletes only its own rows", %{currency: currency} = context do
+  test "[BE_10_14] deletes only its own rows", %{currency: currency} = context do
     import = import!(context, file(currency))
     other = partner!()
     other_import = import!(other, file(other.currency))
@@ -187,7 +187,7 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
     assert {:ok, %{total: 0}} = Members.list_members(context.partner, %{})
   end
 
-  test "[RM_11_7] a stored file wakes the pipeline at once, without waiting for its poll",
+  test "[BE_11_7] a stored file wakes the pipeline at once, without waiting for its poll",
        %{partner: partner} = context do
     test = self()
 

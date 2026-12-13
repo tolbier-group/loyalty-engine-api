@@ -16,26 +16,26 @@ defmodule LoyaltyEngineApi.CorsTest do
     :ok
   end
 
-  test "[RM_3_2] gives no CORS permission to an origin that is not configured", %{conn: conn} do
+  test "[BE_3_2] gives no CORS permission to an origin that is not configured", %{conn: conn} do
     conn = conn |> put_req_header("origin", @other_origin) |> get(~p"/api/health")
 
     assert conn.status == 200
     assert get_resp_header(conn, "access-control-allow-origin") == []
   end
 
-  test "[RM_3_2] gives no preflight permission to an origin that is not configured", %{conn: conn} do
+  test "[BE_3_2] gives no preflight permission to an origin that is not configured", %{conn: conn} do
     conn = preflight(conn, @other_origin, "GET", "accept")
 
     assert get_resp_header(conn, "access-control-allow-origin") == []
   end
 
-  test "[RM_3_2] gives no preflight permission for a header that is not allowed", %{conn: conn} do
+  test "[BE_3_2] gives no preflight permission for a header that is not allowed", %{conn: conn} do
     conn = preflight(conn, @allowed_origin, "GET", "authorization")
 
     assert get_resp_header(conn, "access-control-allow-origin") == []
   end
 
-  test "[RM_7_4] allows a configured origin with credentials, for the session cookie",
+  test "[BE_7_4] allows a configured origin with credentials, for the session cookie",
        %{conn: conn} do
     conn = conn |> put_req_header("origin", @allowed_origin) |> get(~p"/api/health")
 
@@ -45,13 +45,13 @@ defmodule LoyaltyEngineApi.CorsTest do
     assert get_resp_header(conn, "vary") |> Enum.any?(&(&1 =~ ~r/origin/i))
   end
 
-  test "[RM_7_5] gives no preflight permission for a method that is not allowed", %{conn: conn} do
+  test "[BE_7_5] gives no preflight permission for a method that is not allowed", %{conn: conn} do
     conn = preflight(conn, @allowed_origin, "TRACE", "accept")
 
     assert get_resp_header(conn, "access-control-allow-origin") == []
   end
 
-  test "[RM_11_11] answers a preflight request from a configured origin, with the idempotency key, CSRF, and partner headers, PUT, PATCH, and DELETE, and credentials",
+  test "[BE_11_11] answers a preflight request from a configured origin, with the idempotency key, CSRF, and partner headers, PUT, PATCH, and DELETE, and credentials",
        %{conn: conn} do
     conn =
       preflight(

@@ -21,7 +21,7 @@ defmodule LoyaltyEngine.ConfiguredSettingsTest do
 
   setup :verify_on_exit!
 
-  test "[RM_11_4] a personal token lasts as configured, and asks for at most the configured days" do
+  test "[BE_11_4] a personal token lasts as configured, and asks for at most the configured days" do
     stub_with_adapter(UserStore)
     stub_with_adapter(TokenStore)
     {:ok, user} = Identity.register_user(%{email: "ada@example.com"})
@@ -44,7 +44,7 @@ defmodule LoyaltyEngine.ConfiguredSettingsTest do
 
   @customer ~s({"record":"customer","customerReference":"C-1","name":"Ada","email":"ada@example.com"})
 
-  test "[RM_11_9] rejects an import file over the configured size or number of lines" do
+  test "[BE_11_9] rejects an import file over the configured size or number of lines" do
     put_setting(LoyaltyEngine.Imports, :max_lines, 2)
 
     assert {:ok, [_one, _two]} = Imports.read_file(@customer <> "\n" <> @customer)
@@ -69,7 +69,7 @@ defmodule LoyaltyEngine.ConfiguredSettingsTest do
       %{user: user}
     end
 
-    test "[RM_11_9] last as long as configured", %{user: user} do
+    test "[BE_11_9] last as long as configured", %{user: user} do
       put_setting(LoyaltyEngine.Identity, :sign_in_link_validity_s, 60)
       put_setting(LoyaltyEngine.Identity, :session_validity_s, 120)
 
@@ -89,7 +89,7 @@ defmodule LoyaltyEngine.ConfiguredSettingsTest do
     end
   end
 
-  test "[RM_11_9] states each link's configured validity in its email" do
+  test "[BE_11_9] states each link's configured validity in its email" do
     put_setting(LoyaltyEngine.Identity, :sign_in_link_validity_s, 3_600)
     put_setting(LoyaltyEngine.Identity, :invitation_validity_s, 86_400)
     put_setting(LoyaltyEngine.Identity, :email_verification_validity_s, 90)

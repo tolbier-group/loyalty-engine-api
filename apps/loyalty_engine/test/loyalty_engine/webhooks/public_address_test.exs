@@ -16,7 +16,7 @@ defmodule LoyaltyEngine.Webhooks.PublicAddressTest do
         2a00:1450:4001::1 2606:4700::1111 2001:200::1
         ::ffff:93.184.215.14 64:ff9b::808:808
       ) do
-    test "[RM_11_16] #{address} is public" do
+    test "[BE_11_16] #{address} is public" do
       assert public?(unquote(address))
     end
   end
@@ -30,7 +30,7 @@ defmodule LoyaltyEngine.Webhooks.PublicAddressTest do
         2001:db8::1 2002:a00:1::1 3fff::1
         ::ffff:10.0.0.1 ::ffff:127.0.0.1 64:ff9b::a00:1 ::a00:1
       ) do
-    test "[RM_11_16] #{address} is private or reserved" do
+    test "[BE_11_16] #{address} is private or reserved" do
       refute public?(unquote(address))
     end
   end

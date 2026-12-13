@@ -67,7 +67,7 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
   end
 
   describe "POST /api/v1/wallets/:id/earn" do
-    test "[RM_7_3] returns 201 with the transaction, its location, and the new balance",
+    test "[BE_7_3] returns 201 with the transaction, its location, and the new balance",
          %{conn: conn, wallet_id: wallet_id} do
       conn = earn(conn, wallet_id, %{"externalReference" => "receipt-7"})
 
@@ -111,7 +111,7 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
              ]
     end
 
-    test "[RM_7_3] answers a retry as the first attempt, without earning twice",
+    test "[BE_7_3] answers a retry as the first attempt, without earning twice",
          %{conn: conn, wallet_id: wallet_id} do
       first = earn(conn, wallet_id)
       retry = earn(conn, wallet_id)
@@ -125,14 +125,14 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
                json_response(retry, 201, @media_type)["included"]
     end
 
-    test "[RM_7_3] rejects a key reused for another request", %{conn: conn, wallet_id: wallet_id} do
+    test "[BE_7_3] rejects a key reused for another request", %{conn: conn, wallet_id: wallet_id} do
       earn(conn, wallet_id)
       conn = earn(conn, wallet_id, %{"amount" => 50})
 
       assert error_codes(conn, 422) == ["idempotency_key_reused"]
     end
 
-    test "[RM_7_3] requires a valid Idempotency-Key header", %{conn: conn, wallet_id: wallet_id} do
+    test "[BE_7_3] requires a valid Idempotency-Key header", %{conn: conn, wallet_id: wallet_id} do
       assert [
                %{
                  "code" => "idempotency_key_missing",
@@ -147,7 +147,7 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
                ["invalid_idempotency_key"]
     end
 
-    test "[RM_7_3] rejects invalid attributes with a pointer to each",
+    test "[BE_7_3] rejects invalid attributes with a pointer to each",
          %{conn: conn, wallet_id: wallet_id} do
       conn = earn(conn, wallet_id, %{"amount" => 0, "currency" => nil})
       errors = json_response(conn, 422, @media_type)["errors"]
@@ -158,7 +158,7 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
              ]
     end
 
-    test "[RM_7_3] rejects an unknown currency", %{conn: conn, wallet_id: wallet_id} do
+    test "[BE_7_3] rejects an unknown currency", %{conn: conn, wallet_id: wallet_id} do
       assert [
                %{
                  "code" => "unknown_currency",
@@ -171,12 +171,12 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
     end
 
     for wallet_id <- [Ecto.UUID.generate(), "42"] do
-      test "[RM_7_3] returns 404 for the unknown wallet #{wallet_id}", %{conn: conn} do
+      test "[BE_7_3] returns 404 for the unknown wallet #{wallet_id}", %{conn: conn} do
         assert error_codes(earn(conn, unquote(wallet_id)), 404) == ["not_found"]
       end
     end
 
-    test "[RM_7_3] rejects a document of another type or with an id",
+    test "[BE_7_3] rejects a document of another type or with an id",
          %{conn: conn, wallet_id: wallet_id} do
       path = "/api/v1/wallets/#{wallet_id}/earn"
       wrong_type = %{"data" => %{"type" => "members", "attributes" => %{}}}
@@ -193,7 +193,7 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
   end
 
   describe "POST /api/v1/wallets/:id/redeem" do
-    test "[RM_7_3] redeems and returns the lower balance", %{conn: conn, wallet_id: wallet_id} do
+    test "[BE_7_3] redeems and returns the lower balance", %{conn: conn, wallet_id: wallet_id} do
       earn(conn, wallet_id)
       conn = redeem(conn, wallet_id, 30, "discount-7")
 
@@ -203,7 +203,7 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
              } = json_response(conn, 201, @media_type)
     end
 
-    test "[RM_7_3] rejects more points than the balance", %{conn: conn, wallet_id: wallet_id} do
+    test "[BE_7_3] rejects more points than the balance", %{conn: conn, wallet_id: wallet_id} do
       earn(conn, wallet_id)
 
       assert error_codes(redeem(conn, wallet_id, 101, "discount-7"), 422) ==
@@ -216,7 +216,7 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
       %{earn_id: json_response(earn(conn, wallet_id), 201, @media_type)["data"]["id"]}
     end
 
-    test "[RM_7_3] reverses a transaction with a reason", %{conn: conn, earn_id: earn_id} do
+    test "[BE_7_3] reverses a transaction with a reason", %{conn: conn, earn_id: earn_id} do
       conn = reverse(conn, earn_id, %{"reason" => "refund"}, "undo-42")
 
       assert %{
@@ -230,7 +230,7 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
              } = json_response(conn, 201, @media_type)
     end
 
-    test "[RM_7_3] rejects a second reversal, a reversal of a reversal, and an unknown reason",
+    test "[BE_7_3] rejects a second reversal, a reversal of a reversal, and an unknown reason",
          %{conn: conn, earn_id: earn_id} do
       reversal = reverse(conn, earn_id, %{"reason" => "refund"}, "undo-1")
       reversal_id = json_response(reversal, 201, @media_type)["data"]["id"]
@@ -252,7 +252,7 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
                |> Map.fetch!("errors")
     end
 
-    test "[RM_7_3] rejects reversing an earn whose points were spent",
+    test "[BE_7_3] rejects reversing an earn whose points were spent",
          %{conn: conn, earn_id: earn_id, wallet_id: wallet_id} do
       redeem(conn, wallet_id, 30, "discount-7")
 
@@ -260,14 +260,14 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
                ["insufficient_balance"]
     end
 
-    test "[RM_7_3] returns 404 for an unknown transaction", %{conn: conn} do
+    test "[BE_7_3] returns 404 for an unknown transaction", %{conn: conn} do
       conn = reverse(conn, Ecto.UUID.generate(), %{"reason" => "refund"}, "undo")
       assert error_codes(conn, 404) == ["not_found"]
     end
   end
 
   describe "GET /api/v1/transactions/:id" do
-    test "[RM_7_3] returns the transaction at its location", %{conn: conn, wallet_id: wallet_id} do
+    test "[BE_7_3] returns the transaction at its location", %{conn: conn, wallet_id: wallet_id} do
       created = earn(conn, wallet_id)
       [location] = get_resp_header(created, "location")
 
@@ -276,7 +276,7 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
     end
 
     for id <- [Ecto.UUID.generate(), "42"] do
-      test "[RM_7_3] returns 404 for the unknown transaction #{id}", %{conn: conn} do
+      test "[BE_7_3] returns 404 for the unknown transaction #{id}", %{conn: conn} do
         assert error_codes(get(conn, "/api/v1/transactions/" <> unquote(id)), 404) == [
                  "not_found"
                ]
@@ -284,7 +284,7 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
     end
   end
 
-  test "[RM_6_17] rejects a NUL character in the external reference with 422, not 500",
+  test "[BE_6_17] rejects a NUL character in the external reference with 422, not 500",
        %{conn: conn, wallet_id: wallet_id} do
     conn = earn(conn, wallet_id, %{"externalReference" => "receipt\u0000"})
 
@@ -294,7 +294,7 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
     assert pointer == "/data/attributes/externalReference"
   end
 
-  test "[RM_7_3] rejects an amount above the business limit, storing nothing",
+  test "[BE_7_3] rejects an amount above the business limit, storing nothing",
        %{conn: conn, wallet_id: wallet_id} do
     rejected = earn(conn, wallet_id, %{"amount" => 2 ** 63})
 
@@ -315,7 +315,7 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
       %{ids: [redeem["data"]["id"], earn]}
     end
 
-    test "[RM_7_3] lists the wallet's transactions newest first, with pagination",
+    test "[BE_7_3] lists the wallet's transactions newest first, with pagination",
          %{conn: conn, wallet_id: wallet_id, ids: ids} do
       path = "/api/v1/wallets/#{wallet_id}/transactions"
       document = json_response(get(conn, path), 200, @media_type)
@@ -332,7 +332,7 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
              }
     end
 
-    test "[RM_7_3] returns the requested page", %{conn: conn, wallet_id: wallet_id, ids: ids} do
+    test "[BE_7_3] returns the requested page", %{conn: conn, wallet_id: wallet_id, ids: ids} do
       conn = get(conn, "/api/v1/wallets/#{wallet_id}/transactions?page[number]=2&page[size]=1")
 
       assert %{"data" => [%{"id" => id}], "meta" => %{"total" => 2}} =
@@ -342,14 +342,14 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
     end
 
     for id <- [Ecto.UUID.generate(), "42"] do
-      test "[RM_7_3] returns 404 for the unknown wallet #{id}", %{conn: conn} do
+      test "[BE_7_3] returns 404 for the unknown wallet #{id}", %{conn: conn} do
         conn = get(conn, "/api/v1/wallets/" <> unquote(id) <> "/transactions")
         assert error_codes(conn, 404) == ["not_found"]
       end
     end
 
     for query <- ["page[size]=0", "sort=amount"] do
-      test "[RM_7_3] returns 400 for #{query}", %{conn: conn, wallet_id: wallet_id} do
+      test "[BE_7_3] returns 400 for #{query}", %{conn: conn, wallet_id: wallet_id} do
         conn = get(conn, "/api/v1/wallets/#{wallet_id}/transactions?" <> unquote(query))
         assert error_codes(conn, 400) == ["bad_request"]
       end
@@ -358,13 +358,13 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
 
   describe "GET /api/v1/transactions" do
     for query <- ["page[size]=0", "sort=amount"] do
-      test "[RM_7_26] returns 400 for #{query}", %{conn: conn} do
+      test "[BE_7_26] returns 400 for #{query}", %{conn: conn} do
         conn = get(conn, "/api/v1/transactions?" <> unquote(query))
         assert error_codes(conn, 400) == ["bad_request"]
       end
     end
 
-    test "[RM_7_27] lists the partner's transactions newest first, with their accounts, wallets, and members",
+    test "[BE_7_27] lists the partner's transactions newest first, with their accounts, wallets, and members",
          %{conn: conn, wallet_id: wallet_id} do
       earn = json_response(earn(conn, wallet_id), 201, @media_type)["data"]["id"]
       redeem = json_response(redeem(conn, wallet_id, 30, "d-7"), 201, @media_type)["data"]["id"]

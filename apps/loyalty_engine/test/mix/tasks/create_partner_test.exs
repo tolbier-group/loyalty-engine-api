@@ -22,7 +22,7 @@ defmodule Mix.Tasks.LoyaltyEngine.CreatePartnerTest do
     on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
   end
 
-  test "[RM_7_6] creates a partner with its first program" do
+  test "[BE_7_6] creates a partner with its first program" do
     CreatePartner.run(["Acme", "--currency", "ACME", "--program", "Acme Points"])
 
     assert_received {:mix_shell, :info, ["Created the partner Acme (" <> rest]}
@@ -32,14 +32,14 @@ defmodule Mix.Tasks.LoyaltyEngine.CreatePartnerTest do
     assert {program.name, program.currency} == {"Acme Points", "ACME"}
   end
 
-  test "[RM_7_6] names the program after the partner by default" do
+  test "[BE_7_6] names the program after the partner by default" do
     CreatePartner.run(["Acme", "--currency", "ACME"])
 
     assert_received {:mix_shell, :info, ["Created the partner Acme (" <> _rest]}
     assert count("ledger.programs") == 2
   end
 
-  test "[RM_7_6] creates nothing when the currency is taken, and reports the usage" do
+  test "[BE_7_6] creates nothing when the currency is taken, and reports the usage" do
     assert_raise Mix.Error, "The currency is already used by another program", fn ->
       CreatePartner.run(["Acme", "--currency", "DEMO"])
     end
@@ -51,7 +51,7 @@ defmodule Mix.Tasks.LoyaltyEngine.CreatePartnerTest do
     end
   end
 
-  test "[RM_7_13] creates the partner's first user with --user, without emailing them" do
+  test "[BE_7_13] creates the partner's first user with --user, without emailing them" do
     CreatePartner.run(["Acme", "--currency", "ACME", "--user", "grace@acme.com"])
 
     assert_received {:mix_shell, :info, [message]}
@@ -59,7 +59,7 @@ defmodule Mix.Tasks.LoyaltyEngine.CreatePartnerTest do
     assert count("identity.users") == 1
   end
 
-  test "[RM_7_13] creates nothing when the user's email is taken" do
+  test "[BE_7_13] creates nothing when the user's email is taken" do
     CreatePartner.run(["Acme", "--currency", "ACME", "--user", "grace@acme.com"])
 
     assert_raise Mix.Error, "The email is already used by another user", fn ->

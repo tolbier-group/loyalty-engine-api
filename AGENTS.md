@@ -75,12 +75,14 @@ example, changes for step 1.1 use `[RM_1_1]`.
 
 ## Roadmap test names
 
-Prefix every new test name with `[RM_X_Y]`, using the current roadmap step.
-Whenever a test is modified as part of a later roadmap step, update its
-prefix to that step and adjust its descriptive title to match its body.
-For example, a test extended in step 6.2 must start with `[RM_6_2]`, even if
-it was introduced in an earlier step. Apply this convention to generated
-test names too.
+Prefix every new test name with the roadmap's key prefix and the current
+roadmap step, as `[PREFIX_X_Y]`, the same key as the commits; without a
+prefix in the roadmap, use `RM`. Whenever a test is modified as part of a
+later roadmap step, update its prefix to that step and adjust its
+descriptive title to match its body. For example, with the prefix `RM`, a
+test extended in step 6.2 must start with `[RM_6_2]`, even if it was
+introduced in an earlier step. Apply this convention to generated test names
+too.
 
 After changing a test's prefix, reorder it within its file by the numeric
 roadmap step. Keep the existing order for tests from the same step, and move

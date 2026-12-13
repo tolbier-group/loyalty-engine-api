@@ -3,7 +3,7 @@ defmodule LoyaltyEngineApi.ApiDocs.ControllerTest do
 
   @moduletag :http
 
-  test "[RM_6_27] GET /api/docs mounts Scalar once, on its own element", %{conn: conn} do
+  test "[BE_6_27] GET /api/docs mounts Scalar once, on its own element", %{conn: conn} do
     page = conn |> get(~p"/api/docs") |> html_response(200)
 
     assert page =~ "@scalar/api-reference"
@@ -11,7 +11,7 @@ defmodule LoyaltyEngineApi.ApiDocs.ControllerTest do
     refute page =~ ~s(id="api-reference")
   end
 
-  test "[RM_8_6] the internal document describes every documented route, and is not public", %{
+  test "[BE_8_6] the internal document describes every documented route, and is not public", %{
     conn: conn
   } do
     document = OpenApiSpex.OpenApi.to_map(LoyaltyEngineApi.ApiSpec.spec())
@@ -35,7 +35,7 @@ defmodule LoyaltyEngineApi.ApiDocs.ControllerTest do
       %{document: conn |> get(~p"/api/openapi") |> json_response(200)}
     end
 
-    test "[RM_8_6] holds exactly the operations a partner's API key reaches", %{
+    test "[BE_8_6] holds exactly the operations a partner's API key reaches", %{
       document: document
     } do
       documented =
@@ -58,7 +58,7 @@ defmodule LoyaltyEngineApi.ApiDocs.ControllerTest do
       end
     end
 
-    test "[RM_8_6] authenticates with the API key only, without the operators' header", %{
+    test "[BE_8_6] authenticates with the API key only, without the operators' header", %{
       document: document
     } do
       assert Map.keys(document["components"]["securitySchemes"]) == ["apiKey"]
@@ -76,7 +76,7 @@ defmodule LoyaltyEngineApi.ApiDocs.ControllerTest do
       refute Enum.any?(schemas, &(&1 =~ ~r/AuditEntry|Reconciliation|ApiKey|Token|Session/))
     end
 
-    test "[RM_10_6] describes the webhooks a partner receives, and a guide to them", %{
+    test "[BE_10_6] describes the webhooks a partner receives, and a guide to them", %{
       document: document
     } do
       assert document["openapi"] == "3.1.0"
@@ -109,7 +109,7 @@ defmodule LoyaltyEngineApi.ApiDocs.ControllerTest do
           do: assert(guide =~ topic)
     end
 
-    test "[RM_11_12] states the delivery policy in force, and where to read the limits", %{
+    test "[BE_11_12] states the delivery policy in force, and where to read the limits", %{
       document: document
     } do
       guide = document["info"]["description"]

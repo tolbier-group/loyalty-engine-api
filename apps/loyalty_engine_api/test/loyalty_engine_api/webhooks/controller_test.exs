@@ -119,14 +119,14 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
   end
 
   describe "the endpoint" do
-    test "[RM_8_3] rejects a URL that is not https", %{token: token} do
+    test "[BE_8_3] rejects a URL that is not https", %{token: token} do
       conn = token |> bearer() |> put_endpoint(%{"url" => "http://partner.example.com"})
 
       assert [%{"code" => "invalid_format", "source" => %{"pointer" => "/data/attributes/url"}}] =
                json_response(conn, 422, @media_type)["errors"]
     end
 
-    test "[RM_8_3] an operator manages the endpoint of the partner they name; an API key and a user without roles do not",
+    test "[BE_8_3] an operator manages the endpoint of the partner they name; an API key and a user without roles do not",
          %{token: token, operator: operator, partner: partner} do
       demo = fn conn -> put_req_header(conn, "x-partner-id", partner) end
 
@@ -163,7 +163,7 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
       %{first: first, second: second}
     end
 
-    test "[RM_8_3] shows an event with its payload and attempts", %{token: token, first: first} do
+    test "[BE_8_3] shows an event with its payload and attempts", %{token: token, first: first} do
       event = Repo.one!(from(e in Event, where: e.transaction_id == ^first.public_id))
 
       Repo.insert!(%LoyaltyEngine.Webhooks.Attempt{
@@ -196,7 +196,7 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
       assert is_binary(attempt["attemptedAt"])
     end
 
-    test "[RM_8_3] redelivers a failed event only, and another partner's events are unreachable",
+    test "[BE_8_3] redelivers a failed event only, and another partner's events are unreachable",
          %{token: token, first: first, partner: partner} do
       event = Repo.one!(from(e in Event, where: e.transaction_id == ^first.public_id))
       path = ~p"/api/v1/webhook-events/#{event.public_id}/redelivery"
@@ -227,7 +227,7 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
                |> json_response(200, @media_type)
     end
 
-    test "[RM_10_6] lists the partner's events newest first, with an API key too",
+    test "[BE_10_6] lists the partner's events newest first, with an API key too",
          %{token: token, second: second} do
       key = api_key(token)
 
@@ -252,7 +252,7 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
       assert listed["links"]["next"] =~ "page[number]=2"
     end
 
-    test "[RM_10_6] shows the event of a completed import", %{token: token, partner: partner} do
+    test "[BE_10_6] shows the event of a completed import", %{token: token, partner: partner} do
       %{user: user} = user_token!("importer.t38@demo.example", partner_id: partner)
       file = ~s({"record":"customer","customerReference":"C-1"})
       {:ok, rows} = Imports.read_file(file)
@@ -279,7 +279,7 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
   end
 
   describe "the demo receiver" do
-    test "[RM_8_5] rotates the secret, shown once, of the demo receiver's endpoint too",
+    test "[BE_8_5] rotates the secret, shown once, of the demo receiver's endpoint too",
          %{token: token, partner: partner} do
       secrets =
         for _rotation <- 1..2 do
@@ -297,7 +297,7 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
       assert Enum.count(audit_actions(partner), &(&1 == :webhook_secret_rotated)) == 2
     end
 
-    test "[RM_8_7] a registered partner has the demo receiver, enabled, without showing its secret",
+    test "[BE_8_7] a registered partner has the demo receiver, enabled, without showing its secret",
          %{token: token, partner: partner} do
       shown =
         token |> bearer() |> get(~p"/api/v1/webhook-endpoint") |> json_response(200, @media_type)
@@ -310,7 +310,7 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
       refute Map.has_key?(attributes, "secret")
     end
 
-    test "[RM_8_7] a partner user sets its own URL, which never shows the secret, and switches back to the demo receiver",
+    test "[BE_8_7] a partner user sets its own URL, which never shows the secret, and switches back to the demo receiver",
          %{token: token, partner: partner} do
       %{"data" => %{"attributes" => %{"secret" => secret}}} =
         token
@@ -354,7 +354,7 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
                List.duplicate(:webhook_endpoint_set, 3) ++ [:webhook_secret_rotated]
     end
 
-    test "[RM_8_25] sets the share of deliveries the demo receiver fails, from 0 to 100",
+    test "[BE_8_25] sets the share of deliveries the demo receiver fails, from 0 to 100",
          %{token: token} do
       failing =
         token

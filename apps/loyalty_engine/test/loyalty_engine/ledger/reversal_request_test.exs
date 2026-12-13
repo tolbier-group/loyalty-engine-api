@@ -14,19 +14,19 @@ defmodule LoyaltyEngine.Ledger.ReversalRequestTest do
     )
   end
 
-  test "[RM_6_10] validates a reversal request and fingerprints it with SHA-256" do
+  test "[BE_6_10] validates a reversal request and fingerprints it with SHA-256" do
     assert {:ok, %ReversalRequest{reason: "refund", request_fingerprint: fingerprint}} =
              ReversalRequest.validate(attrs(%{external_reference: "refund-9"}))
 
     assert byte_size(fingerprint) == 32
   end
 
-  test "[RM_6_10] requires the transaction, the reason, and the idempotency key" do
+  test "[BE_6_10] requires the transaction, the reason, and the idempotency key" do
     assert ReversalRequest.validate(%{}) ==
              {:error, %{transaction_id: :required, reason: :required, idempotency_key: :required}}
   end
 
-  test "[RM_6_10] rejects an invalid idempotency key or a too long external reference" do
+  test "[BE_6_10] rejects an invalid idempotency key or a too long external reference" do
     assert ReversalRequest.validate(attrs(%{idempotency_key: "clé"})) ==
              {:error, %{idempotency_key: :invalid_format}}
 
@@ -34,7 +34,7 @@ defmodule LoyaltyEngine.Ledger.ReversalRequestTest do
              {:error, %{external_reference: :too_long}}
   end
 
-  test "[RM_6_10] fingerprints the same request alike, whatever the key or the id's case" do
+  test "[BE_6_10] fingerprints the same request alike, whatever the key or the id's case" do
     {:ok, first} = ReversalRequest.validate(attrs())
 
     {:ok, retry} =
@@ -54,7 +54,7 @@ defmodule LoyaltyEngine.Ledger.ReversalRequestTest do
     end
   end
 
-  test "[RM_6_10] reports a transaction id that is not a UUID as not found" do
+  test "[BE_6_10] reports a transaction id that is not a UUID as not found" do
     assert ReversalRequest.parse(attrs(%{transaction_id: "42"})) ==
              {:error, :transaction_not_found}
 
@@ -62,7 +62,7 @@ defmodule LoyaltyEngine.Ledger.ReversalRequestTest do
              {:error, {:invalid, %{reason: :required}}}
   end
 
-  test "[RM_6_17] counts the external reference in code points and rejects NUL characters" do
+  test "[BE_6_17] counts the external reference in code points and rejects NUL characters" do
     assert ReversalRequest.validate(
              attrs(%{external_reference: String.duplicate("e\u0301", 128)})
            ) ==

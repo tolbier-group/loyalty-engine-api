@@ -35,15 +35,15 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
       %{member: member}
     end
 
-    test "[RM_5_2] reject a member without an email" do
+    test "[BE_5_2] reject a member without an email" do
       assert error_code(@insert_member, [nil]) == :not_null_violation
     end
 
-    test "[RM_5_2] reject an email that differs only in case" do
+    test "[BE_5_2] reject an email that differs only in case" do
       assert error_code(@insert_member, ["Ada.t14@Example.com"]) == :unique_violation
     end
 
-    test "[RM_5_2] reject a repeated public id", %{member: member} do
+    test "[BE_5_2] reject a repeated public id", %{member: member} do
       assert error_code(
                "INSERT INTO members.members (public_id, email, inserted_at, updated_at) " <>
                  "VALUES ($1, 'copy.t14@example.com', now(), now())",
@@ -53,7 +53,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
   end
 
   describe "link_member/1" do
-    test "[RM_7_7] creates a member with a public id for a new email" do
+    test "[BE_7_7] creates a member with a public id for a new email" do
       assert {:ok, %Member{} = member, :created} = MemberStore.link_member("ada.t14@example.com")
 
       assert member.email == "ada.t14@example.com"
@@ -62,7 +62,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
       assert count("members.members") == 1
     end
 
-    test "[RM_7_7] links the member with the same email, without regard to case" do
+    test "[BE_7_7] links the member with the same email, without regard to case" do
       {:ok, member, :created} = MemberStore.link_member("ada.t14@example.com")
 
       assert {:ok, linked, :existing} = MemberStore.link_member("ADA.t14@example.com")
@@ -86,7 +86,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
           email: email
         })
 
-    test "[RM_7_7] stores the partner's enrolment of the member", %{member: member} do
+    test "[BE_7_7] stores the partner's enrolment of the member", %{member: member} do
       partner = Partners.demo_partner_id()
 
       assert {:ok, %Enrolment{} = enrolment} =
@@ -97,7 +97,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
       assert count("members.enrolments") == 1
     end
 
-    test "[RM_7_7] rejects a customer reference the partner already uses", %{member: member} do
+    test "[BE_7_7] rejects a customer reference the partner already uses", %{member: member} do
       partner = Partners.demo_partner_id()
       {:ok, _} = MemberStore.enrol(changeset(partner, "C-1"), member)
       {:ok, other, :created} = MemberStore.link_member("grace.t14@example.com")
@@ -106,7 +106,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
                {:error, :customer_reference_taken}
     end
 
-    test "[RM_7_7] rejects a second enrolment of the member by the same partner",
+    test "[BE_7_7] rejects a second enrolment of the member by the same partner",
          %{member: member} do
       partner = Partners.demo_partner_id()
       {:ok, _} = MemberStore.enrol(changeset(partner, "C-1"), member)
@@ -114,7 +114,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
       assert MemberStore.enrol(changeset(partner, "C-2"), member) == {:error, :already_enrolled}
     end
 
-    test "[RM_7_7] lets two partners enrol the same member with the same reference",
+    test "[BE_7_7] lets two partners enrol the same member with the same reference",
          %{member: member, other_partner: other_partner} do
       assert {:ok, _} = MemberStore.enrol(changeset(Partners.demo_partner_id(), "C-1"), member)
       assert {:ok, _} = MemberStore.enrol(changeset(other_partner, "C-1"), member)
@@ -137,7 +137,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
     defp insert_enrolment(partner_id, member_id, reference, name),
       do: error_code(@insert_enrolment, [Ecto.UUID.dump!(partner_id), member_id, reference, name])
 
-    test "[RM_7_7] reject an empty or too long customer reference or name", %{member_id: id} do
+    test "[BE_7_7] reject an empty or too long customer reference or name", %{member_id: id} do
       partner = Partners.demo_partner_id()
       long = String.duplicate("a", 101)
 
@@ -147,7 +147,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
       assert insert_enrolment(partner, id, "C-1", long) == :check_violation
     end
 
-    test "[RM_7_7] reject an unknown partner", %{member_id: id} do
+    test "[BE_7_7] reject an unknown partner", %{member_id: id} do
       assert insert_enrolment(Ecto.UUID.generate(), id, "C-1", "Ada") == :foreign_key_violation
     end
   end
@@ -162,7 +162,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
       %{partner: partner, enrolments: enrolments}
     end
 
-    test "[RM_7_7] lists only the partner's enrolments, with their members, in a stable order",
+    test "[BE_7_7] lists only the partner's enrolments, with their members, in a stable order",
          %{partner: partner, enrolments: enrolments} do
       {:ok, page} = Page.new(%{})
 
@@ -171,7 +171,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
       assert Enum.map(entries, & &1.member.email) == Enum.map(enrolments, & &1.member.email)
     end
 
-    test "[RM_7_7] returns the requested page and the partner's total",
+    test "[BE_7_7] returns the requested page and the partner's total",
          %{partner: partner, enrolments: [_, _, third]} do
       {:ok, page} = Page.new(%{number: 2, size: 2})
 
@@ -181,7 +181,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
       assert id == third.id
     end
 
-    test "[RM_7_7] returns no entries after the last page", %{partner: partner} do
+    test "[BE_7_7] returns no entries after the last page", %{partner: partner} do
       {:ok, page} = Page.new(%{number: 3, size: 2})
 
       assert MemberStore.list_enrolments(partner, page) == %{entries: [], total: 3}
@@ -189,14 +189,14 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
   end
 
   describe "fetch/2" do
-    test "[RM_7_7] fetches the partner's enrolment by the member's public id" do
+    test "[BE_7_7] fetches the partner's enrolment by the member's public id" do
       partner = Partners.demo_partner_id()
       enrolment = enrol!(partner, "C-1", "ada.t14@example.com")
 
       assert MemberStore.fetch_enrolment(partner, enrolment.member.public_id) == {:ok, enrolment}
     end
 
-    test "[RM_7_27] lists the partner's enrolments of some members, leaving out the others" do
+    test "[BE_7_27] lists the partner's enrolments of some members, leaving out the others" do
       partner = insert_partner!("Directory Acme")
       ada = enrol!(partner, "A-1", "ada.t14@directory.example")
       grace = enrol!(partner, "A-2", "grace.t14@directory.example")
@@ -208,7 +208,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
       refute grace in MemberStore.list_enrolments_of(partner, ids)
     end
 
-    test "[RM_7_7] returns not found for a member of another partner or an unknown member" do
+    test "[BE_7_7] returns not found for a member of another partner or an unknown member" do
       enrolment = enrol!(insert_partner!("Acme Store"), "C-1", "ada.t14@example.com")
 
       assert MemberStore.fetch_enrolment(Partners.demo_partner_id(), enrolment.member.public_id) ==
@@ -220,7 +220,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
   end
 
   describe "the catalog of every member" do
-    test "[RM_7_10] lists every member with their enrolments, one page at a time" do
+    test "[BE_7_10] lists every member with their enrolments, one page at a time" do
       acme = insert_partner!("Members Acme")
       globex = insert_partner!("Members Globex")
       enrol!(acme, "A-1", "ada.t14@catalog.example")
@@ -239,7 +239,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
                MemberStore.list_members(%Page{number: 2, size: 1}, %{})
     end
 
-    test "[RM_7_10] fetches any member with their enrolments, or not found" do
+    test "[BE_7_10] fetches any member with their enrolments, or not found" do
       acme = insert_partner!("Fetch Acme")
       %Enrolment{member: member} = enrol!(acme, "A-1", "lin.t14@catalog.example")
 
@@ -249,7 +249,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
       assert MemberStore.fetch_member(Ecto.UUID.generate()) == {:error, :not_found}
     end
 
-    test "[RM_7_10] counts the enrolments of some partners" do
+    test "[BE_7_10] counts the enrolments of some partners" do
       acme = insert_partner!("Count Acme")
       empty = insert_partner!("Count Empty")
       enrol!(acme, "A-1", "one.t14@catalog.example")
@@ -259,7 +259,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
     end
   end
 
-  test "[RM_7_18] counts every member once, however many partners enrolled them" do
+  test "[BE_7_18] counts every member once, however many partners enrolled them" do
     acme = insert_partner!("Members Acme")
     globex = insert_partner!("Members Globex")
     enrol!(acme, "A-1", "ada.t14@count.example")
@@ -269,7 +269,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
     assert MemberStore.count_members() == 2
   end
 
-  test "[RM_7_19] finds members by a part of their email, in any case, counting only them" do
+  test "[BE_7_19] finds members by a part of their email, in any case, counting only them" do
     acme = insert_partner!("Search Acme")
     enrol!(acme, "A-1", "ada.lovelace.t14@search.example")
     enrol!(acme, "A-2", "grace.t14@search.example")
@@ -288,7 +288,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
              MemberStore.list_members(%Page{number: 1, size: 5}, %{email: "%"})
   end
 
-  test "[RM_7_25] finds the members of a partner, with all their enrolments, and by email too" do
+  test "[BE_7_25] finds the members of a partner, with all their enrolments, and by email too" do
     acme = insert_partner!("Filter Acme")
     globex = insert_partner!("Filter Globex")
     enrol!(acme, "A-1", "ada.t14@filter.example")
@@ -310,7 +310,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
   end
 
   describe "a partner's customer reference" do
-    test "[RM_10_3] finds the partner's enrolment, with its member, and no other's" do
+    test "[BE_10_3] finds the partner's enrolment, with its member, and no other's" do
       partner = Partners.demo_partner_id()
       %Enrolment{id: id} = enrol!(partner, "C-1", "ada.t14@example.com")
       enrol!(insert_partner!("Acme Store"), "C-2", "ada.t14@example.com")
@@ -321,7 +321,7 @@ defmodule LoyaltyEngine.Members.Adapters.Ecto.MemberStoreTest do
       assert MemberStore.fetch_enrolment_by_reference(partner, "C-2") == {:error, :not_found}
     end
 
-    test "[RM_10_3] renames the customer" do
+    test "[BE_10_3] renames the customer" do
       partner = Partners.demo_partner_id()
 
       changeset =

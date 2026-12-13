@@ -7,7 +7,7 @@ defmodule LoyaltyEngine.Identity.ApiKeyTest do
 
   @partner "4c2a1f1e-3b5d-4e6f-8a9b-0c1d2e3f4a5b"
 
-  test "[RM_7_8] generates le_live_<lookup id>_<secret> and the hash of the whole secret" do
+  test "[BE_7_8] generates le_live_<lookup id>_<secret> and the hash of the whole secret" do
     %{secret: secret, lookup_id: lookup_id, secret_hash: secret_hash} = ApiKey.generate()
 
     assert secret =~ ~r/\Ale_live_[a-z2-7]{16}_[A-Za-z0-9_-]{43}\z/
@@ -16,7 +16,7 @@ defmodule LoyaltyEngine.Identity.ApiKeyTest do
     refute ApiKey.generate().secret == secret
   end
 
-  test "[RM_7_8] reads the lookup id of a secret, whose random part may contain _" do
+  test "[BE_7_8] reads the lookup id of a secret, whose random part may contain _" do
     assert ApiKey.lookup_id("le_live_abc_se_cr_et") == {:ok, "abc"}
 
     for invalid <- ["le_live_abc", "le_live__secret", "le_live_abc_", "le_pat_x", nil, 42] do
@@ -24,13 +24,13 @@ defmodule LoyaltyEngine.Identity.ApiKeyTest do
     end
   end
 
-  test "[RM_7_8] tells an API key from other bearer tokens by its prefix" do
+  test "[BE_7_8] tells an API key from other bearer tokens by its prefix" do
     assert ApiKey.api_key?("le_live_abc_secret")
     refute ApiKey.api_key?("le_pat_secret")
     refute ApiKey.api_key?(nil)
   end
 
-  test "[RM_7_8] matches only the secret whose hash is stored" do
+  test "[BE_7_8] matches only the secret whose hash is stored" do
     %{secret: secret, secret_hash: secret_hash} = ApiKey.generate()
     api_key = %ApiKey{secret_hash: secret_hash}
 
@@ -38,7 +38,7 @@ defmodule LoyaltyEngine.Identity.ApiKeyTest do
     refute ApiKey.matches?(api_key, secret <> "x")
   end
 
-  test "[RM_7_8] a new key of the partner needs a trimmed name of 1 to 100 characters" do
+  test "[BE_7_8] a new key of the partner needs a trimmed name of 1 to 100 characters" do
     generated = ApiKey.generate()
     changeset = ApiKey.create_changeset(@partner, generated, nil, %{name: " Shop "})
 
@@ -62,7 +62,7 @@ defmodule LoyaltyEngine.Identity.ApiKeyTest do
     end
   end
 
-  test "[RM_11_3] a new key may have up to 20 address ranges, kept in canonical form" do
+  test "[BE_11_3] a new key may have up to 20 address ranges, kept in canonical form" do
     generated = ApiKey.generate()
 
     changeset =
@@ -97,7 +97,7 @@ defmodule LoyaltyEngine.Identity.ApiKeyTest do
     end
   end
 
-  test "[RM_11_3] replaces the address ranges of a key, an empty list allowing any address" do
+  test "[BE_11_3] replaces the address ranges of a key, an empty list allowing any address" do
     api_key = %ApiKey{name: "Shop", allowed_ips: ["203.0.113.0/24"]}
 
     changeset = ApiKey.allowed_ips_changeset(api_key, %{allowed_ips: ["198.51.100.1"]})
@@ -113,7 +113,7 @@ defmodule LoyaltyEngine.Identity.ApiKeyTest do
     end
   end
 
-  test "[RM_11_3] a key allows any address without ranges, and only theirs with them" do
+  test "[BE_11_3] a key allows any address without ranges, and only theirs with them" do
     assert ApiKey.allows?(%ApiKey{allowed_ips: []}, {198, 51, 100, 1})
     assert ApiKey.allows?(%ApiKey{allowed_ips: []}, nil)
 

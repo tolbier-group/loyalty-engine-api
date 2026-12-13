@@ -63,11 +63,11 @@ defmodule LoyaltyEngineApi.Sessions.ControllerTest do
   end
 
   describe "POST /api/v1/sign-in-links" do
-    test "[RM_7_5] answers 202 for a known email and emails a link", %{email: email} do
+    test "[BE_7_5] answers 202 for a known email and emails a link", %{email: email} do
       emailed_token(email)
     end
 
-    test "[RM_7_5] answers the same 202 for an unknown email, sending nothing", %{email: email} do
+    test "[BE_7_5] answers the same 202 for an unknown email, sending nothing", %{email: email} do
       stub(SignInLinkSenderMock, :deliver, fn _to, _link -> :ok end)
 
       known = request_link(email)
@@ -78,7 +78,7 @@ defmodule LoyaltyEngineApi.Sessions.ControllerTest do
       assert_documented(unknown)
     end
 
-    test "[RM_7_5] answers 422 required without an email" do
+    test "[BE_7_5] answers 422 required without an email" do
       conn = request_link(nil)
 
       assert [%{"code" => "required", "source" => %{"pointer" => "/data/attributes/email"}}] =
@@ -87,7 +87,7 @@ defmodule LoyaltyEngineApi.Sessions.ControllerTest do
       assert_documented(conn)
     end
 
-    test "[RM_7_5] answers 429 after 5 requests for an email in an hour" do
+    test "[BE_7_5] answers 429 after 5 requests for an email in an hour" do
       stub(SignInLinkSenderMock, :deliver, fn _to, _link -> :ok end)
       email = "Ada-#{System.unique_integer([:positive])}@example.com"
 
@@ -100,7 +100,7 @@ defmodule LoyaltyEngineApi.Sessions.ControllerTest do
       assert_documented(conn)
     end
 
-    test "[RM_7_5] answers 429 after 20 requests from an address in an hour" do
+    test "[BE_7_5] answers 429 after 20 requests from an address in an hour" do
       conn = client()
 
       for n <- 1..20,
@@ -115,7 +115,7 @@ defmodule LoyaltyEngineApi.Sessions.ControllerTest do
   end
 
   describe "POST /api/v1/sessions" do
-    test "[RM_7_5] signs in with the emailed token, setting the session cookie",
+    test "[BE_7_5] signs in with the emailed token, setting the session cookie",
          %{user: user, email: email} do
       token = emailed_token(email)
 
@@ -134,7 +134,7 @@ defmodule LoyaltyEngineApi.Sessions.ControllerTest do
       assert_documented(conn)
     end
 
-    test "[RM_7_5] answers 401 for a used, unknown, or missing token", %{email: email} do
+    test "[BE_7_5] answers 401 for a used, unknown, or missing token", %{email: email} do
       token = emailed_token(email)
       assert sign_in(token).status == 201
 
@@ -150,7 +150,7 @@ defmodule LoyaltyEngineApi.Sessions.ControllerTest do
   end
 
   describe "POST /api/v1/sessions with a demo link" do
-    test "[RM_8_21] signs in any number of times, recording each in the audit log",
+    test "[BE_8_21] signs in any number of times, recording each in the audit log",
          %{user: user, email: email} do
       {:ok, %{url: "https://app.test/sign-in#token=" <> token}} = Identity.create_demo_link(email)
 
@@ -184,7 +184,7 @@ defmodule LoyaltyEngineApi.Sessions.ControllerTest do
   end
 
   describe "DELETE /api/v1/sessions/current" do
-    test "[RM_7_5] signs out with the CSRF token, ending the session and its cookie", %{
+    test "[BE_7_5] signs out with the CSRF token, ending the session and its cookie", %{
       email: email
     } do
       %{conn: conn, csrf: csrf} = signed_in(email)
@@ -197,7 +197,7 @@ defmodule LoyaltyEngineApi.Sessions.ControllerTest do
       assert conn |> get(~p"/api/v1/me") |> json_response(401, @media_type)
     end
 
-    test "[RM_7_5] answers 403 without the CSRF token of the session, keeping it", %{email: email} do
+    test "[BE_7_5] answers 403 without the CSRF token of the session, keeping it", %{email: email} do
       %{conn: conn} = signed_in(email)
 
       for headers <- [[], [{"x-csrf-token", "forged"}]] do
@@ -211,7 +211,7 @@ defmodule LoyaltyEngineApi.Sessions.ControllerTest do
       assert conn |> get(~p"/api/v1/me") |> json_response(200, @media_type)
     end
 
-    test "[RM_7_5] answers 401 without a session" do
+    test "[BE_7_5] answers 401 without a session" do
       conn = delete(client(), ~p"/api/v1/sessions/current")
 
       assert [%{"code" => "unauthenticated"}] = json_response(conn, 401, @media_type)["errors"]

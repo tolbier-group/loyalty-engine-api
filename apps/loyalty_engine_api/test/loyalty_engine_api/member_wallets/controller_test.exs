@@ -92,7 +92,7 @@ defmodule LoyaltyEngineApi.MemberWallets.ControllerTest do
   defp attributes(document), do: Enum.map(document["data"], & &1["attributes"])
 
   describe "GET /api/v1/me/wallets" do
-    test "[RM_9_2] lists the member's balance in every program, and nothing of others",
+    test "[BE_9_2] lists the member's balance in every program, and nothing of others",
          %{member_conn: conn} do
       conn = get(conn, ~p"/api/v1/me/wallets")
       document = json_response(conn, 200, @media_type)
@@ -118,7 +118,7 @@ defmodule LoyaltyEngineApi.MemberWallets.ControllerTest do
   end
 
   describe "GET /api/v1/me/transactions" do
-    test "[RM_9_2] lists the member's movements in every program, newest first, and nothing of others",
+    test "[BE_9_2] lists the member's movements in every program, newest first, and nothing of others",
          %{member_conn: conn} do
       conn = get(conn, ~p"/api/v1/me/transactions")
       document = json_response(conn, 200, @media_type)
@@ -134,7 +134,7 @@ defmodule LoyaltyEngineApi.MemberWallets.ControllerTest do
       assert document["meta"] == %{"total" => 4}
     end
 
-    test "[RM_9_2] pages the movements as the other collections", %{member_conn: conn} do
+    test "[BE_9_2] pages the movements as the other collections", %{member_conn: conn} do
       conn = get(conn, "/api/v1/me/transactions?page[number]=2&page[size]=3")
       document = json_response(conn, 200, @media_type)
 
@@ -146,7 +146,7 @@ defmodule LoyaltyEngineApi.MemberWallets.ControllerTest do
     end
   end
 
-  test "[RM_9_2] answers 403 to a user who is not a member, and 401 without credentials" do
+  test "[BE_9_2] answers 403 to a user who is not a member, and 401 without credentials" do
     {:ok, user} = Identity.register_user(%{email: "op.t26@example.com", operator: true})
     {:ok, %{secret: secret}} = Identity.create_personal_token(user, %{name: "tests"})
     conn = put_req_header(build_conn(), "authorization", "Bearer " <> secret)
@@ -162,7 +162,7 @@ defmodule LoyaltyEngineApi.MemberWallets.ControllerTest do
     end
   end
 
-  test "[RM_9_6] lists the balances of two linked members by account, oldest first",
+  test "[BE_9_6] lists the balances of two linked members by account, oldest first",
        %{member_conn: conn, user: user, ada_wallet: ada_wallet, lin_id: lin_id} do
     TokenStore.link_member(user, lin_id)
 

@@ -110,7 +110,7 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
     end
   end
 
-  test "[RM_10_3] a pending customer enrols an unknown customer", %{partner: partner} do
+  test "[BE_10_3] a pending customer enrols an unknown customer", %{partner: partner} do
     import = import!(partner, [customer(1, "C-1", "ada@example.com")])
     with_pipeline(fn -> assert_outcomes(import, [{:applied, nil}]) end)
 
@@ -120,7 +120,7 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
     assert SqlConstraints.count("ledger.wallets") == 1
   end
 
-  test "[RM_10_3] applies the rows of a customer in the order of the file", %{partner: partner} do
+  test "[BE_10_3] applies the rows of a customer in the order of the file", %{partner: partner} do
     names = for n <- 1..30, do: "Name #{n}"
 
     rows =
@@ -132,7 +132,7 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
     assert {:ok, %{entries: [%{name: "Name 30"}]}} = Members.list_members(partner, %{})
   end
 
-  test "[RM_10_3] a customer applied but not stored as such is applied again", %{
+  test "[BE_10_3] a customer applied but not stored as such is applied again", %{
     partner: partner
   } do
     import = import!(partner, [customer(1, "C-1", "ada@example.com")])
@@ -158,7 +158,7 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
     assert SqlConstraints.count("members.enrolments") == 1
   end
 
-  test "[RM_10_3] takes the rows of an import that arrives while it runs", %{partner: partner} do
+  test "[BE_10_3] takes the rows of an import that arrives while it runs", %{partner: partner} do
     with_pipeline(fn ->
       first = import!(partner, [customer(1, "C-1", "ada@example.com")])
       assert_outcomes(first, [{:applied, nil}])
@@ -168,7 +168,7 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
     end)
   end
 
-  test "[RM_10_4] an operation waits for the customers of its file", %{partner: partner} do
+  test "[BE_10_4] an operation waits for the customers of its file", %{partner: partner} do
     import =
       import!(partner, [
         customer(1, "C-1", "ada@example.com"),
@@ -193,7 +193,7 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
     assert_received {:released, [{:applied, nil}, {:applied, nil}, {:pending, nil}]}
   end
 
-  test "[RM_10_4] applies the operations of a customer in order, and completes the import", %{
+  test "[BE_10_4] applies the operations of a customer in order, and completes the import", %{
     partner: partner
   } do
     import =
@@ -211,7 +211,7 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
     assert Repo.get!(Import, import.id).status == :completed
   end
 
-  test "[RM_10_4] a failed row does not stop the others", %{partner: partner} do
+  test "[BE_10_4] a failed row does not stop the others", %{partner: partner} do
     import =
       import!(partner, [
         customer(1, "C-1", "ada@example.com"),
@@ -235,7 +235,7 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
     assert Repo.get!(Import, import.id).status == :completed
   end
 
-  test "[RM_10_4] the same file uploaded again moves no points", %{partner: partner} do
+  test "[BE_10_4] the same file uploaded again moves no points", %{partner: partner} do
     rows = [
       customer(1, "C-1", "ada@example.com"),
       operation(2, "C-1", "op-1", "earn", 100),
@@ -254,7 +254,7 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
     assert SqlConstraints.count("ledger.transactions") == 2
   end
 
-  test "[RM_10_6] an import records one event, when it ends, and none of its operations", %{
+  test "[BE_10_6] an import records one event, when it ends, and none of its operations", %{
     partner: partner
   } do
     for adapter <- [ImportWebhooks, EndpointStore, EventStore], do: stub_with_adapter(adapter)
@@ -281,7 +281,7 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
              Jason.decode!(event.payload)
   end
 
-  test "[RM_10_6] an import whose end is not notified does not end, and is tried again", %{
+  test "[BE_10_6] an import whose end is not notified does not end, and is tried again", %{
     partner: partner
   } do
     import = import!(partner, [customer(1, "C-1", "ada@example.com")])
@@ -305,7 +305,7 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
     assert Repo.get!(Import, import.id).status == :completed
   end
 
-  test "[RM_10_9] a batch of outcomes waits for an unavailable database", %{partner: partner} do
+  test "[BE_10_9] a batch of outcomes waits for an unavailable database", %{partner: partner} do
     enrol!(partner, "C-1", "ada@example.com")
     import = import!(partner, [operation(1, "C-1", "op-1", "earn", 100)])
     test = self()
@@ -336,7 +336,7 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
     refute_received :earned
   end
 
-  test "[RM_10_9] a failed row whose outcome cannot be stored holds its customer's next rows", %{
+  test "[BE_10_9] a failed row whose outcome cannot be stored holds its customer's next rows", %{
     partner: partner
   } do
     enrol!(partner, "C-1", "ada@example.com")

@@ -97,7 +97,7 @@ defmodule LoyaltyEngine.WebhooksTest do
   describe "recording the events" do
     setup :with_endpoint
 
-    test "[RM_8_2] a confirmed earn records one event and enqueues its delivery, once for a retried request",
+    test "[BE_8_2] a confirmed earn records one event and enqueues its delivery, once for a retried request",
          ctx do
       {:ok, transaction} = earn(ctx)
       assert {:ok, %{public_id: replayed}} = earn(ctx)
@@ -111,7 +111,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       assert_enqueued(worker: DeliveryWorker, args: %{event_id: event.id}, queue: :webhooks)
     end
 
-    test "[RM_8_2] each movement notifies with the type of its kind", ctx do
+    test "[BE_8_2] each movement notifies with the type of its kind", ctx do
       {:ok, _earn} = earn(ctx)
 
       {:ok, redemption} =
@@ -135,7 +135,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       assert length(all_enqueued(worker: DeliveryWorker)) == 3
     end
 
-    test "[RM_8_2] the payload names the movement, its entries, and the member as the partner enrolled them",
+    test "[BE_8_2] the payload names the movement, its entries, and the member as the partner enrolled them",
          ctx do
       {:ok, transaction} = earn(ctx)
       [event] = events()
@@ -159,7 +159,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       assert entries |> Enum.map(& &1["amount"]) |> Enum.sort() == [-100, 100]
     end
 
-    test "[RM_8_2] a rejected movement records and enqueues nothing", ctx do
+    test "[BE_8_2] a rejected movement records and enqueues nothing", ctx do
       assert {:error, :insufficient_balance} =
                Ledger.redeem_points(ctx.partner, %{
                  wallet_id: ctx.wallet,
@@ -172,7 +172,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       refute_enqueued(worker: DeliveryWorker)
     end
 
-    test "[RM_8_2] a movement rolled back with its transaction leaves no event or job", ctx do
+    test "[BE_8_2] a movement rolled back with its transaction leaves no event or job", ctx do
       assert Transaction.run(fn ->
                {:ok, _transaction} = earn(ctx)
                {:error, :rolled_back}
@@ -195,7 +195,7 @@ defmodule LoyaltyEngine.WebhooksTest do
     defp deliver(event, attempt \\ 1),
       do: perform_job(DeliveryWorker, %{event_id: event.id}, attempt: attempt)
 
-    test "[RM_8_2] records a failed answer and leaves the event pending for a retry",
+    test "[BE_8_2] records a failed answer and leaves the event pending for a retry",
          %{event: event} do
       Req.Test.stub(WebhookClient, &Plug.Conn.send_resp(&1, 500, "boom"))
 
@@ -205,7 +205,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       assert Repo.reload!(event).status == :pending
     end
 
-    test "[RM_8_2] records an attempt without a response, and marks the event failed after the last",
+    test "[BE_8_2] records an attempt without a response, and marks the event failed after the last",
          %{event: event} do
       Req.Test.stub(WebhookClient, &Req.Test.transport_error(&1, :timeout))
 
@@ -219,7 +219,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       assert Repo.reload!(event).status == :failed
     end
 
-    test "[RM_8_2] a delivered event is not posted again", %{event: event} do
+    test "[BE_8_2] a delivered event is not posted again", %{event: event} do
       Req.Test.stub(WebhookClient, &Plug.Conn.send_resp(&1, 200, "ok"))
       assert deliver(event) == :ok
 
@@ -228,7 +228,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       assert length(attempts()) == 1
     end
 
-    test "[RM_8_2] attempts are append-only", %{event: event} do
+    test "[BE_8_2] attempts are append-only", %{event: event} do
       Req.Test.stub(WebhookClient, &Plug.Conn.send_resp(&1, 200, "ok"))
       :ok = deliver(event)
 
@@ -243,7 +243,7 @@ defmodule LoyaltyEngine.WebhooksTest do
           {[:delivered, :failed], "the success first"},
           {[:failed, :delivered], "the failure first"}
         ] do
-      test "[RM_8_9] overlapping attempts are both recorded, and the event stays delivered, #{label}",
+      test "[BE_8_9] overlapping attempts are both recorded, and the event stays delivered, #{label}",
            %{event: event} do
         for status <- unquote(order) do
           code = if status == :delivered, do: 204, else: 503
@@ -261,7 +261,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       end
     end
 
-    test "[RM_11_16] posts the stored payload to the checked address of its host, signed, and marks it delivered",
+    test "[BE_11_16] posts the stored payload to the checked address of its host, signed, and marks it delivered",
          %{event: event, endpoint: endpoint} do
       test = self()
 
@@ -299,7 +299,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       assert Repo.reload!(event).status == :delivered
     end
 
-    test "[RM_11_16] refuses without connecting a host that resolves to a private address",
+    test "[BE_11_16] refuses without connecting a host that resolves to a private address",
          %{event: event, endpoint: endpoint} do
       Req.Test.stub(WebhookClient, fn _conn -> flunk("connected") end)
 
@@ -325,7 +325,7 @@ defmodule LoyaltyEngine.WebhooksTest do
     end
   end
 
-  test "[RM_8_2] retries 8 attempts in all, over about 28 hours" do
+  test "[BE_8_2] retries 8 attempts in all, over about 28 hours" do
     assert DeliveryWorker.new(%{event_id: 1}).changes.max_attempts == 8
 
     waits = Enum.map(1..7, &DeliveryWorker.backoff(%Oban.Job{attempt: &1}))
@@ -343,7 +343,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       %{first: first, second: second}
     end
 
-    test "[RM_8_3] lists the partner's events newest first, a page at a time", ctx do
+    test "[BE_8_3] lists the partner's events newest first, a page at a time", ctx do
       assert {:ok, %{entries: [newest], total: 2, page: %{number: 1, size: 1}}} =
                Webhooks.list_events(ctx.partner, %{size: 1})
 
@@ -352,7 +352,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       assert Webhooks.list_events(ctx.partner, %{size: 0}) == {:error, :invalid_page}
     end
 
-    test "[RM_8_3] fetches an event of the partner with its attempts in order", ctx do
+    test "[BE_8_3] fetches an event of the partner with its attempts in order", ctx do
       Req.Test.stub(WebhookClient, &Plug.Conn.send_resp(&1, 500, "boom"))
       {:error, _reason} = perform_job(DeliveryWorker, %{event_id: ctx.first.id})
       {:error, _reason} = perform_job(DeliveryWorker, %{event_id: ctx.first.id}, attempt: 2)
@@ -368,7 +368,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       assert Webhooks.fetch_event(ctx.partner, "evt_unknown") == {:error, :not_found}
     end
 
-    test "[RM_8_3] redelivers only a failed event, with a new job for the same event", ctx do
+    test "[BE_8_3] redelivers only a failed event, with a new job for the same event", ctx do
       assert Webhooks.redeliver_event(ctx.partner, ctx.first.public_id) == {:error, :not_failed}
 
       Repo.update_all(from(e in Event, where: e.id == ^ctx.first.id), set: [status: :failed])
@@ -406,7 +406,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       answer
     end
 
-    test "[RM_8_4] a failing endpoint is retried after the backoff of D62, then delivered", ctx do
+    test "[BE_8_4] a failing endpoint is retried after the backoff of D62, then delivered", ctx do
       failing_then_ok(2)
       {:ok, _transaction} = earn(ctx)
 
@@ -426,7 +426,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       assert [%Event{status: :delivered}] = events()
     end
 
-    test "[RM_8_4] gives up after 8 attempts, marks the event failed, and records each one",
+    test "[BE_8_4] gives up after 8 attempts, marks the event failed, and records each one",
          ctx do
       Req.Test.stub(WebhookClient, &Plug.Conn.send_resp(&1, 500, "boom"))
       {:ok, _transaction} = earn(ctx)
@@ -438,7 +438,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       assert [%Event{status: :failed}] = events()
     end
 
-    test "[RM_8_4] a redelivered failed event keeps its id, continues its attempts, and arrives",
+    test "[BE_8_4] a redelivered failed event keeps its id, continues its attempts, and arrives",
          ctx do
       test = self()
       Req.Test.stub(WebhookClient, &Plug.Conn.send_resp(&1, 500, "boom"))
@@ -459,7 +459,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       assert [%Event{status: :delivered, public_id: ^id}] = events()
     end
 
-    test "[RM_8_4] a retried movement is delivered once, and every attempt carries one id", ctx do
+    test "[BE_8_4] a retried movement is delivered once, and every attempt carries one id", ctx do
       test = self()
       failing = failing_then_ok(1)
 
@@ -480,7 +480,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       assert [%Event{public_id: ^id, status: :delivered}] = events()
     end
 
-    test "[RM_8_4] the partner verifies each delivery with its secret", ctx do
+    test "[BE_8_4] the partner verifies each delivery with its secret", ctx do
       test = self()
 
       Req.Test.stub(WebhookClient, fn conn ->
@@ -502,7 +502,7 @@ defmodule LoyaltyEngine.WebhooksTest do
   end
 
   describe "the demo receiver" do
-    test "[RM_8_5] switches between the demo receiver and the partner's URL, keeping the secret",
+    test "[BE_8_5] switches between the demo receiver and the partner's URL, keeping the secret",
          %{partner: partner} do
       {:ok, own} = Webhooks.put_endpoint(partner, %{url: @url})
       refute Webhooks.demo_receiver?(own)
@@ -515,7 +515,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       assert back.url == @url
     end
 
-    test "[RM_8_5] rotates the secret, of the demo receiver's endpoint too", %{partner: partner} do
+    test "[BE_8_5] rotates the secret, of the demo receiver's endpoint too", %{partner: partner} do
       {:ok, first} = Webhooks.rotate_secret(partner)
       {:ok, rotated} = Webhooks.rotate_secret(partner)
 
@@ -526,7 +526,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       assert secret == rotated.secret
     end
 
-    test "[RM_8_5] accepts plain http to the local server where it is allowed", %{
+    test "[BE_8_5] accepts plain http to the local server where it is allowed", %{
       partner: partner
     } do
       assert {:ok, endpoint} =
@@ -538,7 +538,7 @@ defmodule LoyaltyEngine.WebhooksTest do
                Webhooks.put_endpoint(partner, %{url: "http://localhost.evil.example/x"})
     end
 
-    test "[RM_8_7] a registered partner has its endpoint at the demo receiver, which no read creates",
+    test "[BE_8_7] a registered partner has its endpoint at the demo receiver, which no read creates",
          %{partner: partner} do
       assert {:ok, %Endpoint{enabled: true, secret: "whsec_" <> _key} = endpoint} =
                Webhooks.fetch_endpoint(partner)
@@ -557,14 +557,14 @@ defmodule LoyaltyEngine.WebhooksTest do
       assert Repo.get_by(Endpoint, partner_id: bare) == nil
     end
 
-    test "[RM_8_7] a movement of a partner without its endpoint fails instead of notifying nothing",
+    test "[BE_8_7] a movement of a partner without its endpoint fails instead of notifying nothing",
          ctx do
       Repo.delete_all(from e in Endpoint, where: e.partner_id == ^ctx.partner)
 
       assert_raise RuntimeError, ~r/no webhook endpoint/, fn -> earn(ctx) end
     end
 
-    test "[RM_8_7] a partner notifies the demo receiver by default; only a disabled endpoint records nothing",
+    test "[BE_8_7] a partner notifies the demo receiver by default; only a disabled endpoint records nothing",
          ctx do
       {:ok, _transaction} = earn(ctx)
       assert [%Event{}] = events()
@@ -577,7 +577,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       assert length(events()) == 1
     end
 
-    test "[RM_8_7] stores the secret encrypted, and an update keeps it",
+    test "[BE_8_7] stores the secret encrypted, and an update keeps it",
          %{partner: partner} do
       {:ok, created} = Webhooks.fetch_endpoint(partner)
 
@@ -600,7 +600,7 @@ defmodule LoyaltyEngine.WebhooksTest do
   end
 
   describe "managing the endpoint" do
-    test "[RM_8_11] accepts only an https URL, for a known partner's endpoint, by field error code",
+    test "[BE_8_11] accepts only an https URL, for a known partner's endpoint, by field error code",
          %{partner: partner} do
       assert {:error, {:invalid, %{url: :invalid_format}}} =
                Webhooks.put_endpoint(partner, %{url: "http://partner.example.com"})
@@ -621,7 +621,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       assert {:ok, %Endpoint{url: @url}} = Webhooks.put_endpoint(partner, %{url: @url})
     end
 
-    test "[RM_8_25] sets the share of deliveries the demo receiver fails, from 0 to 100",
+    test "[BE_8_25] sets the share of deliveries the demo receiver fails, from 0 to 100",
          %{partner: partner} do
       demo_url = Webhooks.demo_receiver_url(partner)
 
@@ -648,7 +648,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       assert Webhooks.demo_failure_rate(own) == 0
     end
 
-    test "[RM_11_16] refuses a URL whose host is or resolves to a private or reserved address",
+    test "[BE_11_16] refuses a URL whose host is or resolves to a private or reserved address",
          %{partner: partner} do
       for url <- [
             "https://127.0.0.1/hooks",
@@ -686,7 +686,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       %{import | status: :completed, applied_rows: 1}
     end
 
-    test "[RM_10_6] records one event with its totals and enqueues its delivery", ctx do
+    test "[BE_10_6] records one event with its totals and enqueues its delivery", ctx do
       import = completed_import(ctx.partner)
       assert :ok = Webhooks.record_import(import)
       assert :ok = Webhooks.record_import(import)
@@ -711,13 +711,13 @@ defmodule LoyaltyEngine.WebhooksTest do
              }
     end
 
-    test "[RM_10_6] records nothing for a disabled endpoint", %{partner: partner} do
+    test "[BE_10_6] records nothing for a disabled endpoint", %{partner: partner} do
       {:ok, _endpoint} = Webhooks.put_endpoint(partner, %{url: @url, enabled: false})
       assert :ok = Webhooks.record_import(completed_import(partner))
       assert events() == []
     end
 
-    test "[RM_10_6] the database rejects an event of the wrong kind", ctx do
+    test "[BE_10_6] the database rejects an event of the wrong kind", ctx do
       :ok = Webhooks.record_import(completed_import(ctx.partner))
 
       for change <- ["type = 'transaction.earned'", "import_id = NULL"] do

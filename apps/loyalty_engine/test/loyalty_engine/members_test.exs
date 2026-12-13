@@ -58,7 +58,7 @@ defmodule LoyaltyEngine.MembersTest do
     end)
   end
 
-  test "[RM_7_7] returns validation errors without starting a transaction" do
+  test "[BE_7_7] returns validation errors without starting a transaction" do
     expect_partner()
 
     assert Members.enrol(@partner_id, %{name: "", email: "ada"}) ==
@@ -67,14 +67,14 @@ defmodule LoyaltyEngine.MembersTest do
                %{customer_reference: :required, name: :required, email: :invalid_format}}}
   end
 
-  test "[RM_7_7] rejects an unknown partner, or an id that is not a UUID, without enrolling" do
+  test "[BE_7_7] rejects an unknown partner, or an id that is not a UUID, without enrolling" do
     expect(PartnerFetcherMock, :fetch, fn @partner_id -> {:error, :not_found} end)
 
     assert Members.enrol(@partner_id, @attrs) == {:error, :partner_not_found}
     assert Members.enrol("42", @attrs) == {:error, :partner_not_found}
   end
 
-  test "[RM_7_7] enrols a new member, opens their wallet, and notifies them" do
+  test "[BE_7_7] enrols a new member, opens their wallet, and notifies them" do
     expect_partner()
     expect_link(:created)
 
@@ -88,7 +88,7 @@ defmodule LoyaltyEngine.MembersTest do
     assert Members.enrol(@partner_id, @attrs) == {:ok, @enrolment}
   end
 
-  test "[RM_7_7] links an existing member without opening another wallet" do
+  test "[BE_7_7] links an existing member without opening another wallet" do
     expect_partner()
     expect_link(:existing)
     expect_enrol()
@@ -97,7 +97,7 @@ defmodule LoyaltyEngine.MembersTest do
     assert Members.enrol(@partner_id, @attrs) == {:ok, @enrolment}
   end
 
-  test "[RM_7_7] sends no notice with notify: false" do
+  test "[BE_7_7] sends no notice with notify: false" do
     expect_partner()
     expect_link(:existing)
     expect_enrol()
@@ -105,7 +105,7 @@ defmodule LoyaltyEngine.MembersTest do
     assert Members.enrol(@partner_id, @attrs, notify: false) == {:ok, @enrolment}
   end
 
-  test "[RM_7_7] enrols even when the notice fails, and logs it" do
+  test "[BE_7_7] enrols even when the notice fails, and logs it" do
     expect_partner()
     expect_link(:existing)
     expect_enrol()
@@ -117,7 +117,7 @@ defmodule LoyaltyEngine.MembersTest do
     assert log =~ "could not send an enrolment notice: :timeout"
   end
 
-  test "[RM_7_7] returns the store error and sends no notice when the enrolment is rejected" do
+  test "[BE_7_7] returns the store error and sends no notice when the enrolment is rejected" do
     expect_partner()
     expect_link(:existing)
     expect(MemberEnrollerMock, :enrol, fn _changeset, @member -> {:error, :already_enrolled} end)
@@ -125,11 +125,11 @@ defmodule LoyaltyEngine.MembersTest do
     assert Members.enrol(@partner_id, @attrs) == {:error, :already_enrolled}
   end
 
-  test "[RM_7_7] rejects an invalid page without reading members" do
+  test "[BE_7_7] rejects an invalid page without reading members" do
     assert Members.list_members(@partner_id, %{size: 101}) == {:error, :invalid_page}
   end
 
-  test "[RM_7_7] lists the partner's enrolments of the requested page" do
+  test "[BE_7_7] lists the partner's enrolments of the requested page" do
     expect(MemberDirectoryMock, :list_enrolments, fn @partner_id, %Page{number: 2, size: 5} ->
       %{entries: [@enrolment], total: 6}
     end)
@@ -138,7 +138,7 @@ defmodule LoyaltyEngine.MembersTest do
              {:ok, %{entries: [@enrolment], total: 6, page: %Page{number: 2, size: 5}}}
   end
 
-  test "[RM_7_7] fetches the partner's enrolment of a member by public id" do
+  test "[BE_7_7] fetches the partner's enrolment of a member by public id" do
     expect(MemberDirectoryMock, :fetch_enrolment, fn @partner_id, member_id
                                                      when member_id == @member.public_id ->
       {:ok, @enrolment}
@@ -147,12 +147,12 @@ defmodule LoyaltyEngine.MembersTest do
     assert Members.fetch_member(@partner_id, @member.public_id) == {:ok, @enrolment}
   end
 
-  test "[RM_7_7] returns not found for an id that is not a UUID, without reading members" do
+  test "[BE_7_7] returns not found for an id that is not a UUID, without reading members" do
     assert Members.fetch_member(@partner_id, "42") == {:error, :not_found}
   end
 
   describe "the operator's views of members" do
-    test "[RM_7_10] lists every member of a valid page and rejects an invalid one" do
+    test "[BE_7_10] lists every member of a valid page and rejects an invalid one" do
       member = %Member{
         public_id: Ecto.UUID.generate(),
         email: "ada.t17@example.com",
@@ -167,7 +167,7 @@ defmodule LoyaltyEngine.MembersTest do
       assert Members.list_all_members(%{size: 0}) == {:error, :invalid_page}
     end
 
-    test "[RM_7_10] fetches any member, and an id that is not a UUID is not found" do
+    test "[BE_7_10] fetches any member, and an id that is not a UUID is not found" do
       id = Ecto.UUID.generate()
       expect(MemberCatalogMock, :fetch_member, fn ^id -> {:error, :not_found} end)
 
@@ -175,7 +175,7 @@ defmodule LoyaltyEngine.MembersTest do
       assert Members.fetch_any_member("42") == {:error, :not_found}
     end
 
-    test "[RM_7_10] counts the enrolments of partners, 0 for one without any" do
+    test "[BE_7_10] counts the enrolments of partners, 0 for one without any" do
       [acme, empty] = [Ecto.UUID.generate(), Ecto.UUID.generate()]
       expect(MemberCatalogMock, :count_by_partners, fn [^acme, ^empty] -> %{acme => 3} end)
 
@@ -183,13 +183,13 @@ defmodule LoyaltyEngine.MembersTest do
     end
   end
 
-  test "[RM_7_18] counts the members of the platform" do
+  test "[BE_7_18] counts the members of the platform" do
     expect(MemberCatalogMock, :count_members, fn -> 7 end)
 
     assert Members.count_members() == 7
   end
 
-  test "[RM_7_19] lists the members whose email contains a text, a page at a time" do
+  test "[BE_7_19] lists the members whose email contains a text, a page at a time" do
     member = %Member{
       public_id: Ecto.UUID.generate(),
       email: "ada.t17@example.com",
@@ -204,7 +204,7 @@ defmodule LoyaltyEngine.MembersTest do
              Members.list_all_members(%{number: 2, size: 5}, %{email: "ADA"})
   end
 
-  test "[RM_7_25] lists the members of a partner, and none for a partner id that is not a UUID" do
+  test "[BE_7_25] lists the members of a partner, and none for a partner id that is not a UUID" do
     partner_id = Ecto.UUID.generate()
 
     expect(MemberCatalogMock, :list_members, fn %{number: 1}, %{partner_id: ^partner_id} ->
@@ -218,7 +218,7 @@ defmodule LoyaltyEngine.MembersTest do
              Members.list_all_members(%{}, %{partner_id: "not-a-uuid"})
   end
 
-  test "[RM_7_27] lists the partner's enrolments of some members, skipping ids that are not UUIDs" do
+  test "[BE_7_27] lists the partner's enrolments of some members, skipping ids that are not UUIDs" do
     expect(MemberDirectoryMock, :list_enrolments_of, fn @partner_id, [member_id]
                                                         when member_id == @member.public_id ->
       [@enrolment]
@@ -227,7 +227,7 @@ defmodule LoyaltyEngine.MembersTest do
     assert Members.list_members_by_ids(@partner_id, [@member.public_id, "42"]) == [@enrolment]
   end
 
-  test "[RM_10_3] fetches the member of a partner's customer reference, trimmed" do
+  test "[BE_10_3] fetches the member of a partner's customer reference, trimmed" do
     expect(MemberDirectoryMock, :fetch_enrolment_by_reference, fn @partner_id, "C-1" ->
       {:ok, @enrolment}
     end)
@@ -235,12 +235,12 @@ defmodule LoyaltyEngine.MembersTest do
     assert Members.fetch_member_by_reference(@partner_id, " C-1 ") == {:ok, @enrolment}
   end
 
-  test "[RM_10_3] finds no member for a partner or a reference of another type" do
+  test "[BE_10_3] finds no member for a partner or a reference of another type" do
     assert Members.fetch_member_by_reference("nope", "C-1") == {:error, :not_found}
     assert Members.fetch_member_by_reference(@partner_id, 1) == {:error, :not_found}
   end
 
-  test "[RM_10_3] renames a partner's customer, or says why not" do
+  test "[BE_10_3] renames a partner's customer, or says why not" do
     expect(MemberEnrollerMock, :rename, fn %Ecto.Changeset{changes: %{name: "Grace"}} ->
       {:ok, %{@enrolment | name: "Grace"}}
     end)

@@ -33,7 +33,7 @@ defmodule LoyaltyEngine.Partners.InviteUserTest do
     %{partner: partner, ada: ada}
   end
 
-  test "[RM_7_14] registers a colleague as a user of the partner, and invites them", %{
+  test "[BE_7_14] registers a colleague as a user of the partner, and invites them", %{
     partner: partner,
     ada: ada
   } do
@@ -56,7 +56,7 @@ defmodule LoyaltyEngine.Partners.InviteUserTest do
     assert {:ok, %{user: ^user}} = Identity.sign_in(token)
   end
 
-  test "[RM_7_14] invites nobody when the email is invalid or taken, or the partner unknown", %{
+  test "[BE_7_14] invites nobody when the email is invalid or taken, or the partner unknown", %{
     partner: partner,
     ada: ada
   } do
@@ -77,7 +77,7 @@ defmodule LoyaltyEngine.Partners.InviteUserTest do
              Partners.invite_user(operator, Ecto.UUID.generate(), %{email: "kim.t18@acme.com"})
   end
 
-  test "[RM_7_14] lets only the partner's users and operators invite to it", %{partner: partner} do
+  test "[BE_7_14] lets only the partner's users and operators invite to it", %{partner: partner} do
     {:ok, globex} = Partners.register(%{name: "Globex"})
 
     {:ok, hank} =

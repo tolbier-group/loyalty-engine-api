@@ -23,7 +23,7 @@ defmodule LoyaltyEngineApi.Settings.ControllerTest do
     :ok
   end
 
-  test "[RM_11_4] gives an API key the API's limits in force, the personal tokens' included" do
+  test "[BE_11_4] gives an API key the API's limits in force, the personal tokens' included" do
     {:ok, acme} = Partners.register(%{name: "Acme"})
     {:ok, user} = Identity.register_user(%{email: "grace@acme.com", partner_id: acme.public_id})
     {:ok, %{secret: key}} = Identity.create_api_key(user, user.partner_id, %{name: "tests"})
@@ -61,7 +61,7 @@ defmodule LoyaltyEngineApi.Settings.ControllerTest do
            }
   end
 
-  test "[RM_11_12] gives any signed-in user the same limits, without a partner" do
+  test "[BE_11_12] gives any signed-in user the same limits, without a partner" do
     {:ok, operator} = Identity.register_user(%{email: "op@example.com", operator: true})
     {:ok, member} = Identity.register_user(%{email: "ada@example.com"})
 
@@ -73,7 +73,7 @@ defmodule LoyaltyEngineApi.Settings.ControllerTest do
     end
   end
 
-  test "[RM_11_12] answers the values that the configuration sets" do
+  test "[BE_11_12] answers the values that the configuration sets" do
     previous = Application.fetch_env!(:loyalty_engine, LoyaltyEngine.Imports)
 
     Application.put_env(
@@ -92,7 +92,7 @@ defmodule LoyaltyEngineApi.Settings.ControllerTest do
              json_response(conn, 200)["data"]["attributes"]["imports"]
   end
 
-  test "[RM_11_12] rejects a request without credentials or with a query" do
+  test "[BE_11_12] rejects a request without credentials or with a query" do
     conn = get(build_conn(), ~p"/api/v1/settings")
 
     assert %{"errors" => [%{"code" => "unauthenticated"}]} = json_response(conn, 401)

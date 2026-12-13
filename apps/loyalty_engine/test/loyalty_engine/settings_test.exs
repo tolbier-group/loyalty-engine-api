@@ -8,7 +8,7 @@ defmodule LoyaltyEngine.SettingsTest do
   alias LoyaltyEngine.Webhooks.Adapters.Oban.DeliveryWorker
   alias LoyaltyEngine.Webhooks.DeliveryPolicy
 
-  test "[RM_11_4] gives the limits in force, the personal tokens' included, read from the contexts that apply them" do
+  test "[BE_11_4] gives the limits in force, the personal tokens' included, read from the contexts that apply them" do
     assert Settings.current() == %{
              webhooks: %{
                max_attempts: 8,
@@ -24,7 +24,7 @@ defmodule LoyaltyEngine.SettingsTest do
            }
   end
 
-  test "[RM_11_12] gives the configured values, such as the import limits and page sizes" do
+  test "[BE_11_12] gives the configured values, such as the import limits and page sizes" do
     put_setting(LoyaltyEngine.Imports, max_bytes: 2_000, max_lines: 3)
     put_setting(LoyaltyEngine.Infrastructure.Page, default_size: 5, max_size: 10)
 
@@ -34,7 +34,7 @@ defmodule LoyaltyEngine.SettingsTest do
            } = Settings.current()
   end
 
-  test "[RM_11_12] the delivery worker applies the policy it publishes" do
+  test "[BE_11_12] the delivery worker applies the policy it publishes" do
     policy = DeliveryPolicy.policy()
 
     assert DeliveryWorker.new(%{event_id: 1}).changes.max_attempts == policy.max_attempts

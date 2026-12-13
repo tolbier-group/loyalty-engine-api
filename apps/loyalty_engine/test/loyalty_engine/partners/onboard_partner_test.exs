@@ -38,7 +38,7 @@ defmodule LoyaltyEngine.Partners.OnboardPartnerTest do
     user_email: "grace.t19@acme.com"
   }
 
-  test "[RM_7_13] creates the partner, its first program, and its first user, and invites them" do
+  test "[BE_7_13] creates the partner, its first program, and its first user, and invites them" do
     test = self()
 
     expect(SignInLinkSenderMock, :deliver_invitation, fn to, link, partner ->
@@ -57,21 +57,21 @@ defmodule LoyaltyEngine.Partners.OnboardPartnerTest do
     assert {:ok, %{user: ^user}} = Identity.sign_in(token)
   end
 
-  test "[RM_7_13] names the program after the partner, and invites nobody without a user" do
+  test "[BE_7_13] names the program after the partner, and invites nobody without a user" do
     expect(SignInLinkSenderMock, :deliver_invitation, 0, fn _to, _link, _partner -> :ok end)
 
     assert {:ok, %{program: %{name: "Acme"}, user: nil}} =
              Partners.onboard(Map.drop(@attrs, [:program_name, :user_email]))
   end
 
-  test "[RM_7_13] creates the user without inviting them when asked" do
+  test "[BE_7_13] creates the user without inviting them when asked" do
     expect(SignInLinkSenderMock, :deliver_invitation, 0, fn _to, _link, _partner -> :ok end)
 
     assert {:ok, %{user: %{email: "grace.t19@acme.com"}}} =
              Partners.onboard(@attrs, invite: false)
   end
 
-  test "[RM_7_13] creates nothing and invites nobody when a part is rejected" do
+  test "[BE_7_13] creates nothing and invites nobody when a part is rejected" do
     expect(SignInLinkSenderMock, :deliver_invitation, 0, fn _to, _link, _partner -> :ok end)
     {:ok, _user} = Identity.register_user(%{email: "taken.t19@example.com"})
 
@@ -85,7 +85,7 @@ defmodule LoyaltyEngine.Partners.OnboardPartnerTest do
     assert count("ledger.programs") == 1
   end
 
-  test "[RM_7_13] reports invalid fields by the field of the onboarding" do
+  test "[BE_7_13] reports invalid fields by the field of the onboarding" do
     assert {:error, {:invalid, %{name: :required}}} = Partners.onboard(%{@attrs | name: ""})
     assert {:error, {:invalid, %{currency: _code}}} = Partners.onboard(%{@attrs | currency: "x"})
 

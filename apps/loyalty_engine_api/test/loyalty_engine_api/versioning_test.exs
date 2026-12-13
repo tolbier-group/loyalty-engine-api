@@ -23,17 +23,17 @@ defmodule LoyaltyEngineApi.VersioningTest do
 
   setup :sign_in_operator
 
-  test "[RM_7_3] GET /api/v1/members serves the members, with links under /api/v1", %{conn: conn} do
+  test "[BE_7_3] GET /api/v1/members serves the members, with links under /api/v1", %{conn: conn} do
     body = conn |> get("/api/v1/members") |> json_api_response(200)
 
     assert body["links"]["first"] =~ ~r{^/api/v1/members\?}
   end
 
-  test "[RM_7_3] the health check stays unversioned at /api/health", %{conn: conn} do
+  test "[BE_7_3] the health check stays unversioned at /api/health", %{conn: conn} do
     assert conn |> get("/api/v1/health") |> response(404)
   end
 
-  test "[RM_7_3] the OpenAPI document describes /api/v1 and the health check, not the legacy routes",
+  test "[BE_7_3] the OpenAPI document describes /api/v1 and the health check, not the legacy routes",
        %{conn: conn} do
     paths = conn |> get("/api/openapi") |> json_response(200) |> Map.fetch!("paths") |> Map.keys()
 
@@ -42,12 +42,12 @@ defmodule LoyaltyEngineApi.VersioningTest do
     assert Enum.all?(paths, &(&1 == "/api/health" or String.starts_with?(&1, "/api/v1/")))
   end
 
-  test "[RM_7_4] GET /api/members no longer answers, now that the web client uses /api/v1",
+  test "[BE_7_4] GET /api/members no longer answers, now that the web client uses /api/v1",
        %{conn: conn} do
     assert conn |> get("/api/members") |> response(404)
   end
 
-  test "[RM_7_4] every resource route is under /api/v1, and only the health check and the reference are not" do
+  test "[BE_7_4] every resource route is under /api/v1, and only the health check and the reference are not" do
     unversioned =
       for %{path: path} <- LoyaltyEngineApi.Router.__routes__(),
           not String.starts_with?(path, "/api/v1/"),

@@ -31,18 +31,18 @@ defmodule LoyaltyEngine.Ledger.MovementsTest do
       }
     end
 
-    test "[RM_6_8] rejects an invalid request without reaching the store", %{attrs: attrs} do
+    test "[BE_6_8] rejects an invalid request without reaching the store", %{attrs: attrs} do
       assert Ledger.earn_points(@partner, %{attrs | amount: 0}) ==
                {:error, {:invalid, %{amount: :not_positive}}}
     end
 
-    test "[RM_6_8] returns wallet not found for a wallet id that is not a UUID, without a lookup",
+    test "[BE_6_8] returns wallet not found for a wallet id that is not a UUID, without a lookup",
          %{attrs: attrs} do
       assert Ledger.earn_points(@partner, %{attrs | wallet_id: "42"}) ==
                {:error, :wallet_not_found}
     end
 
-    test "[RM_8_2] passes on the store's errors, notifying nothing", %{attrs: attrs} do
+    test "[BE_8_2] passes on the store's errors, notifying nothing", %{attrs: attrs} do
       expect(PointsMoverMock, :earn, fn @partner, _request, _opts ->
         {:error, :idempotency_key_reused}
       end)
@@ -50,7 +50,7 @@ defmodule LoyaltyEngine.Ledger.MovementsTest do
       assert Ledger.earn_points(@partner, attrs) == {:error, :idempotency_key_reused}
     end
 
-    test "[RM_8_2] earns through the configured store with the validated request, and notifies it in the same transaction",
+    test "[BE_8_2] earns through the configured store with the validated request, and notifies it in the same transaction",
          %{attrs: attrs} do
       transaction = %Transaction{type: :earn}
 
@@ -82,7 +82,7 @@ defmodule LoyaltyEngine.Ledger.MovementsTest do
       }
     end
 
-    test "[RM_6_9] rejects an invalid request or a wallet id that is not a UUID, without the store",
+    test "[BE_6_9] rejects an invalid request or a wallet id that is not a UUID, without the store",
          %{attrs: attrs} do
       assert Ledger.redeem_points(@partner, %{attrs | amount: -1}) ==
                {:error, {:invalid, %{amount: :not_positive}}}
@@ -91,7 +91,7 @@ defmodule LoyaltyEngine.Ledger.MovementsTest do
                {:error, :wallet_not_found}
     end
 
-    test "[RM_8_2] passes on an insufficient balance, notifying nothing", %{attrs: attrs} do
+    test "[BE_8_2] passes on an insufficient balance, notifying nothing", %{attrs: attrs} do
       expect(PointsMoverMock, :redeem, fn @partner, _request, _opts ->
         {:error, :insufficient_balance}
       end)
@@ -99,7 +99,7 @@ defmodule LoyaltyEngine.Ledger.MovementsTest do
       assert Ledger.redeem_points(@partner, attrs) == {:error, :insufficient_balance}
     end
 
-    test "[RM_8_2] redeems through the configured store with the validated request, and notifies it",
+    test "[BE_8_2] redeems through the configured store with the validated request, and notifies it",
          %{attrs: attrs} do
       transaction = %Transaction{type: :redeem}
 
@@ -126,7 +126,7 @@ defmodule LoyaltyEngine.Ledger.MovementsTest do
       }
     end
 
-    test "[RM_6_10] rejects an invalid request or a transaction id that is not a UUID",
+    test "[BE_6_10] rejects an invalid request or a transaction id that is not a UUID",
          %{attrs: attrs} do
       assert Ledger.reverse_transaction(@partner, %{attrs | reason: nil}) ==
                {:error, {:invalid, %{reason: :required}}}
@@ -135,7 +135,7 @@ defmodule LoyaltyEngine.Ledger.MovementsTest do
                {:error, :transaction_not_found}
     end
 
-    test "[RM_8_2] passes on the store's errors, notifying nothing", %{attrs: attrs} do
+    test "[BE_8_2] passes on the store's errors, notifying nothing", %{attrs: attrs} do
       expect(PointsMoverMock, :reverse, fn @partner, _request ->
         {:error, :already_reversed}
       end)
@@ -143,7 +143,7 @@ defmodule LoyaltyEngine.Ledger.MovementsTest do
       assert Ledger.reverse_transaction(@partner, attrs) == {:error, :already_reversed}
     end
 
-    test "[RM_8_2] reverses through the configured store with the validated request, and notifies it",
+    test "[BE_8_2] reverses through the configured store with the validated request, and notifies it",
          %{attrs: attrs} do
       reversal = %Transaction{type: :reversal}
 
@@ -166,7 +166,7 @@ defmodule LoyaltyEngine.Ledger.MovementsTest do
       :ok
     end
 
-    test "[RM_7_17] an earn and a redemption record the user who moved the points" do
+    test "[BE_7_17] an earn and a redemption record the user who moved the points" do
       attrs = %{
         wallet_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5",
         currency: "ACME",
@@ -193,7 +193,7 @@ defmodule LoyaltyEngine.Ledger.MovementsTest do
       assert {:ok, _redeem} = Ledger.redeem_points(@partner, attrs, {:api_key, @key})
     end
 
-    test "[RM_7_17] a reversal records the API key that reversed it" do
+    test "[BE_7_17] a reversal records the API key that reversed it" do
       attrs = %{
         transaction_id: "0b9e2d4c-1a2b-4c3d-8e9f-a0b1c2d3e4f5",
         reason: "refund",
@@ -212,7 +212,7 @@ defmodule LoyaltyEngine.Ledger.MovementsTest do
     end
   end
 
-  test "[RM_10_4] moves points without notifying them when asked not to" do
+  test "[BE_10_4] moves points without notifying them when asked not to" do
     transaction = %Transaction{type: :earn}
     expect(PointsMoverMock, :earn, fn @partner, _request, _opts -> {:ok, transaction} end)
     expect(PointsMoverMock, :redeem, fn @partner, _request, _opts -> {:ok, transaction} end)
@@ -228,7 +228,7 @@ defmodule LoyaltyEngine.Ledger.MovementsTest do
     assert Ledger.redeem_points(@partner, attrs, nil, notify: false) == {:ok, transaction}
   end
 
-  test "[RM_10_16] asks the store not to load the transaction back when told so" do
+  test "[BE_10_16] asks the store not to load the transaction back when told so" do
     transaction = %Transaction{type: :earn}
     expect(PointsMoverMock, :earn, fn @partner, _request, [load: false] -> {:ok, transaction} end)
 

@@ -18,7 +18,7 @@ defmodule LoyaltyEngine.AuditTest do
   @partner "00000000-0000-4000-8000-000000000001"
   @transaction "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a"
 
-  test "[RM_7_21] records nothing for a rejected change, and returns its error" do
+  test "[BE_7_21] records nothing for a rejected change, and returns its error" do
     expect(EntryRecorderMock, :insert_entry, 0, fn _entry -> :ok end)
 
     assert Audit.record_with(
@@ -29,7 +29,7 @@ defmodule LoyaltyEngine.AuditTest do
            ) == {:error, :insufficient_balance}
   end
 
-  test "[RM_7_21] lists the entries a page at a time, filtered by partner" do
+  test "[BE_7_21] lists the entries a page at a time, filtered by partner" do
     expect(EntryCatalogMock, :list_entries, fn %Page{number: 2, size: 5},
                                                %{partner_id: @partner} ->
       %{entries: [], total: 6}
@@ -39,13 +39,13 @@ defmodule LoyaltyEngine.AuditTest do
              Audit.list_entries(%{number: 2, size: 5}, %{partner_id: @partner})
   end
 
-  test "[RM_7_21] rejects an invalid page, and a partner id that is not a UUID matches nothing" do
+  test "[BE_7_21] rejects an invalid page, and a partner id that is not a UUID matches nothing" do
     assert Audit.list_entries(%{number: 0}, %{}) == {:error, :invalid_page}
 
     assert {:ok, %{entries: [], total: 0}} = Audit.list_entries(%{}, %{partner_id: "acme"})
   end
 
-  test "[RM_7_23] records who did what, for which partner, with its details and the change" do
+  test "[BE_7_23] records who did what, for which partner, with its details and the change" do
     expect(EntryRecorderMock, :insert_entry, fn %Entry{} = entry ->
       assert %Entry{
                action: :points_earned,
@@ -69,7 +69,7 @@ defmodule LoyaltyEngine.AuditTest do
            ) == {:ok, %{id: @transaction}}
   end
 
-  test "[RM_8_16] records an action each time it happens, under a subject id it makes" do
+  test "[BE_8_16] records an action each time it happens, under a subject id it makes" do
     test_pid = self()
 
     expect(EntryRecorderMock, :insert_entry, 2, fn %Entry{} = entry ->

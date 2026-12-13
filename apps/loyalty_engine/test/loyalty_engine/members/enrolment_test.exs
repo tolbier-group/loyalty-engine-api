@@ -23,7 +23,7 @@ defmodule LoyaltyEngine.Members.EnrolmentTest do
       else: {:error, {:invalid, Enrolment.error_codes(changeset)}}
   end
 
-  test "[RM_7_7] accepts a valid enrolment for the partner and trims spaces" do
+  test "[BE_7_7] accepts a valid enrolment for the partner and trims spaces" do
     assert validate(%{
              customer_reference: " C-1 ",
              name: "  Ada Lovelace ",
@@ -38,32 +38,32 @@ defmodule LoyaltyEngine.Members.EnrolmentTest do
               }}
   end
 
-  test "[RM_7_7] requires the customer reference, the name, and the email" do
+  test "[BE_7_7] requires the customer reference, the name, and the email" do
     assert validate(%{}) ==
              {:error,
               {:invalid, %{customer_reference: :required, name: :required, email: :required}}}
   end
 
-  test "[RM_7_7] treats blank values as missing" do
+  test "[BE_7_7] treats blank values as missing" do
     assert validate(%{customer_reference: " ", name: "   ", email: ""}) ==
              {:error,
               {:invalid, %{customer_reference: :required, name: :required, email: :required}}}
   end
 
-  test "[RM_7_7] rejects input that is not a map" do
+  test "[BE_7_7] rejects input that is not a map" do
     assert validate("Ada") ==
              {:error,
               {:invalid, %{customer_reference: :required, name: :required, email: :required}}}
   end
 
   for field <- [:customer_reference, :name] do
-    test "[RM_7_7] accepts a #{field} of 100 code points, as the database counts them" do
+    test "[BE_7_7] accepts a #{field} of 100 code points, as the database counts them" do
       value = String.duplicate(@decomposed_e, 50)
 
       assert {:ok, %{unquote(field) => ^value}} = validate(%{@valid | unquote(field) => value})
     end
 
-    test "[RM_7_7] rejects a #{field} of 101 code points with too_long" do
+    test "[BE_7_7] rejects a #{field} of 101 code points with too_long" do
       value = String.duplicate(@decomposed_e, 50) <> "a"
 
       assert validate(%{@valid | unquote(field) => value}) ==
@@ -72,13 +72,13 @@ defmodule LoyaltyEngine.Members.EnrolmentTest do
   end
 
   for email <- ["ada", "ada@", "@example.com", "ada@example", "ada lovelace.t15@example.com"] do
-    test "[RM_7_7] rejects #{inspect(email)} as email" do
+    test "[BE_7_7] rejects #{inspect(email)} as email" do
       assert validate(%{@valid | email: unquote(email)}) ==
                {:error, {:invalid, %{email: :invalid_format}}}
     end
   end
 
-  test "[RM_7_7] rejects values that are not strings and NUL characters with invalid_format" do
+  test "[BE_7_7] rejects values that are not strings and NUL characters with invalid_format" do
     assert validate(%{customer_reference: 42, name: "Ada\0", email: "ada\0.t15@example.com"}) ==
              {:error,
               {:invalid,
@@ -89,7 +89,7 @@ defmodule LoyaltyEngine.Members.EnrolmentTest do
                }}}
   end
 
-  test "[RM_7_7] declares the partner's unique customer reference and member indexes" do
+  test "[BE_7_7] declares the partner's unique customer reference and member indexes" do
     changeset = Enrolment.enrolment_changeset(@partner, @valid)
 
     assert [

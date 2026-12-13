@@ -24,7 +24,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
     %{line: line, record: :operation, customer_reference: "C-1", data: %{amount: line}}
   end
 
-  test "[RM_10_2] stores an import and its rows, pending" do
+  test "[BE_10_2] stores an import and its rows, pending" do
     assert {:ok, %Import{id: id, public_id: public_id}} =
              ImportStore.insert_import(new_import(2), [row(1), row(2)])
 
@@ -44,14 +44,14 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
            ] = Repo.all(from r in Row, where: r.import_id == ^id, order_by: r.id)
   end
 
-  test "[RM_10_2] stores a file of many rows and an amount larger than a bigint" do
+  test "[BE_10_2] stores a file of many rows and an amount larger than a bigint" do
     rows = [%{row(1) | data: %{amount: 10 ** 30}} | Enum.map(2..12_000, &row/1)]
 
     assert {:ok, %Import{id: id}} = ImportStore.insert_import(new_import(12_000), rows)
     assert Repo.aggregate(from(r in Row, where: r.import_id == ^id), :count) == 12_000
   end
 
-  test "[RM_10_2] the database rejects an import without an actor and a failed row without a reason" do
+  test "[BE_10_2] the database rejects an import without an actor and a failed row without a reason" do
     assert SqlConstraints.error_code(
              "INSERT INTO imports.imports (public_id, partner_id, total_rows, inserted_at, updated_at) " <>
                "VALUES (gen_random_uuid(), $1, 1, now(), now())",
@@ -81,7 +81,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
       rows
     end
 
-    test "[RM_10_3] lists the pending customers with their import, oldest first" do
+    test "[BE_10_3] lists the pending customers with their import, oldest first" do
       insert!([customer(1), customer(2), customer(3), row(4)])
 
       assert [
@@ -94,7 +94,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
       assert [%Row{line: 1}] = pending(1, [])
     end
 
-    test "[RM_10_3] settles rows, which are no longer pending" do
+    test "[BE_10_3] settles rows, which are no longer pending" do
       import = insert!([customer(1), customer(2), customer(3)])
       [first, second, third] = pending(10, [])
 
@@ -113,7 +113,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
                )
     end
 
-    test "[RM_10_3] keeps the outcome of a row already settled" do
+    test "[BE_10_3] keeps the outcome of a row already settled" do
       insert!([customer(1)])
       [row] = pending(1, [])
 
@@ -125,7 +125,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
   end
 
   describe "the operations of the queue" do
-    test "[RM_10_4] wait while a customer of their import is pending, and only of theirs" do
+    test "[BE_10_4] wait while a customer of their import is pending, and only of theirs" do
       insert!([customer(1), row(2)])
       free = insert!([row(1)])
 
@@ -142,7 +142,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
       assert [%Row{line: 2, record: :operation}, %Row{line: 1}] = pending(10, [])
     end
 
-    test "[RM_10_4] settle with their transaction" do
+    test "[BE_10_4] settle with their transaction" do
       insert!([row(1)])
       [row] = pending(1, [])
       SqlConstraints.insert_transaction!("import-store-test")
@@ -158,7 +158,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
       assert %Row{status: :applied, transaction_id: ^transaction_id} = Repo.get!(Row, row.id)
     end
 
-    test "[RM_10_4] the database rejects an applied operation without its transaction" do
+    test "[BE_10_4] the database rejects an applied operation without its transaction" do
       %Import{id: id} = insert!([row(1)])
 
       assert SqlConstraints.error_code(
@@ -168,7 +168,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
     end
   end
 
-  test "[RM_10_4] an import is completed when its last row settles, and no other is" do
+  test "[BE_10_4] an import is completed when its last row settles, and no other is" do
     import = insert!([customer(1), customer(2)])
     other = insert!([customer(1)])
     [first, second, _other] = pending(10, [])
@@ -185,7 +185,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
   describe "the history of a partner" do
     defp page(number, size), do: %Page{number: number, size: size}
 
-    test "[RM_10_5] lists its imports, newest first a page at a time, with their progress" do
+    test "[BE_10_5] lists its imports, newest first a page at a time, with their progress" do
       old = insert!([customer(1), customer(2), customer(3)])
       new = insert!([customer(1)])
       [first, second | _rest] = pending(10, [])
@@ -205,7 +205,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
       assert %{entries: [], total: 0} = ImportStore.list_imports(Ecto.UUID.generate(), page(1, 9))
     end
 
-    test "[RM_10_5] has an import of its own with its progress, and not another's" do
+    test "[BE_10_5] has an import of its own with its progress, and not another's" do
       %Import{id: id, public_id: public_id} = insert!([customer(1), customer(2)])
       [row, _other] = pending(10, [])
       {:ok, _completed} = ImportStore.settle([{row, :applied}])
@@ -218,7 +218,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
     end
   end
 
-  test "[RM_10_6] settling the last rows of an import returns it once, with its totals" do
+  test "[BE_10_6] settling the last rows of an import returns it once, with its totals" do
     import = insert!([customer(1), customer(2), customer(3)])
     insert!([customer(1)])
     [first, second, third, _other] = pending(10, [])
@@ -234,7 +234,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
   end
 
   describe "the progress of an import" do
-    test "[RM_10_12] is read without its rows" do
+    test "[BE_10_12] is read without its rows" do
       import = insert!([customer(1), customer(2)])
       [row, _other] = pending(10, [])
       {:ok, _completed} = ImportStore.settle([{row, :applied}])
@@ -252,7 +252,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
       assert sources == ["rows"]
     end
 
-    test "[RM_10_12] counts a row settled twice once" do
+    test "[BE_10_12] counts a row settled twice once" do
       import = insert!([customer(1), customer(2)])
       [row, _other] = pending(10, [])
 
@@ -264,7 +264,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
                Repo.get!(Import, import.id)
     end
 
-    test "[RM_10_12] counts the rows of each import that settle together" do
+    test "[BE_10_12] counts the rows of each import that settle together" do
       one = insert!([customer(1), customer(2)])
       other = insert!([customer(1)])
       [first, second, third] = pending(10, [])
@@ -281,7 +281,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
                ImportStore.settle([{second, failed}])
     end
 
-    test "[RM_10_12] cannot be of more rows than it has" do
+    test "[BE_10_12] cannot be of more rows than it has" do
       %Import{id: id} = insert!([customer(1)])
 
       assert SqlConstraints.error_code(
@@ -291,7 +291,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
                :check_violation
     end
 
-    test "[RM_10_12] lists an import's rows by line, all or those of a status" do
+    test "[BE_10_12] lists an import's rows by line, all or those of a status" do
       import = insert!([customer(1), customer(2), row(3)])
       insert!([customer(1)])
       [_first, second | _rest] = pending(10, [])

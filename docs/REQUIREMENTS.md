@@ -39,8 +39,8 @@ step 6.1. The GitHub Project's backlog orders the tickets of this repository and
 of the web client together.
 
 The key prefix of this roadmap is `BE`: tickets and commits of step 7.3 use
-`[BE_7_3]`. Commits before 2026-12-04 used `[RM_X_Y]`, and test names keep
-`[RM_X_Y]`.
+`[BE_7_3]`, and so do its test names. Commits before 2026-12-04 used
+`[RM_X_Y]`, and test names did until 2026-12-13.
 
 ### 1. Define the foundation contract
 
@@ -688,7 +688,7 @@ declares the endpoint's OpenAPI operation and schemas and regenerates
 `openapi.json` with `mix openapi.export`, following decision D40.
 
 Prefix new test names and roadmap commit subjects with the corresponding
-`[RM_X_Y]` step identifier, following the project instructions in
+`[BE_X_Y]` step identifier, following the project instructions in
 [AGENTS.md](../AGENTS.md).
 
 ## Scope and limitations

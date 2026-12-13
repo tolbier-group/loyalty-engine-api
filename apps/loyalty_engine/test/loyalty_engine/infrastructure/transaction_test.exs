@@ -7,7 +7,7 @@ defmodule LoyaltyEngine.Infrastructure.TransactionTest do
 
   defp job(name), do: fn -> send(self(), {:ran, name}) end
 
-  test "[RM_7_21] runs a deferred job only after the outermost transaction commits" do
+  test "[BE_7_21] runs a deferred job only after the outermost transaction commits" do
     result =
       Transaction.run(fn ->
         {:ok, :inner} =
@@ -26,7 +26,7 @@ defmodule LoyaltyEngine.Infrastructure.TransactionTest do
     assert_received {:ran, :outer}
   end
 
-  test "[RM_7_21] discards the deferred jobs when the transaction rolls back" do
+  test "[BE_7_21] discards the deferred jobs when the transaction rolls back" do
     assert Transaction.run(fn ->
              Transaction.after_commit(job(:discarded))
              {:error, :rejected}
@@ -44,7 +44,7 @@ defmodule LoyaltyEngine.Infrastructure.TransactionTest do
     refute_received {:ran, :discarded}
   end
 
-  test "[RM_7_21] runs a job at once outside a transaction" do
+  test "[BE_7_21] runs a job at once outside a transaction" do
     Transaction.after_commit(job(:now))
     assert_received {:ran, :now}
   end

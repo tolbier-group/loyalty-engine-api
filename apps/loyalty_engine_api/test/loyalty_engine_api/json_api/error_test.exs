@@ -5,7 +5,7 @@ defmodule LoyaltyEngineApi.JsonApi.ErrorTest do
 
   alias LoyaltyEngineApi.JsonApi.Error
 
-  test "[RM_6_20] builds a 422 invalid attribute error that points to the attribute" do
+  test "[BE_6_20] builds a 422 invalid attribute error that points to the attribute" do
     assert Error.invalid_attribute("externalReference", :too_long, "too long") == %{
              status: "422",
              code: "too_long",

@@ -55,7 +55,7 @@ defmodule LoyaltyEngineApi.Users.ControllerTest do
   end
 
   describe "GET /api/v1/me" do
-    test "[RM_7_5] returns the user of the session cookie, their roles, and a CSRF token",
+    test "[BE_7_5] returns the user of the session cookie, their roles, and a CSRF token",
          %{user: user, session: session} do
       conn = get(with_cookie(session), ~p"/api/v1/me")
 
@@ -74,7 +74,7 @@ defmodule LoyaltyEngineApi.Users.ControllerTest do
       assert_documented(conn)
     end
 
-    test "[RM_7_5] answers 401 without credentials, or with unknown ones" do
+    test "[BE_7_5] answers 401 without credentials, or with unknown ones" do
       for conn <- [build_conn(), with_cookie("unknown"), with_bearer("le_pat_unknown")] do
         response = get(conn, ~p"/api/v1/me")
 
@@ -86,7 +86,7 @@ defmodule LoyaltyEngineApi.Users.ControllerTest do
       end
     end
 
-    test "[RM_7_5] an invalid bearer token does not fall back to the session cookie",
+    test "[BE_7_5] an invalid bearer token does not fall back to the session cookie",
          %{session: session} do
       conn =
         session |> with_cookie() |> put_req_header("authorization", "Bearer le_pat_unknown")
@@ -96,7 +96,7 @@ defmodule LoyaltyEngineApi.Users.ControllerTest do
   end
 
   describe "personal tokens" do
-    test "[RM_7_5] creates a token whose secret is shown once and authenticates the user",
+    test "[BE_7_5] creates a token whose secret is shown once and authenticates the user",
          %{user: user, session: session} do
       conn =
         session |> with_cookie() |> put_req_header("x-csrf-token", csrf(with_cookie(session)))
@@ -121,7 +121,7 @@ defmodule LoyaltyEngineApi.Users.ControllerTest do
       refute Map.has_key?(listed_attributes, "token")
     end
 
-    test "[RM_7_5] a bearer token manages tokens without a CSRF token" do
+    test "[BE_7_5] a bearer token manages tokens without a CSRF token" do
       {:ok, user} = Identity.register_user(%{email: "grace.t36@example.com"})
       {:ok, %{secret: secret}} = Identity.create_personal_token(user, %{name: "CLI"})
 
@@ -133,7 +133,7 @@ defmodule LoyaltyEngineApi.Users.ControllerTest do
       assert_documented(listed)
     end
 
-    test "[RM_7_5] revokes a token of the user, and answers 404 for any other",
+    test "[BE_7_5] revokes a token of the user, and answers 404 for any other",
          %{session: session} do
       {:ok, grace} = Identity.register_user(%{email: "grace.t36@example.com"})
       {:ok, %{token: other}} = Identity.create_personal_token(grace, %{name: "CLI"})
@@ -154,7 +154,7 @@ defmodule LoyaltyEngineApi.Users.ControllerTest do
       end
     end
 
-    test "[RM_7_5] answers 422 for a token without a name", %{session: session} do
+    test "[BE_7_5] answers 422 for a token without a name", %{session: session} do
       conn =
         session |> with_cookie() |> put_req_header("x-csrf-token", csrf(with_cookie(session)))
 
@@ -166,7 +166,7 @@ defmodule LoyaltyEngineApi.Users.ControllerTest do
       assert_documented(response)
     end
 
-    test "[RM_7_5] a cookie needs the CSRF token to create a token", %{session: session} do
+    test "[BE_7_5] a cookie needs the CSRF token to create a token", %{session: session} do
       response = session |> with_cookie() |> create_token("CLI")
 
       assert [%{"code" => "invalid_csrf_token"}] =
@@ -175,7 +175,7 @@ defmodule LoyaltyEngineApi.Users.ControllerTest do
       assert_documented(response)
     end
 
-    test "[RM_11_4] a token expires after 24 hours, or the days asked, which the list shows",
+    test "[BE_11_4] a token expires after 24 hours, or the days asked, which the list shows",
          %{session: session} do
       conn =
         session |> with_cookie() |> put_req_header("x-csrf-token", csrf(with_cookie(session)))
@@ -195,7 +195,7 @@ defmodule LoyaltyEngineApi.Users.ControllerTest do
                Enum.map([day, month], &expiry(&1["data"]["attributes"]))
     end
 
-    test "[RM_11_4] answers 422 for a validity that is not a whole number of days from 1 to 30",
+    test "[BE_11_4] answers 422 for a validity that is not a whole number of days from 1 to 30",
          %{session: session} do
       conn =
         session |> with_cookie() |> put_req_header("x-csrf-token", csrf(with_cookie(session)))
@@ -213,7 +213,7 @@ defmodule LoyaltyEngineApi.Users.ControllerTest do
       end
     end
 
-    test "[RM_11_4] an expired token answers 401" do
+    test "[BE_11_4] an expired token answers 401" do
       {:ok, user} = Identity.register_user(%{email: "grace.t36@example.com"})
 
       {:ok, %{token: token, secret: secret}} =

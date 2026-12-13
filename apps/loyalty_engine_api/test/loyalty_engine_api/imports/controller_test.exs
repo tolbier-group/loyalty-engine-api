@@ -58,7 +58,7 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
 
   defp stored_import(id), do: Repo.get_by!(Import, public_id: id)
 
-  test "[RM_10_2] a partner user's file answers 202 and leaves its rows pending", context do
+  test "[BE_10_2] a partner user's file answers 202 and leaves its rows pending", context do
     conn = context.token |> bearer() |> upload(@file_content)
 
     assert %{
@@ -78,7 +78,7 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
     assert [%Row{status: :pending}, %Row{status: :pending}] = Repo.all(Row)
   end
 
-  test "[RM_10_2] an API key uploads a file for its partner", %{partner: partner, user: user} do
+  test "[BE_10_2] an API key uploads a file for its partner", %{partner: partner, user: user} do
     {:ok, %{api_key: api_key, secret: secret}} =
       Identity.create_api_key(user, partner, %{name: "shop"})
 
@@ -90,7 +90,7 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
     assert %Import{partner_id: ^partner, acted_by_api_key_id: ^key_id} = stored_import(id)
   end
 
-  test "[RM_10_2] an operator uploads a file for the partner they name", %{partner: partner} do
+  test "[BE_10_2] an operator uploads a file for the partner they name", %{partner: partner} do
     {:ok, operator} = Identity.register_user(%{email: "op.t24@imports.example", operator: true})
     {:ok, %{secret: token}} = Identity.create_personal_token(operator, %{name: "tests"})
 
@@ -107,11 +107,11 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
     assert %Import{partner_id: ^partner} = stored_import(id)
   end
 
-  test "[RM_10_2] requires credentials" do
+  test "[BE_10_2] requires credentials" do
     assert build_conn() |> upload(@file_content) |> document(401)
   end
 
-  test "[RM_10_2] records the upload in the audit log", %{partner: partner, token: token} do
+  test "[BE_10_2] records the upload in the audit log", %{partner: partner, token: token} do
     assert %{"data" => %{"id" => id}} =
              token |> bearer() |> upload(@file_content) |> document(202)
 
@@ -121,7 +121,7 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
     assert entry.details == %{"total_rows" => 2}
   end
 
-  test "[RM_10_2] rejects an invalid line, naming it, and stores nothing", context do
+  test "[BE_10_2] rejects an invalid line, naming it, and stores nothing", context do
     content = @file_content <> ~s({"record":"customer","customerReference":"C-2"})
 
     assert %{"code" => "customer_after_operation", "detail" => "line 3: " <> _detail} =
@@ -131,7 +131,7 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
     assert {:ok, %{entries: []}} = Audit.list_entries(%{}, %{partner_id: context.partner})
   end
 
-  test "[RM_10_2] names each reason to reject a file", %{token: token} do
+  test "[BE_10_2] names each reason to reject a file", %{token: token} do
     for {content, code} <- [
           {"", "empty_file"},
           {"{", "invalid_json"},
@@ -142,7 +142,7 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
     end
   end
 
-  test "[RM_10_2] answers 413 to a file over 10 MB or 50,000 lines", %{token: token} do
+  test "[BE_10_2] answers 413 to a file over 10 MB or 50,000 lines", %{token: token} do
     too_large = String.duplicate(" ", Imports.max_bytes() + 1)
     assert %{"code" => "file_too_large"} = token |> bearer() |> upload(too_large) |> error(413)
 
@@ -151,7 +151,7 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
     assert %{"code" => "too_many_lines"} = token |> bearer() |> upload(too_long) |> error(413)
   end
 
-  test "[RM_10_2] takes only JSON Lines, which no other route takes", %{token: token} do
+  test "[BE_10_2] takes only JSON Lines, which no other route takes", %{token: token} do
     assert token |> bearer() |> upload(@file_content, @media_type) |> response(415)
 
     assert token
@@ -161,7 +161,7 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
            |> response(415)
   end
 
-  test "[RM_10_2] rejects query parameters", %{token: token} do
+  test "[BE_10_2] rejects query parameters", %{token: token} do
     assert token
            |> bearer()
            |> put_req_header("content-type", "application/jsonl")
@@ -169,7 +169,7 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
            |> document(400)
   end
 
-  test "[RM_10_10] opens no transaction for a file it rejects", %{token: token} do
+  test "[BE_10_10] opens no transaction for a file it rejects", %{token: token} do
     transactions = fn content, status ->
       test = self()
       handler = {__MODULE__, make_ref()}
@@ -233,7 +233,7 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
       transaction_id
     end
 
-    test "[RM_10_5] a partner sees its own imports and not another's", context do
+    test "[BE_10_5] a partner sees its own imports and not another's", context do
       %{id: id, token: token, other_token: other_token} = context
 
       assert %{"data" => [%{"type" => "imports", "id" => ^id}], "meta" => %{"total" => 1}} =
@@ -253,7 +253,7 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
       assert build_conn() |> get(~p"/api/v1/imports") |> document(401)
     end
 
-    test "[RM_10_5] lists the imports newest first, a page at a time, with an API key too",
+    test "[BE_10_5] lists the imports newest first, a page at a time, with an API key too",
          context do
       %{id: id, partner: partner, user: user, token: token} = context
 
@@ -269,7 +269,7 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
                secret |> bearer() |> get(links["next"]) |> document(200)
     end
 
-    test "[RM_10_5] shows the progress of an import until it is completed", context do
+    test "[BE_10_5] shows the progress of an import until it is completed", context do
       %{id: id, token: token} = context
       show = fn -> token |> bearer() |> get(~p"/api/v1/imports/#{id}") |> document(200) end
 
@@ -298,7 +298,7 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
              } = show.()["data"]["attributes"]
     end
 
-    test "[RM_10_5] shows what each row did, with an applied operation's transaction", context do
+    test "[BE_10_5] shows what each row did, with an applied operation's transaction", context do
       %{id: id, token: token} = context
       transaction_id = settle_rows()
 
@@ -338,7 +338,7 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
              }
     end
 
-    test "[RM_10_5] lists the rows of a status, keeping it in the links", context do
+    test "[BE_10_5] lists the rows of a status, keeping it in the links", context do
       %{id: id, token: token} = context
       {:ok, [customer]} = ImportStore.list_pending(10, [])
       {:ok, _completed} = ImportStore.settle([{customer, {:failed, "email_mismatch"}}])
@@ -363,7 +363,7 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
       assert %{"data" => []} = rows.("applied")
     end
 
-    test "[RM_10_5] rejects an invalid page, filter, or id", %{id: id, token: token} do
+    test "[BE_10_5] rejects an invalid page, filter, or id", %{id: id, token: token} do
       for path <- [
             "/api/v1/imports?page[size]=0",
             "/api/v1/imports?filter[status]=completed",
@@ -381,7 +381,7 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
     end
   end
 
-  test "[RM_10_15] answers 422 to a line that is too long, naming it", %{token: token} do
+  test "[BE_10_15] answers 422 to a line that is too long, naming it", %{token: token} do
     content = @file_content <> String.duplicate("x", Imports.max_line_bytes() + 1)
 
     assert %{"code" => "line_too_long", "detail" => "line 3: it is over 10000 bytes"} =
@@ -390,7 +390,7 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
 
   # An answer on the connection as it was before the body was read makes the
   # server read it again, and so take the next request of a client for it.
-  test "[RM_10_15] a rejected file's body is read once", %{token: token} do
+  test "[BE_10_15] a rejected file's body is read once", %{token: token} do
     too_large = String.duplicate(" ", Imports.max_bytes() + 1)
 
     for {content, status, left} <- [{"{", 422, ""}, {"", 422, ""}, {too_large, 413, " "}] do
