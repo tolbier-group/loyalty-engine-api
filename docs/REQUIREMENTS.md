@@ -603,6 +603,10 @@ with a step for each improvement that the review finds.
 - [ ] **11.22** Write the README for readers of the portfolio: what the
   platform does, what is worth a look, an architecture diagram, a short video
   or GIF of the demo, and links to a few highlighted decisions.
+- [ ] **11.23** Keep one checks comment in the issue that a pull request
+  closes: a workflow updates it each time a run of the pull request, or after
+  the merge a run of `main`, completes, with every check's outcome and link,
+  so the ticket shows them without opening the pull request. Amend D6.
 
 Acceptance: every improvement that the review accepted is delivered, and the
 documentation describes the result.
