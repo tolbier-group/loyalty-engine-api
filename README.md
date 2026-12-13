@@ -18,6 +18,75 @@ The project has two parts:
 This is an independent educational project. It is not affiliated with or
 endorsed by any loyalty company.
 
+## What is worth a look
+
+- **A double-entry ledger.** Every earn, redemption, and reversal is an
+  immutable transaction whose entries sum to zero, with a balance projected on
+  each wallet, concurrent debits serialized by a conditional update, an
+  idempotency key on every movement, and a read-only reconciliation that
+  proves the projection matches the entries. Concurrency is tested with
+  committed transactions, outside the test sandbox.
+  [The ledger walkthrough](docs/LEDGER_WALKTHROUGH.md) follows each operation
+  through the tables.
+- **A Broadway import pipeline over PostgreSQL.** A partner uploads a JSON
+  Lines file of customers and points operations; a custom producer feeds
+  Broadway from the database, with demand, batches, and a watchdog, and each
+  row ends imported or failed with its reason. [The imports walkthrough](docs/IMPORTS_WALKTHROUGH.md)
+  follows a file step by step.
+- **Signed webhooks delivered by Oban.** Each movement becomes a Standard
+  Webhooks event, signed with the endpoint's encrypted secret, delivered with
+  retries and backoff, guarded against requests to private addresses, and
+  redelivered on demand.
+- **Hexagonal contexts with enforced boundaries.** Members, Ledger, Identity,
+  Partners, Audit, Webhooks, and Imports each expose a facade over ports and
+  adapters; `Boundary` fails the compilation on a forbidden dependency, and
+  each context keeps its tables in a PostgreSQL schema of its own.
+- **Security, reviewed.** Sign-in by magic link, API keys that a partner can
+  limit to address ranges, and an append-only audit log of every write.
+  Roadmap [section 11](docs/REQUIREMENTS.md#11-review-the-application)
+  reviewed the whole application and hardened it, with a pinned API reference
+  under a Content Security Policy, filtered logs, and a quality gate that
+  fails on vulnerable dependencies and on Sobelow's findings.
+
+```mermaid
+flowchart LR
+  Web[Web client, React] -->|JSON:API, session cookie| API
+  Partner[Partner's systems] -->|JSON:API, API key| API
+  subgraph Umbrella[Elixir umbrella]
+    API[loyalty_engine_api: Phoenix] -->|facades| Domain
+    subgraph Domain[loyalty_engine: hexagonal contexts]
+      Contexts[Members, Ledger, Identity, Partners, Audit] --> Imports[Imports: Broadway]
+      Contexts --> Webhooks[Webhooks: Oban]
+    end
+  end
+  Domain --> DB[(PostgreSQL, one schema per context)]
+  Webhooks -->|signed events| Endpoint[Partner's webhook endpoint]
+```
+
+[The architecture](docs/ARCHITECTURE.md) details the applications, their
+supervision, and each context.
+
+## Highlighted decisions
+
+The [design decisions](docs/DECISIONS.md) record the reasons behind every
+choice; these show the project's engineering best:
+
+- [D24][d24]: why the ledger is double entry, with a projected balance.
+- [D27][d27]: how concurrent redemptions never overdraw a wallet.
+- [D28][d28]: why every movement carries an idempotency key, kept forever.
+- [D7][d7]: the ports, adapters, and compiler-checked boundaries.
+- [D62][d62]: the webhooks' signature, retries, and delivery guarantees.
+- [D68][d68]: one Broadway pipeline fed from PostgreSQL, not a queue.
+- [D42][d42]: magic links for people and API keys for systems.
+
+[d24]: docs/DECISIONS.md#d24-keep-a-double-entry-ledger-with-a-balance-projected-on-each-account
+[d27]: docs/DECISIONS.md#d27-serialize-debits-with-a-conditional-update-and-leave-system-balances-unprojected
+[d28]: docs/DECISIONS.md#d28-require-an-idempotency-key-on-every-points-movement-and-keep-it-forever
+[d7]: docs/DECISIONS.md#d7-use-a-hexagonal-architecture-with-enforced-boundaries
+[d62]: docs/DECISIONS.md#d62-notify-partners-of-movements-with-signed-webhooks-delivered-by-oban
+[d68]: docs/DECISIONS.md#d68-import-a-partners-file-with-one-broadway-pipeline-over-postgresql
+[d42]: docs/DECISIONS.md#d42-sign-people-in-with-magic-links-and-partner-systems-with-api-keys
+
 ## Main features
 
 - **Members and wallets**: enrol a partner's customer, linked to a global
@@ -41,8 +110,8 @@ endorsed by any loyalty company.
 
 | What | Where |
 | --- | --- |
-| The web app | <https://app.loyalty-engine.tolbier.com> |
-| The API | <https://api.loyalty-engine.tolbier.com> |
+| The web app, private: access on request | <https://app.loyalty-engine.tolbier.com> |
+| The API, its health check | <https://api.loyalty-engine.tolbier.com/api/health> |
 | Partner API reference | <https://api.loyalty-engine.tolbier.com/api/docs> |
 | Partner OpenAPI document | <https://api.loyalty-engine.tolbier.com/api/openapi>, and [`openapi.partner.json`](apps/loyalty_engine_api/openapi.partner.json) |
 | Internal API reference, every operation, read only | <https://tolbier.github.io/loyalty-engine-api/> |
