@@ -61,16 +61,19 @@ mix quality
 It needs PostgreSQL running and runs, in order and stopping at the first
 failure:
 
-1. Compilation with warnings as errors, which also reports forbidden
+1. `mix hex.audit`, which fails when a locked dependency has a security
+   advisory or was retired, since step 11.15. Update the dependency with
+   `mix deps.update <name>`.
+2. Compilation with warnings as errors, which also reports forbidden
    dependencies between boundaries.
-2. A format check that does not rewrite files. Fix formatting with `mix format`.
-3. A check that the lockfile has no unused dependencies.
-4. Credo in strict mode.
-5. A check that `apps/loyalty_engine_api/openapi.json` and
+3. A format check that does not rewrite files. Fix formatting with `mix format`.
+4. A check that the lockfile has no unused dependencies.
+5. Credo in strict mode.
+6. A check that `apps/loyalty_engine_api/openapi.json` and
    `openapi.partner.json` match the code.
-6. Dialyzer. The first run builds its PLT in `priv/plts/` and takes several
+7. Dialyzer. The first run builds its PLT in `priv/plts/` and takes several
    minutes.
-7. All tests with coverage, which fails below 90% line coverage of the domain
+8. All tests with coverage, which fails below 90% line coverage of the domain
    application. The HTML reports are written to each application's `cover/`.
 
 `main` only accepts changes through pull requests whose `quality` check passes.

@@ -58,8 +58,11 @@ defmodule LoyaltyEngine.Umbrella.MixProject do
       # Runs every request file against a throwaway server and database (D41).
       requests: &run_requests/1,
       # The single quality command of D6, used locally and in CI. Forcing the
-      # compilation shows every warning, including Boundary violations.
+      # compilation shows every warning, including Boundary violations, and the
+      # audit fails on any locked dependency with a security advisory or
+      # retired.
       quality: [
+        "hex.audit",
         "compile --force --warnings-as-errors",
         "format --check-formatted",
         "deps.unlock --check-unused",

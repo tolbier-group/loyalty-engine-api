@@ -2049,10 +2049,12 @@ as decided in
 
 ```mermaid
 flowchart LR
-  Compile[compile with warnings as errors] --> Format[format check]
+  Audit[hex.audit, no advisories] --> Compile[compile with warnings as errors]
+  Compile --> Format[format check]
   Format --> Unused[unused dependencies]
   Unused --> Credo[Credo, strict]
-  Credo --> Dialyzer
+  Credo --> OpenApi[OpenAPI documents match the code]
+  OpenApi --> Dialyzer
   Dialyzer --> Tests[tests with coverage, domain at least 90%]
 ```
 
