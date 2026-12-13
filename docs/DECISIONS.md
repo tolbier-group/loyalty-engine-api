@@ -2935,8 +2935,9 @@ request per row to show its member.
 
 ## D62. Notify partners of movements with signed webhooks delivered by Oban
 
-**Status.** Accepted in step 8.1; steps 8.2 to 8.4 implement it, and step
-11.16 restricts where a delivery connects.
+**Status.** Accepted in step 8.1; steps 8.2 to 8.4 implement it, step 11.16
+restricts where a delivery connects, and step 11.17 what the demo receiver
+keeps.
 
 **Context.** Partners learn of earns, redemptions, and reversals only by
 asking the API. A partner's systems, such as a shop or a CRM, need to react
@@ -3060,7 +3061,12 @@ history after Oban prunes them, and lets partners see why a delivery failed.
   partner's id, though the payloads name its members. Since step 8.10 it
   answers `413` to a body over 1 MB and `400` to one it cannot read, keeping
   neither, and counts an event's arrivals only for a failure chosen with
-  `times`, so its memory stays bounded. Since step 8.11
+  `times`, so its memory stays bounded. Since step 11.17 it keeps only the
+  deliveries whose signature verifies: its route is public, so anyone who
+  knew a partner's id, such as the demo partner's fixed one, could fill the
+  partner's inbox with forged deliveries, listed as unverified. A forged one
+  answers `401` and is not kept. The `verified` attribute stays, always
+  true, since the web client reads it. Since step 8.11
   `Webhooks.put_endpoint/2` returns each invalid field's error code, as the
   ledger's requests do, instead of its changeset, so the HTTP application
   does not know Ecto's changesets. Plain http to

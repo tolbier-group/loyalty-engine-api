@@ -6,7 +6,9 @@ defmodule LoyaltyEngineApi.DemoReceiver do
 
   `POST /api/demo/webhook-receiver/:partner_id` takes a delivery: it checks
   its signature with the partner's secret, as a partner does, and answers
-  `204`, or `401` when it does not verify. `?fail=503` answers that status
+  `204`, or `401` when it does not verify, without keeping it (step 11.17):
+  the route is public, so anyone who knows a partner's id could otherwise
+  fill its inbox with forged deliveries. `?fail=503` answers that status
   instead, `&times=2` only for the first 2 arrivals of each event, and
   `&rate=30` for 30% of the arrivals at random (step 8.25), so the demo shows
   retries and failed events. A body over 1 MB answers `413`, and one that
@@ -62,12 +64,20 @@ defmodule LoyaltyEngineApi.DemoReceiver do
   end
 
   defp receive_delivery(conn, endpoint, body) do
-    verified? =
-      Webhooks.verify_delivery(endpoint.secret, conn.req_headers, body, System.os_time(:second)) ==
-        :ok
+    case Webhooks.verify_delivery(
+           endpoint.secret,
+           conn.req_headers,
+           body,
+           System.os_time(:second)
+         ) do
+      :ok -> keep_delivery(conn, endpoint, body)
+      {:error, _reason} -> send_json(conn, 401, %{error: "the signature does not verify"})
+    end
+  end
 
+  defp keep_delivery(conn, endpoint, body) do
     webhook_id = conn |> get_req_header("webhook-id") |> List.first()
-    status = status(verified?, conn, endpoint.partner_id, webhook_id)
+    status = status(conn, endpoint.partner_id, webhook_id)
     payload = decode(body)
 
     :ok =
@@ -75,7 +85,7 @@ defmodule LoyaltyEngineApi.DemoReceiver do
         id: ResourceId.generate(),
         webhook_id: webhook_id,
         event_type: (is_map(payload) && payload["type"]) || nil,
-        verified: verified?,
+        verified: true,
         answered_with: status,
         received_at: DateTime.utc_now(),
         payload: payload
@@ -88,9 +98,7 @@ defmodule LoyaltyEngineApi.DemoReceiver do
   # its first `times` arrivals or for every one, and, with `rate`, only for
   # that percentage of them, drawn at random. Only a failure with `times`
   # counts the event's arrivals, so ordinary deliveries keep no counter.
-  defp status(false, _conn, _partner_id, _webhook_id), do: 401
-
-  defp status(true, conn, partner_id, webhook_id) do
+  defp status(conn, partner_id, webhook_id) do
     query = fetch_query_params(conn).query_params
 
     with {fail, ""} when fail in 400..599 <- Integer.parse(Map.get(query, "fail", "")),

@@ -373,6 +373,7 @@
                 "type": "string"
               },
               "verified": {
+                "description": "Always true: since step 11.17 the receiver keeps only deliveries whose signature verifies",
                 "type": "boolean"
               },
               "webhookId": {
@@ -2263,7 +2264,7 @@
     "/api/v1/demo-receiver/deliveries": {
       "get": {
         "callbacks": {},
-        "description": "The last deliveries of the partner's events that the demo receiver took,\nnewest first: whether each one's signature verified, the status it\nanswered, and its payload. The receiver keeps them in memory only.\n",
+        "description": "The last deliveries of the partner's events that the demo receiver took,\nnewest first: the status each one answered, and its payload. It keeps\nonly deliveries whose signature verifies, so a forged one never appears,\nand keeps them in memory only.\n",
         "operationId": "listDemoDeliveries",
         "parameters": [],
         "responses": {

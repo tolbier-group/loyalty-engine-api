@@ -583,7 +583,7 @@ with a step for each improvement that the review finds.
   loopback, link-local, or otherwise reserved address, when the endpoint is
   set and again when each delivery connects, so a partner cannot probe the
   platform's internal network through its deliveries' errors. Amend D62.
-- [ ] **11.17** Keep only verified deliveries in the demo receiver's inbox:
+- [x] **11.17** Keep only verified deliveries in the demo receiver's inbox:
   one whose signature does not verify answers `401` without being recorded,
   so anyone cannot fill a partner's inbox with forged deliveries. Amend D62.
 - [x] **11.18** Check that a client cannot forge the `Fly-Client-IP` header
