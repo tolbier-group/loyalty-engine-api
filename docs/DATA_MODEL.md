@@ -2,7 +2,10 @@
 
 This document describes the data structures, fields, relationships, and
 invariants of the domain, as they exist today.
-See [the design decisions](DECISIONS.md) for the reasoning.
+See [the design decisions](DECISIONS.md) for the reasoning. For print,
+[the data model reference](data-model/data_model_reference.md) gives every
+column, index, and rule, sheet by sheet, with review comments, next to
+[its diagram](data-model/data_model_diagram.pdf).
 
 ## Current state
 

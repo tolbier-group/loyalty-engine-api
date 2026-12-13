@@ -112,6 +112,22 @@ REPO=tolbier/loyalty-engine-api SHA=<commit> DRY_RUN=1 \
   .github/scripts/checks-comment.sh
 ```
 
+## Printable data model
+
+`docs/data-model/` holds the printable data model, since step 11.24: the
+diagram's draw.io source, `data_model_diagram.drawio`, the reference,
+`data_model_reference.md`, and the A4 PDF of each. When a migration changes a
+table, update the diagram in draw.io and the reference, and then regenerate
+both PDFs:
+
+```bash
+bin/data-model-pdfs
+```
+
+It needs `drawio`, `pandoc`, and `google-chrome`, or `CHROME` set to another
+Chromium binary, and styles the reference with `print.css`. Lint the
+reference with `npx --yes markdownlint-cli2 'docs/data-model/*.md'`.
+
 ## Configuration
 
 The local defaults need no setup. A variable replaces its default only when it

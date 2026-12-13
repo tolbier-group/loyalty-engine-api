@@ -138,6 +138,10 @@ Understand the project:
 - [The architecture](docs/ARCHITECTURE.md): structure, responsibilities,
   supervision, and behavior.
 - [The data model](docs/DATA_MODEL.md): the tables and their invariants.
+- [The printable data model](docs/data-model/data_model_reference.md): every
+  table, column, index, and rule, sheet by sheet, with review comments, its
+  [diagram](docs/data-model/data_model_diagram.pdf) and
+  [A4 PDF](docs/data-model/data_model_reference.pdf).
 - [The use cases](docs/USE_CASES.md): the domain operations and their order.
 - [The ledger walkthrough](docs/LEDGER_WALKTHROUGH.md): how each operation
   changes the tables.
