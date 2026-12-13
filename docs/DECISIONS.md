@@ -192,6 +192,15 @@ Step 4.1 implemented it as follows:
   compiler warning, a `Boundary` violation, a Credo issue, a Dialyzer contract
   error, a failing test, and a coverage regression.
 
+Step 11.15 amends it: the command first runs `mix hex.audit`, which fails when
+a locked dependency has a security advisory or was retired. Until then nothing
+ran it, and `mint`, which delivers the webhooks to the URLs that partners
+choose, had a critical advisory, among others in `hpax`, `decimal`, and
+`phoenix`, which the same step updated. The audit asks Hex for the advisories,
+so the gate needs the network, as `mix deps.get` already did in CI, and a new
+advisory can fail a change that did not touch the dependencies: it must be
+fixed by updating the dependency before the change merges.
+
 ## D7. Use a hexagonal architecture with enforced boundaries
 
 **Context.** The brief asks for clear domain boundaries and warns against
