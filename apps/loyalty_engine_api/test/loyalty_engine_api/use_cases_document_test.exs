@@ -80,7 +80,7 @@ defmodule LoyaltyEngineApi.UseCasesDocumentTest do
     assert wrong == []
   end
 
-  test "[BE_11_26] gives every callback of each port to a use case, as its table does",
+  test "[BE_11_26] gives every callback of each port to a use case, whose functions its table gives",
        %{document: document} do
     documented =
       for %{ports: ports} <- UseCasesDocument.use_cases(document), call <- ports, do: call
@@ -103,7 +103,17 @@ defmodule LoyaltyEngineApi.UseCasesDocumentTest do
 
     assert documented != []
     assert uncalled == []
-    assert Enum.sort(UseCasesDocument.port_rows(document)) == Enum.sort(documented)
+
+    rows =
+      for {module, call} <- UseCasesDocument.port_rows(document),
+          do: {UseCasesDocument.resolve(module), call}
+
+    listed =
+      for %{modules: [module], ports: ports} <- UseCasesDocument.use_cases(document),
+          call <- ports,
+          do: {UseCasesDocument.resolve(module), call}
+
+    assert Enum.sort(rows) == Enum.sort(listed)
   end
 
   defp exists?({:module, name}), do: UseCasesDocument.resolve(name) != nil

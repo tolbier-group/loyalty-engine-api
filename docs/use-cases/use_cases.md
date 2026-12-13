@@ -94,27 +94,27 @@ flowchart LR
 | MEM-5 Browse every member | Operator; a partner, for its own count | `GET /api/v1/operator/members`, activity, partners, summary | `BrowseMembers` |
 | MEM-6 Find the member of an email | Identity | Sign-in links, sign-in, email verification | `FindMemberByEmail` |
 
-Each function of the facade delegates to its use case module, which calls its
-ports through their adapters: one row per adapter function, which implements
-the port's callback of the same name. A port is named within
-`Members.Ports.*`, and an adapter within `Members.Adapters.*`. A blank cell
-repeats the one above.
+Each function of a use case module, which a facade function delegates to,
+calls its ports through their adapters: one row per adapter function, which
+implements the port's callback of the same name. A function is named within
+`Members.UseCases.*`, a port within `Members.Ports.*`, and an adapter within
+`Members.Adapters.*`. A blank cell repeats the one above.
 
-| Use case | Facade | Port | Adapter |
+| Use case | Function | Port | Adapter |
 | --- | --- | --- | --- |
-| MEM-1 | `Members.enrol/3` | `MemberEnroller` | `Ecto.MemberStore.link_member/1` |
+| MEM-1 | `EnrolMember.call/3` | `MemberEnroller` | `Ecto.MemberStore.link_member/1` |
 | | | `MemberEnroller` | `Ecto.MemberStore.enrol/2` |
 | | | `EnrolmentNotifier` | `Swoosh.EnrolmentMailer.notify/2` |
-| MEM-2 | `Members.rename/2` | `MemberEnroller` | `Ecto.MemberStore.rename/1` |
-| MEM-3 | `Members.list_members/2` | `MemberDirectory` | `Ecto.MemberStore.list_enrolments/2` |
-| MEM-4 | `Members.fetch_member/2` | `MemberDirectory` | `Ecto.MemberStore.fetch_enrolment/2` |
-| | `Members.fetch_member_by_reference/2` | `MemberDirectory` | `Ecto.MemberStore.fetch_enrolment_by_reference/2` |
-| | `Members.list_members_by_ids/2` | `MemberDirectory` | `Ecto.MemberStore.list_enrolments_of/2` |
-| MEM-5 | `Members.list_all_members/2` | `MemberCatalog` | `Ecto.MemberStore.list_members/2` |
-| | `Members.fetch_any_member/1` | `MemberCatalog` | `Ecto.MemberStore.fetch_member/1` |
-| | `Members.count_enrolments_by_partners/1` | `MemberCatalog` | `Ecto.MemberStore.count_by_partners/1` |
-| | `Members.count_members/0` | `MemberCatalog` | `Ecto.MemberStore.count_members/0` |
-| MEM-6 | `Members.fetch_member_by_email/1` | `MemberCatalog` | `Ecto.MemberStore.fetch_member_by_email/1` |
+| MEM-2 | `RenameMember.call/2` | `MemberEnroller` | `Ecto.MemberStore.rename/1` |
+| MEM-3 | `ListMembers.call/2` | `MemberDirectory` | `Ecto.MemberStore.list_enrolments/2` |
+| MEM-4 | `FetchMember.call/2` | `MemberDirectory` | `Ecto.MemberStore.fetch_enrolment/2` |
+| | `FetchMember.by_reference/2` | `MemberDirectory` | `Ecto.MemberStore.fetch_enrolment_by_reference/2` |
+| | `FetchMember.many/2` | `MemberDirectory` | `Ecto.MemberStore.list_enrolments_of/2` |
+| MEM-5 | `BrowseMembers.list/2` | `MemberCatalog` | `Ecto.MemberStore.list_members/2` |
+| | `BrowseMembers.fetch/1` | `MemberCatalog` | `Ecto.MemberStore.fetch_member/1` |
+| | `BrowseMembers.count_by_partners/1` | `MemberCatalog` | `Ecto.MemberStore.count_by_partners/1` |
+| | `BrowseMembers.count/0` | `MemberCatalog` | `Ecto.MemberStore.count_members/0` |
+| MEM-6 | `FindMemberByEmail.call/1` | `MemberCatalog` | `Ecto.MemberStore.fetch_member_by_email/1` |
 
 ### MEM-1. Enrol a customer
 

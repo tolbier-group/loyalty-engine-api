@@ -6,29 +6,32 @@ defmodule LoyaltyEngineApi.UseCasesDocument do
   Every inline code outside the diagrams that names a module, such as
   `Members.UseCases.EnrolMember`, or a function, such as `Members.enrol/3`,
   is a reference; a module is written as is, without its `LoyaltyEngine` or
-  `LoyaltyEngineApi` prefix, or, for a port or an adapter, without the
-  `LoyaltyEngine.<Context>.Ports` or `.Adapters` prefix of its context. Every inline code such as `GET /api/v1/members`
+  `LoyaltyEngineApi` prefix, or, for a use case module, a port, or an
+  adapter, without the `LoyaltyEngine.<Context>.UseCases`, `.Ports`, or
+  `.Adapters` prefix of its context. Every inline code such as `GET /api/v1/members`
   is an endpoint. Each context is a second-level heading named after its
   facade, and each use case lists its facade functions on a `**Facade:**`
   item, its use case modules on a `**Module:**` item, and the ports it calls
   on a `**Ports:**` item, in groups separated by `;`: a port, `in`, and the
   adapter functions that implement the callbacks it calls, such as
   `MemberEnroller`, in `Ecto.MemberStore.link_member/1`. Each context's table
-  of ports gives a row per adapter function: its use case, facade function,
-  port, and adapter function.
+  of ports gives a row per adapter function: its use case, the use case
+  module's function, the port, and the adapter function; a blank function
+  cell repeats the one above.
   """
 
   @type citation :: {:module, String.t()} | {:function, String.t(), atom(), arity()}
   @type endpoint :: {String.t(), String.t()}
   @type port_call :: {port :: String.t(), atom(), arity(), adapter :: String.t()}
   @type use_case :: %{modules: [String.t()], ports: [port_call()]}
+  @type port_row :: {use_case_module :: String.t(), port_call()}
 
   @path Path.expand("../../../../docs/use-cases/use_cases.md", __DIR__)
   @external_resource @path
   @prefixes ["", "LoyaltyEngine.", "LoyaltyEngineApi."] ++
               for(
                 [_, context] <- Regex.scan(~r/^## (\w+)$/m, File.read!(@path)),
-                kind <- ["Ports", "Adapters"],
+                kind <- ["UseCases", "Ports", "Adapters"],
                 do: "LoyaltyEngine.#{context}.#{kind}."
               )
   @reference ~r/^((?:[A-Z]\w*\.)*[A-Z]\w*)(?:\.([a-z_]\w*[?!]?)\/(\d+))?$/
@@ -93,15 +96,27 @@ defmodule LoyaltyEngineApi.UseCasesDocument do
     end
   end
 
-  @doc "The port calls of the ports tables: rows of a port and an adapter function."
-  @spec port_rows(String.t()) :: [port_call()]
+  @doc """
+  The rows of the ports tables, each with the module of its use case
+  function: rows of a port and an adapter function.
+  """
+  @spec port_rows(String.t()) :: [port_row()]
   def port_rows(markdown) do
-    for line <- String.split(markdown, "\n"),
-        [_, _, _, port_cell, adapter_cell, _] <- [String.split(line, "|")],
-        [port] <- [inline_codes(port_cell)],
-        Regex.match?(~r/^[A-Z]\w*$/, port),
-        [{:function, adapter, function, arity}] <- [references(adapter_cell)],
-        do: {port, function, arity, adapter}
+    rows =
+      for line <- String.split(markdown, "\n"),
+          [_, _, function_cell, port_cell, adapter_cell, _] <- [String.split(line, "|")],
+          [port] <- [inline_codes(port_cell)],
+          Regex.match?(~r/^[A-Z]\w*$/, port),
+          [{:function, adapter, function, arity}] <- [references(adapter_cell)],
+          do: {references(function_cell), {port, function, arity, adapter}}
+
+    {rows, _module} =
+      Enum.map_reduce(rows, nil, fn
+        {[{:function, module, _, _}], call}, _previous -> {{module, call}, module}
+        {[], call}, previous -> {{previous, call}, previous}
+      end)
+
+    rows
   end
 
   @doc "The module a reference names, with the first prefix that exists, or `nil`."
