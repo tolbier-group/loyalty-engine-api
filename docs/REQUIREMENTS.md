@@ -600,7 +600,7 @@ with a step for each improvement that the review finds.
 - [x] **11.21** Fail the quality gate on a dependency with a known advisory,
   filter secret parameters, such as tokens and keys, from the logs, and
   document that the sign-in throttle counts on each machine. Amend D6 and D47.
-- [ ] **11.22** Write the README for readers of the portfolio: what the
+- [x] **11.22** Write the README for readers of the portfolio: what the
   platform does, what is worth a look, an architecture diagram, a short video
   or GIF of the demo, and links to a few highlighted decisions.
 - [x] **11.23** Keep one checks comment in the issue that a pull request
