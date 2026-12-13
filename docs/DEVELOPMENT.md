@@ -68,19 +68,25 @@ mix quality
 It needs PostgreSQL running and runs, in order and stopping at the first
 failure:
 
-1. `mix hex.audit`, which fails when a locked dependency has a security
-   advisory or was retired, since step 11.15. Update the dependency with
-   `mix deps.update <name>`.
-2. Compilation with warnings as errors, which also reports forbidden
+1. `mix hex.audit`, which fails when a locked dependency was retired, since
+   step 11.15, and `mix deps.audit`, which fails when one has a known
+   advisory, since step 11.21. Update the dependency with
+   `mix deps.update <name>`; an advisory that does not apply is ignored with
+   `--ignore-advisory-ids` in the `quality` alias, with its reason.
+2. Sobelow over both applications, which fails on any security finding. Fix
+   it, or, after review, skip it with `# sobelow_skip ["<check>"]` above the
+   function and the reason in a comment. To run it alone:
+   `MIX_ENV=test mix sobelow --root apps/loyalty_engine_api --private --skip`.
+3. Compilation with warnings as errors, which also reports forbidden
    dependencies between boundaries.
-3. A format check that does not rewrite files. Fix formatting with `mix format`.
-4. A check that the lockfile has no unused dependencies.
-5. Credo in strict mode.
-6. A check that `apps/loyalty_engine_api/openapi.json` and
+4. A format check that does not rewrite files. Fix formatting with `mix format`.
+5. A check that the lockfile has no unused dependencies.
+6. Credo in strict mode.
+7. A check that `apps/loyalty_engine_api/openapi.json` and
    `openapi.partner.json` match the code.
-7. Dialyzer. The first run builds its PLT in `priv/plts/` and takes several
+8. Dialyzer. The first run builds its PLT in `priv/plts/` and takes several
    minutes.
-8. All tests with coverage, which fails below 90% line coverage of the domain
+9. All tests with coverage, which fails below 90% line coverage of the domain
    application. The HTML reports are written to each application's `cover/`.
 
 `main` only accepts changes through pull requests whose `quality` check passes.

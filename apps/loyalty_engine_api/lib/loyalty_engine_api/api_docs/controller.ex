@@ -24,6 +24,9 @@ defmodule LoyaltyEngineApi.ApiDocs.Controller do
   def internal(conn, _params),
     do: reference(conn, "Loyalty Engine API, internal", "/dev/api/openapi")
 
+  # The title and the document's URL are the actions' constants, never the
+  # request's input.
+  # sobelow_skip ["XSS.HTML"]
   defp reference(conn, title, url) do
     mount = ~s[Scalar.createApiReference("#scalar", {url: "#{url}"})]
 

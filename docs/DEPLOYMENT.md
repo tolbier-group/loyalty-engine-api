@@ -249,6 +249,12 @@ curl -s -H 'Fly-Client-IP: 192.0.2.66' https://debug.fly.dev/ | grep -i fly-clie
 
 The answer shows the caller's own address, not `192.0.2.66`.
 
+The sign-in throttle counts on each machine, in memory (D47): its limits, per
+address and per email, hold per machine, and a restart resets them. The app
+runs one machine, which stops when idle (`min_machines_running = 0`). Before
+running more, such as with `fly scale count`, the throttle needs a shared
+count, or each limit multiplies by the number of machines.
+
 ## Requests against the demo
 
 The requests files of D39 run against the demo by choosing their `prod`

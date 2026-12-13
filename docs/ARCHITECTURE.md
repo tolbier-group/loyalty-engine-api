@@ -178,7 +178,11 @@ request with a body whose `Content-Type` is not exactly
 no server-side session state of Plug: sign-in sessions are database rows, sent
 in the `le_session` cookie (D42). It serves no static files. Debug error pages
 are disabled in development, so errors use the same renderer as in the other
-environments.
+environments. Since step 11.21 Phoenix replaces with `[FILTERED]` the value of
+every logged parameter whose name holds `password`, `token`, `secret`, or
+`key`, in lower or capitalized form, such as `apiKey` or `webhookSecret`
+(`config/config.exs`). Production logs at `info`, which leaves the parameters
+out anyway; the filter keeps them out at `debug` too.
 
 The router serves the resources under `/api/v1` and the health check at
 `/api/health`, unversioned, where Fly.io probes it (D42). The unversioned
@@ -1372,6 +1376,7 @@ sequenceDiagram
   of `RateLimit`, one hour by default, by client address and by email, and
   builds the `429` with `Retry-After` that both routes answer. The address
   comes from the header `CLIENT_IP_HEADER` names, `Fly-Client-IP` on Fly.io.
+  It counts in ETS, so its limits hold per machine (D47).
 - **Email.** Swoosh sends a plain-text email through `Infrastructure.Mailer`,
   shared with the enrolment notices (D46), from "Loyalty Engine" at
   `MAIL_FROM`: to the local mailbox in development, at `/dev/mailbox`, which
@@ -2069,7 +2074,8 @@ merge (step 11.23).
 
 ```mermaid
 flowchart LR
-  Audit[hex.audit, no advisories] --> Compile[compile with warnings as errors]
+  Audit[hex.audit and deps.audit: no retired or vulnerable dependency] --> Sobelow[Sobelow, both applications]
+  Sobelow --> Compile[compile with warnings as errors]
   Compile --> Format[format check]
   Format --> Unused[unused dependencies]
   Unused --> Credo[Credo, strict]

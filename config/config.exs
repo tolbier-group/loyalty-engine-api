@@ -116,6 +116,12 @@ config :logger, :default_formatter,
 # Use Jason for JSON parsing in Phoenix
 config :phoenix, :json_library, Jason
 
+# Replace the value of every parameter whose name holds one of these words in
+# the logs (step 11.21): passwords, sign-in and verification tokens, and
+# secrets and keys, in snake case and in the camel case of JSON:API's members.
+# The match is case sensitive. Phoenix's default filters only "password".
+config :phoenix, :filter_parameters, ~w(password Password token Token secret Secret key Key)
+
 # JSON:API media type. Changing MIME types requires `mix deps.compile mime --force`.
 config :mime, :types, %{"application/vnd.api+json" => ["jsonapi"]}
 config :phoenix_template, :format_encoders, jsonapi: Jason
