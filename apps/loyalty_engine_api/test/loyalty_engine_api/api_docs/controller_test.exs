@@ -131,4 +131,44 @@ defmodule LoyaltyEngineApi.ApiDocs.ControllerTest do
              ]["maximum"] == LoyaltyEngine.Ledger.max_amount()
     end
   end
+
+  test "[BE_11_20] GET /api/docs runs only a pinned, integrity-checked Scalar and its own mount",
+       %{conn: conn} do
+    conn = get(conn, ~p"/api/docs")
+    page = html_response(conn, 200)
+    [policy] = get_resp_header(conn, "content-security-policy")
+
+    [_, src, integrity] =
+      Regex.run(
+        ~r{<script src="([^"]+)" integrity="(sha384-[^"]+)" crossorigin="anonymous">},
+        page
+      )
+
+    assert src =~ ~r{@scalar/api-reference@\d+\.\d+\.\d+/}
+    [_, mount] = Regex.run(~r{<script>([^<]+)</script>}, page)
+    mount_hash = Base.encode64(:crypto.hash(:sha256, mount))
+
+    assert integrity =~ ~r|^sha384-[A-Za-z0-9+/]{64}$|
+    assert policy =~ "script-src #{src} 'sha256-#{mount_hash}';"
+    assert policy =~ "default-src 'none'"
+    assert policy =~ "frame-ancestors 'none'"
+    refute policy =~ "script-src 'unsafe-inline'"
+  end
+
+  test "[BE_11_20] the published reference pins the same Scalar, and its policy allows only its mount",
+       %{conn: conn} do
+    served = conn |> get(~p"/api/docs") |> html_response(200)
+    published = File.read!(Path.expand("../../../../../pages/index.html", __DIR__))
+    scalar = ~r{<script src="[^"]+" integrity="[^"]+" crossorigin="anonymous"></script>}
+
+    assert Regex.run(scalar, published) == Regex.run(scalar, served)
+
+    [_, policy] =
+      Regex.run(~r{<meta http-equiv="Content-Security-Policy" content="([^"]+)">}, published)
+
+    [_, mount] = Regex.run(~r{<script>([^<]+)</script>}, published)
+
+    assert policy =~ "'sha256-#{Base.encode64(:crypto.hash(:sha256, mount))}'"
+    assert policy =~ "default-src 'none'"
+  end
 end

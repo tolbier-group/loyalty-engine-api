@@ -3115,7 +3115,8 @@ history after Oban prunes them, and lets partners see why a delivery failed.
 
 ## D63. Publish a partner API reference apart from the internal one
 
-**Status.** Accepted in step 8.6.
+**Status.** Accepted in step 8.6; amended in step 11.20, which pins Scalar
+with Subresource Integrity and a Content Security Policy.
 
 **Context.** The API reference of D40, public at `/api/docs`, described every
 operation: the operators', the users' sessions, the API keys, and the audit
@@ -3167,6 +3168,21 @@ partner should not read the operators' headers.
   still serves only the partner's reference; the page shows the operators'
   surface, which opens no access, since every route still checks its
   credentials and roles.
+- Step 11.20 pins Scalar. `/api/docs` is served from the API's origin, where
+  the session cookie goes, and loaded `@scalar/api-reference@1`, a moving
+  major version without integrity, so a compromised package or CDN would have
+  run with the visitor's session. Both pages now load one exact file, such as
+  `@scalar/api-reference@1.88.0/dist/browser/standalone.js`, with an
+  `integrity` hash and `crossorigin`, and a Content Security Policy runs only
+  that file and the page's inline mount, by its SHA-256: `default-src 'none'`,
+  inline styles, which Scalar injects, images from the page, `data:` and
+  `blob:`, requests to the page's origin, and no base, form, or framing.
+  Scalar needs nothing else: it uses the system's fonts and no workers. The
+  API sends the policy as a header; GitHub Pages sends no custom headers, so
+  `pages/index.html` carries it as a `meta` element, which cannot forbid
+  framing. A test keeps both pages on the same file and hash. Dependabot and
+  the dependency audit do not see a CDN script, so updating Scalar is by hand:
+  change the version and the hash in the controller and the page.
 
 ## D64. Let operators manage the operators
 

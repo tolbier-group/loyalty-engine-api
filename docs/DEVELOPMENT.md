@@ -48,6 +48,13 @@ at <http://localhost:4000/dev/api/docs>, and its document is in
 which GitHub Pages publishes, read only, at
 <https://tolbier.github.io/loyalty-engine-api/>.
 After changing an endpoint, regenerate both files with `mix openapi.export`.
+Both reference pages load Scalar at one exact version, checked with
+Subresource Integrity (D63). To update it, set the new version's
+`dist/browser/standalone.js` URL in
+`apps/loyalty_engine_api/lib/loyalty_engine_api/api_docs/controller.ex` and
+`pages/index.html`, with its hash from
+`curl -sf <url> | openssl dgst -sha384 -binary | base64`; the tests fail
+until both pages match.
 
 ## Quality checks
 

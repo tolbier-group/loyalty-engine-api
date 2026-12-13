@@ -4,17 +4,21 @@
   operation of the exported apps/loyalty_engine_api/openapi.json, which the
   api-reference workflow copies beside this page. Read only: every operation
   still requires its credentials and roles. Scalar renders it, as the API's
-  own /api/docs does, pinned to its major version.
+  own /api/docs does, at the same exact version checked with Subresource
+  Integrity (step 11.20). GitHub Pages sends no custom headers, so the
+  Content Security Policy is a meta element: it runs only that file and the
+  inline mount, by its hash, which changes with the mount's text.
 -->
 <html lang="en">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.88.0/dist/browser/standalone.js 'sha256-mNVD/PiN4ENY5A95gy5+6NWyEsCF9DRK+8B1TU4eQRg='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
     <title>Loyalty Engine API, internal reference</title>
   </head>
   <body>
     <div id="scalar"></div>
-    <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@1"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.88.0/dist/browser/standalone.js" integrity="sha384-EqxZbpc6fWzLoOtNJjm24j61zNQ6Rx5036TDFn84mI+ScgpUOYBghjuYMGddOviy" crossorigin="anonymous"></script>
     <script>Scalar.createApiReference("#scalar", {url: "openapi.json", hideClientButton: true})</script>
   </body>
 </html>
