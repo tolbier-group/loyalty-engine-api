@@ -201,6 +201,20 @@ so the gate needs the network, as `mix deps.get` already did in CI, and a new
 advisory can fail a change that did not touch the dependencies: it must be
 fixed by updating the dependency before the change merges.
 
+Step 11.21 amends it again. `mix hex.audit` reports the retired packages, not
+the advisories of the GitHub advisory database, so the gate now also runs:
+
+- `mix deps.audit`, of `mix_audit`, which fails on a locked dependency with a
+  known advisory. It clones the community database of Elixir advisories on
+  each run, from GitHub, which CI already reaches. An advisory that does not
+  apply is ignored with `--ignore-advisory-ids`, with its reason next to it.
+- Sobelow, Phoenix's security scanner, over both applications, which fails
+  on any finding. Its two findings were false positives, skipped with
+  `# sobelow_skip` and the reason in the code: the API reference's page,
+  whose title and document's URL are constants, and the import pipeline's
+  watchdog, whose atoms are the stages that Broadway already registered. A
+  new finding is fixed, or skipped the same way after review.
+
 ## D7. Use a hexagonal architecture with enforced boundaries
 
 **Context.** The brief asks for clear domain boundaries and warns against
@@ -2313,7 +2327,7 @@ people why a platform they never used has their email.
 
 ## D47. Keep the partners' API keys in Identity and revoke them by date
 
-**Status.** Accepted in step 7.8; amended in steps 11.3 and 11.18.
+**Status.** Accepted in step 7.8; amended in steps 11.3, 11.18, and 11.21.
 
 **Context.** D42 decided the form of the keys, `le_live_<id>_<secret>` in
 `Authorization: Bearer`, their SHA-256 hash compared in constant time, the
@@ -2398,6 +2412,12 @@ exception of D42 a property of the routes, not of each controller.
     clients, such as serverless ones, have no fixed address, so it stays
     optional. Request signing, mTLS, or short-lived OAuth2 tokens would be
     the next steps for a production system.
+- Step 11.21 records the sign-in throttle's scope. `Sessions.Throttle` counts
+  in ETS, on each machine, so every limit, per address and per email, holds
+  per machine: with more machines, a client can reach the limit on each.
+  The deployment runs one machine, and `docs/DEPLOYMENT.md` says so where the
+  machines are tuned. Running more needs a shared count, such as a table in
+  PostgreSQL or a distributed counter.
 
 ## D48. Require credentials on every endpoint but health, reference, and sign-in
 

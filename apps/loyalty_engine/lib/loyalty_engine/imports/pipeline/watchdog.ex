@@ -38,6 +38,9 @@ defmodule LoyaltyEngine.Imports.Pipeline.Watchdog do
   defp names(%{batcher_name: batcher} = group),
     do: [batcher | group |> Map.delete(:batcher_name) |> names()]
 
+  # The atoms are the stages' registered names, which Broadway already created
+  # from the pipeline's fixed topology: their number is bounded.
+  # sobelow_skip ["DOS.BinToAtom"]
   defp names(%{name: name, concurrency: concurrency}),
     do: for(index <- 0..(concurrency - 1), do: :"#{name}_#{index}")
 end

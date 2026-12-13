@@ -597,7 +597,7 @@ with a step for each improvement that the review finds.
 - [x] **11.20** Pin the API reference's Scalar script to an exact version with
   Subresource Integrity, and send a Content Security Policy on the docs pages,
   so a compromised package or CDN cannot act with a visitor's session.
-- [ ] **11.21** Fail the quality gate on a dependency with a known advisory,
+- [x] **11.21** Fail the quality gate on a dependency with a known advisory,
   filter secret parameters, such as tokens and keys, from the logs, and
   document that the sign-in throttle counts on each machine. Amend D6 and D47.
 - [ ] **11.22** Write the README for readers of the portfolio: what the

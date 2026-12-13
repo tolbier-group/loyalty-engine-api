@@ -37,7 +37,9 @@ defmodule LoyaltyEngine.Umbrella.MixProject do
   defp deps do
     [
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
-      {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false}
+      {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
+      {:mix_audit, "~> 2.1", only: [:dev, :test], runtime: false},
+      {:sobelow, "~> 0.19.0", only: [:dev, :test], runtime: false}
     ]
   end
 
@@ -58,11 +60,14 @@ defmodule LoyaltyEngine.Umbrella.MixProject do
       # Runs every request file against a throwaway server and database (D41).
       requests: &run_requests/1,
       # The single quality command of D6, used locally and in CI. Forcing the
-      # compilation shows every warning, including Boundary violations, and the
-      # audit fails on any locked dependency with a security advisory or
-      # retired.
+      # compilation shows every warning, including Boundary violations. The
+      # audits fail on a locked dependency that is retired (hex.audit) or has
+      # a security advisory (deps.audit), and Sobelow on any finding of its
+      # security checks not skipped in the code with its reason.
       quality: [
         "hex.audit",
+        "deps.audit",
+        &sobelow/1,
         "compile --force --warnings-as-errors",
         "format --check-formatted",
         "deps.unlock --check-unused",
@@ -72,6 +77,14 @@ defmodule LoyaltyEngine.Umbrella.MixProject do
         "test --cover"
       ]
     ]
+  end
+
+  # Each application of the umbrella, through the same task, which Mix runs
+  # once per alias unless rerun. Private skips the check for a newer version.
+  defp sobelow(_args) do
+    for app <- ["loyalty_engine", "loyalty_engine_api"] do
+      Mix.Task.rerun("sobelow", ~w(--root apps/#{app} --private --skip --exit low --compact))
+    end
   end
 
   # Both documents, through the same task, which Mix runs once per alias
