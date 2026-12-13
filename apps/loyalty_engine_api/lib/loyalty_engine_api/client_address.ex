@@ -2,9 +2,11 @@ defmodule LoyaltyEngineApi.ClientAddress do
   @moduledoc """
   The address of a request's client: the request's peer, or, behind a proxy,
   the header that the `:client_ip_header` setting names, such as
-  `fly-client-ip` on Fly.io, whose proxy sets it. `Sessions.Throttle` counts
-  requests by it (D42), and an API key limited to address ranges is checked
-  against it (D47).
+  `fly-client-ip` on Fly.io, whose proxy sets it, overwriting any value a
+  client sends (D47, step 11.18). `Sessions.Throttle` counts requests by it
+  (D42), and an API key limited to address ranges is checked against it
+  (D47). The header must be one the proxy overwrites, never one it appends
+  to, such as `X-Forwarded-For`.
   """
 
   @doc "The client's address as it was given, to count its requests."
