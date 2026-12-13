@@ -627,6 +627,12 @@ with a step for each improvement that the review finds.
   like the data model; and check in the test suite that every module and
   function it cites exists and that every public function of the facade
   belongs to a use case.
+- [ ] **11.27** Let each port dispatch to its configured adapter: the port
+  keeps its callbacks and adds, for each, a function with the same name and
+  spec that calls the adapter its context configures, so use cases and other
+  callers call `Port.function(...)` instead of looking the adapter up
+  themselves, and an editor goes from the call to the port and from its
+  callback to the adapters. Record the pattern as a decision.
 
 Acceptance: every improvement that the review accepted is delivered, and the
 documentation describes the result.
