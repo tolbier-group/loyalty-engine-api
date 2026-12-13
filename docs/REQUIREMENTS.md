@@ -32,11 +32,12 @@ API clients
 
 Sections 1 to 4 cover Sprint 1. Sections 5 to 9 cover Sprints 2 to 5, section 10
 imports operations in bulk, section 11 reviews the whole application, sections
-12 to 14 cover the product expansion of Sprint 6, section 15 opens the public
-demo, and section 16 absorbs load with asynchronous batch earning. Each section
-is refined before it starts, following the use cases and their order decided in
-step 6.1. The GitHub Project's backlog orders the tickets of this repository and
-of the web client together.
+12 to 14 cover the product expansion of Sprint 6, real-time updates first,
+section 15 hardens the platform for production, section 16 opens the public
+demo, and section 17 absorbs load with asynchronous batch earning (D73). Each
+section is refined before it starts, following the use cases and their order
+decided in step 6.1. The GitHub Project's backlog orders the tickets of this
+repository and of the web client together.
 
 The key prefix of this roadmap is `BE`: tickets and commits of step 7.3 use
 `[BE_7_3]`, and so do its test names. Commits before 2026-12-04 used
@@ -594,61 +595,80 @@ with a step for each improvement that the review finds.
 Acceptance: every improvement that the review accepted is delivered, and the
 documentation describes the result.
 
-### 12. Expire points
+### 12. Add real-time updates
 
-- [ ] **12.1** Decide the expiration rule, per earned lot or global, and its
-  ledger entries.
-- [ ] **12.2** Expire the points with a scheduled job and verify it.
-
-Acceptance: expired points leave the balance through ledger entries, and the
-ledger reconciles.
-
-### 13. Exchange points between programs
-
-- [ ] **13.1** Decide exchange rates, their source, and the entries of an
-  exchange across two currencies.
-- [ ] **13.2** Implement atomic, idempotent exchanges and their endpoint.
-- [ ] **13.3** Record the settlement between programs and reconcile it,
-  without real payments.
-
-Acceptance: an exchange moves the points of both programs in one transaction,
-each currency sums to zero, and the settlement reconciles.
-
-### 14. Add real-time updates
-
-- [ ] **14.1** Decide topics, event payloads, subscription access, and how a
+- [ ] **12.1** Decide topics, event payloads, subscription access, and how a
   client recovers state after reconnecting.
-- [ ] **14.2** Publish events only after successful database commits.
-- [ ] **14.3** Expose the events through Phoenix Channels, testing subscription,
+- [ ] **12.2** Publish events only after successful database commits.
+- [ ] **12.3** Expose the events through Phoenix Channels, testing subscription,
   payloads, and disconnect and reconnect behavior.
 
 Acceptance: a subscribed client receives a confirmed movement, and a failed
 operation publishes nothing.
 
-### 15. Open the public demo
+### 13. Expire points
 
-- [ ] **15.1** Decide rate limits and abuse prevention, and whether the demo
+- [ ] **13.1** Decide the expiration rule, per earned lot or global, and its
+  ledger entries.
+- [ ] **13.2** Expire the points with a scheduled job and verify it.
+
+Acceptance: expired points leave the balance through ledger entries, and the
+ledger reconciles.
+
+### 14. Exchange points between programs
+
+- [ ] **14.1** Decide exchange rates, their source, and the entries of an
+  exchange across two currencies.
+- [ ] **14.2** Implement atomic, idempotent exchanges and their endpoint.
+- [ ] **14.3** Record the settlement between programs and reconcile it,
+  without real payments.
+
+Acceptance: an exchange moves the points of both programs in one transaction,
+each currency sums to zero, and the settlement reconciles.
+
+### 15. Harden for production
+
+- [ ] **15.1** Test the ledger's invariants with StreamData: generated
+  sequences of earns, redemptions, and reversals, sequential and concurrent,
+  keep every balance the sum of its entries and never negative, each
+  transaction summing to zero, and a repeated idempotency key applying
+  nothing twice.
+- [ ] **15.2** Report errors to a tracking service, expose metrics from
+  Telemetry, Oban's and Broadway's included, and run the reconciliation on a
+  schedule that alerts on discrepancies.
+- [ ] **15.3** Decide whether a machine stays running, weighing the first
+  request's cold start against its cost, and apply the choice.
+- [ ] **15.4** Restore a backup of the production database into a Neon branch,
+  check it, and document the procedure.
+
+Acceptance: generated sequences keep the ledger's invariants, errors and
+discrepancies raise alerts, the cold start is decided, and a restore of the
+production database has been proven.
+
+### 16. Open the public demo
+
+- [ ] **16.1** Decide rate limits and abuse prevention, and whether the demo
   data is reset periodically or isolated per visitor, together with the web
   client's public demo.
-- [ ] **15.2** Implement them and verify them against the deployed API.
+- [ ] **16.2** Implement them and verify them against the deployed API.
 
 Acceptance: the demo can be public without visitors altering each other's
 data or exhausting the API.
 
-### 16. Absorb load with asynchronous batch earning
+### 17. Absorb load with asynchronous batch earning
 
-- [ ] **16.1** Decide asynchronous batch earning for campaigns, such as 50
+- [ ] **17.1** Decide asynchronous batch earning for campaigns, such as 50
   points to 100,000 members: the batch resource and its states, the `202`
   answer, how partners learn the outcome (status polling or the webhooks of
   section 8), the idempotency key of a batch and its items, and the queue,
   such as Oban. Redemptions stay synchronous, since they need the balance
   check at once.
-- [ ] **16.2** Accept a batch, store it with its items, and answer `202`
+- [ ] **17.2** Accept a batch, store it with its items, and answer `202`
   without applying any movement.
-- [ ] **16.3** Apply the items with supervised workers in bounded database
+- [ ] **17.3** Apply the items with supervised workers in bounded database
   transactions, at a controlled rate, retrying failures without applying an
   item twice.
-- [ ] **16.4** Expose the batch status and each item's outcome, and verify
+- [ ] **17.4** Expose the batch status and each item's outcome, and verify
   retries, duplicates, and a load test against the synchronous endpoints.
 
 Acceptance: a large earn campaign is accepted at once, every item is applied
@@ -677,8 +697,8 @@ This checklist covers Sprint 1. Later sprints use their section acceptance.
 Use test-driven development for each meaningful behavior: see the test fail for
 the intended reason, implement the smallest change, then refactor. Test business
 rules in the domain, persistence and concurrency against PostgreSQL, and HTTP
-contracts through the API. End-to-end tests are optional until the user journeys
-justify them.
+contracts through the API. End-to-end tests of the main journeys, against the
+deployed API, belong to the web client's section 13.
 
 Every step that adds or changes an endpoint also adds or updates the requests
 file of its use case in `apps/loyalty_engine_api/requests/`, with one request
@@ -695,7 +715,7 @@ Prefix new test names and roadmap commit subjects with the corresponding
 
 The product expansion of sections 12 to 14 is refined once the ledger is
 stable, checking current provider pricing and limits. The demo API already
-accepts public writes: section 7 adds authentication, and section 15 rate
+accepts public writes: section 7 adds authentication, and section 16 rate
 limiting and abuse prevention. Section 7 also decides the visibility of
 member emails, which `GET /api/members` and `GET /api/members/:id` show to any
 client until then.
