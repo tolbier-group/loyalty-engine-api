@@ -250,13 +250,16 @@ config :loyalty_engine, LoyaltyEngine.Identity,
 
 # --- Imports -----------------------------------------------------------------
 
-# The limits of an uploaded file, and the pipeline's concurrency and batches
-# (D68). The processors share the database pool with the requests.
+# The limits of an uploaded file, and the pipeline's concurrency, batches, and
+# fallback poll (D68). The processors share the database pool with the
+# requests. A stored import wakes the pipeline at once; the poll only covers a
+# lost notification or an unavailable database.
 config :loyalty_engine, LoyaltyEngine.Imports,
   max_bytes: read_tuning.("IMPORT_MAX_BYTES", "10000000"),
   max_lines: read_tuning.("IMPORT_MAX_LINES", "50000"),
   processors: read_tuning.("IMPORT_PROCESSORS", "4"),
-  batch_size: read_tuning.("IMPORT_BATCH_SIZE", "100")
+  batch_size: read_tuning.("IMPORT_BATCH_SIZE", "100"),
+  poll_interval_ms: read_tuning.("IMPORT_POLL_INTERVAL_SECONDS", "30") * 1_000
 
 # --- Webhooks ----------------------------------------------------------------
 

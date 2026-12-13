@@ -34,22 +34,6 @@ defmodule LoyaltyEngine.Imports.Pipeline.ProducerTest do
     refute_receive :poll, 20
   end
 
-  test "[RM_10_3] does not emit a row again until it is acknowledged", %{state: state} do
-    expect_pending(1, [], {:ok, [%Row{id: 1}]})
-    {:noreply, [message], state} = Producer.handle_demand(1, state)
-
-    expect_pending(1, [1], {:ok, []})
-    {:noreply, [], state} = Producer.handle_demand(1, state)
-
-    {module, ref, _data} = message.acknowledger
-    :ok = module.ack(ref, [], [message])
-    assert_received {:acknowledged, [1]} = acknowledged
-    {:noreply, [], state} = Producer.handle_info(acknowledged, state)
-
-    expect_pending(1, [], {:ok, [%Row{id: 1}]})
-    assert {:noreply, [%Message{}], _state} = Producer.handle_info(:poll, state)
-  end
-
   test "[RM_10_3] looks again later when no rows are left", %{state: state} do
     expect_pending(3, [], {:ok, [%Row{id: 1}]})
     {:noreply, [_message], state} = Producer.handle_demand(3, state)
@@ -73,5 +57,36 @@ defmodule LoyaltyEngine.Imports.Pipeline.ProducerTest do
 
     {:noreply, [], state} = Producer.prepare_for_draining(state)
     assert {:noreply, [], _state} = Producer.handle_info(:poll, state)
+  end
+
+  test "[RM_11_7] emits a row again only once it is acknowledged, and reads at once then",
+       %{state: state} do
+    expect_pending(1, [], {:ok, [%Row{id: 1}]})
+    {:noreply, [message], state} = Producer.handle_demand(1, state)
+
+    expect_pending(1, [1], {:ok, []})
+    {:noreply, [], state} = Producer.handle_demand(1, state)
+
+    {module, ref, _data} = message.acknowledger
+    :ok = module.ack(ref, [], [message])
+    assert_received {:acknowledged, [1]} = acknowledged
+
+    # An acknowledged customer can release the operations that waited for it.
+    expect_pending(1, [], {:ok, [%Row{id: 1}]})
+    assert {:noreply, [%Message{}], _state} = Producer.handle_info(acknowledged, state)
+  end
+
+  test "[RM_11_7] reads at once when an import's rows are stored", %{state: state} do
+    expect_pending(2, [], {:ok, []})
+    {:noreply, [], state} = Producer.handle_demand(2, state)
+
+    expect_pending(2, [], {:ok, [%Row{id: 1}]})
+    assert {:noreply, messages, state} = Producer.handle_info(:rows_pending, state)
+    assert ids(messages) == [1]
+
+    # With no demand left, a notification reads nothing.
+    expect_pending(1, [1], {:ok, [%Row{id: 2}]})
+    {:noreply, [_message], state} = Producer.handle_info(:rows_pending, state)
+    assert {:noreply, [], _state} = Producer.handle_info(:rows_pending, state)
   end
 end

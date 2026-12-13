@@ -118,6 +118,8 @@ It does not fit this Elixir API and is not used:
 Instead, copy the direct connection string of the `production` branch from the
 Neon console, not the pooled one, and set it as the `DATABASE_URL` secret of the
 Fly app from the Fly dashboard or with `fly secrets set` in a local terminal.
+Since step 11.7 the import pipeline listens with `LISTEN` on a connection of
+its own, which a pooler in transaction mode would not keep (D68).
 Never commit it or paste it into a shared conversation. The connection to Neon
 crosses the internet, so Ecto connects with TLS in production.
 

@@ -187,6 +187,27 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
     assert {:ok, %{total: 0}} = Members.list_members(context.partner, %{})
   end
 
+  test "[RM_11_7] a stored file wakes the pipeline at once, without waiting for its poll",
+       %{partner: partner} = context do
+    test = self()
+
+    stub(RowQueueMock, :list_pending, fn limit, except ->
+      send(test, :listed)
+      ImportStore.list_pending(limit, except)
+    end)
+
+    # A poll longer than the wait for the import: only the notification of its
+    # rows, and the reads after each acknowledgement, which release the
+    # operations that waited for their customers, can apply it in time.
+    start_pipeline(10, 60_000)
+    assert_receive :listed, 5_000
+
+    import = import!(context, file(context.currency))
+    await_completion(import)
+
+    assert_applied_once(partner, import)
+  end
+
   # A partner with a program and a user, whose rows, and those of their
   # customers, are deleted when the test ends. Their names are of no other run.
   defp partner! do
@@ -314,8 +335,8 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
     end
   end
 
-  defp start_pipeline(batch_timeout \\ 10) do
-    {PipelineSupervisor, poll_interval: 10, batch_timeout: batch_timeout}
+  defp start_pipeline(batch_timeout \\ 10, poll_interval \\ 10) do
+    {PipelineSupervisor, poll_interval: poll_interval, batch_timeout: batch_timeout}
     |> Supervisor.child_spec(restart: :temporary)
     |> start_supervised!()
   end

@@ -12,6 +12,7 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStore do
 
   import Ecto.Query, only: [from: 2, where: 3]
 
+  alias LoyaltyEngine.Imports.Adapters.Postgres.RowArrivals
   alias LoyaltyEngine.Imports.Import
   alias LoyaltyEngine.Imports.ImportFile
   alias LoyaltyEngine.Imports.Outcome
@@ -34,6 +35,8 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStore do
       |> Stream.chunk_every(@rows_per_insert)
       |> Enum.each(&Repo.insert_all(Row, &1))
 
+      # Delivered when the transaction commits, and never if it rolls back.
+      Repo.query!("SELECT pg_notify($1, '')", [RowArrivals.channel()])
       {:ok, stored}
     end)
   end

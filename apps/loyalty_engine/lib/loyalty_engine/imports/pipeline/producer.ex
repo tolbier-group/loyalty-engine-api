@@ -1,8 +1,11 @@
 defmodule LoyaltyEngine.Imports.Pipeline.Producer do
   @moduledoc """
   GenStage producer of `Imports.Pipeline` (D68): it reads the pending rows
-  that the processors demand, and looks again after a while when there are not
-  enough, or when the database is unavailable.
+  that the processors demand. When there are not enough, it reads again as
+  soon as an import's rows are stored (`:rows_pending`) or some of its own
+  rows are acknowledged, which can release the operations that waited for
+  their customers, and otherwise after a slow poll, for a lost notification or
+  an unavailable database.
 
   It is also the rows' acknowledger: it remembers the rows in the pipeline,
   which are still pending in the database, so as not to emit them twice.
@@ -45,11 +48,14 @@ defmodule LoyaltyEngine.Imports.Pipeline.Producer do
   def handle_demand(demand, state), do: emit(%{state | demand: state.demand + demand})
 
   @impl GenStage
-  @spec handle_info(:poll | {:acknowledged, [pos_integer()]}, state()) :: result()
+  @spec handle_info(:poll | :rows_pending | {:acknowledged, [pos_integer()]}, state()) ::
+          result()
   def handle_info(:poll, state), do: emit(%{state | timer: nil})
 
+  def handle_info(:rows_pending, state), do: emit(state)
+
   def handle_info({:acknowledged, ids}, state),
-    do: {:noreply, [], update_in(state.in_flight, &MapSet.difference(&1, MapSet.new(ids)))}
+    do: emit(update_in(state.in_flight, &MapSet.difference(&1, MapSet.new(ids))))
 
   @impl Broadway.Producer
   @spec prepare_for_draining(state()) :: result()

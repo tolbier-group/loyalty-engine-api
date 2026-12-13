@@ -23,7 +23,8 @@ defmodule LoyaltyEngine.Imports.Pipeline do
 
   @typedoc """
   In milliseconds: how long the producer waits to look for rows again when
-  none are left, and how long a batch of outcomes waits to fill.
+  none are left and nothing wakes it, by default the configured fallback
+  poll, and how long a batch of outcomes waits to fill.
   """
   @type option :: {:poll_interval, pos_integer()} | {:batch_timeout, pos_integer()}
 
@@ -40,7 +41,10 @@ defmodule LoyaltyEngine.Imports.Pipeline do
       # one sends again the rows that the processors have.
       resubscribe_interval: 10_000,
       producer: [
-        module: {Producer, poll_interval: Keyword.get(opts, :poll_interval, 1_000)},
+        module:
+          {Producer,
+           poll_interval:
+             Keyword.get_lazy(opts, :poll_interval, fn -> setting(:poll_interval_ms) end)},
         concurrency: 1
       ],
       # Configured (D70), below the pool's connections, which the requests need
