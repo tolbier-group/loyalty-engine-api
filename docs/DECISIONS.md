@@ -3271,7 +3271,8 @@ and so be two members with two wallets.
 
 **Status.** Accepted in step 10.1; steps 10.2 to 10.7 implement it, and
 steps 10.9 and 10.11 amend its recovery, step 10.12 its progress, step 10.15
-the limits of a file, and step 10.16 the queries of an operation.
+the limits of a file, step 10.16 the queries of an operation, and step 11.7
+what wakes the producer.
 
 **Context.** A partner that joins the platform, or that closes its tills at
 night, has thousands of customers and operations to send. One request each is
@@ -3312,9 +3313,23 @@ stopped.
 - **One pipeline.** `Imports.Pipeline`, a Broadway pipeline supervised by the
   application after the `Repo` and Oban, serves every import, so a large one
   delays those behind it. Its GenStage producer reads pending rows, oldest
-  first, as the processors demand them, and looks again every second when none
-  are left. Four processors, well below the pool of 10 connections, call the
-  `Members` and `Ledger` facades, and a batcher stores the outcomes.
+  first, as the processors demand them. Four processors, well below the pool
+  of 10 connections, call the `Members` and `Ledger` facades, and a batcher
+  stores the outcomes.
+- **Waking the producer.** Until step 11.7 the producer looked again every
+  second when no rows were left: some 86,400 queries a day with no imports,
+  and a new file waited up to a second. Since then the transaction that stores
+  an import's rows runs `pg_notify` on the channel `import_rows_pending`, which
+  PostgreSQL delivers only when it commits. `RowArrivals`, a process
+  supervised with the pipeline that listens on its own connection, tells the
+  producer, which reads at once. The producer also reads again when rows are
+  acknowledged, which can release the operations that waited for their
+  customers. A slow poll, every 30 seconds by default
+  (`IMPORT_POLL_INTERVAL_SECONDS`), covers a notification lost while the
+  listener reconnects, and the first read at start recovers the rows pending
+  after a crash. `LISTEN` needs a session connection, so `DATABASE_URL` must
+  not go through a pooler in transaction mode; production uses Neon's direct
+  connection.
 - **Order.** The producer releases no operation of an import while one of its
   customers is pending, which is all that the two phases need. Rows are
   partitioned by partner and customer reference, so one processor applies a
@@ -3385,7 +3400,8 @@ points behind, so a file cannot do it.
   swap those of a customer; running several needs a lock first.
 - The demo's machine stops when no request arrives, so an import may pause and
   continue at the next request. The web client's polling keeps it awake.
-- The producer queries once a second while idle.
+- The producer queries once every 30 seconds while idle, and the listener
+  keeps one more connection open, outside the pool.
 - The rows keep customers' names and emails, as the members do, and nothing
   deletes them yet.
 - `Ledger` needs an option that skips the notification of a movement, and

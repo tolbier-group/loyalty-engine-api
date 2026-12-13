@@ -50,6 +50,7 @@ unit its name gives, with the value the code had as its default (D70):
 | `IMPORT_MAX_LINES` | The most lines of a file, without the blank ones | 50000 |
 | `IMPORT_PROCESSORS` | The import pipeline's concurrent processors, which share the database pool | 4 |
 | `IMPORT_BATCH_SIZE` | The rows the pipeline settles per batch | 100 |
+| `IMPORT_POLL_INTERVAL_SECONDS` | How often an idle pipeline looks for rows when no notification wakes it, since step 11.7 | 30 |
 | `WEBHOOK_CONCURRENCY` | The concurrent webhook deliveries | 10 |
 | `WEBHOOK_JOB_RETENTION_DAYS` | How long finished delivery jobs stay (D62) | 7 |
 
@@ -96,9 +97,8 @@ recommended moving the others, and step 11.9 moved them.
 | Constant | Value | Controls | Reason to keep |
 | --- | --- | --- | --- |
 | [`ImportFile` `@max_line_bytes`](../apps/loyalty_engine/lib/loyalty_engine/imports/import_file.ex#L31) | 10,000 bytes | The longest line, which any valid record fits in | it bounds the decoder's memory per line, and valid values fit far below it |
-| [`Pipeline` `batch_timeout`](../apps/loyalty_engine/lib/loyalty_engine/imports/pipeline.ex#L52) | 500 ms | How long a partial batch waits | internal |
-| [`Pipeline` `poll_interval`](../apps/loyalty_engine/lib/loyalty_engine/imports/pipeline.ex#L43) | 1 second | How often an idle producer looks for rows | step 11.7 replaces the polling with notifications |
-| [`Pipeline` `resubscribe_interval`](../apps/loyalty_engine/lib/loyalty_engine/imports/pipeline.ex#L41) | 10 seconds | Broadway's wait before it resubscribes a producer | internal |
+| [`Pipeline` `batch_timeout`](../apps/loyalty_engine/lib/loyalty_engine/imports/pipeline.ex#L56) | 500 ms | How long a partial batch waits | internal |
+| [`Pipeline` `resubscribe_interval`](../apps/loyalty_engine/lib/loyalty_engine/imports/pipeline.ex#L42) | 10 seconds | Broadway's wait before it resubscribes a producer | internal |
 | [`ApplyRow` `@attempts`, `@pause_ms`](../apps/loyalty_engine/lib/loyalty_engine/imports/use_cases/apply_row.ex#L17-L18) | 3, 100 ms | The retries of a row after a conflict | internal |
 | [`SettleRows` `@pause_ms`](../apps/loyalty_engine/lib/loyalty_engine/imports/use_cases/settle_rows.ex#L19) | 500 ms | The pause before settling a batch again | internal |
 | [`ImportStore` `@rows_per_insert`](../apps/loyalty_engine/lib/loyalty_engine/imports/adapters/ecto/import_store.ex#L24) | 5,000 | The rows of one `INSERT` | PostgreSQL limits a statement's parameters |

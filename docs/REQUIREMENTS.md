@@ -538,7 +538,7 @@ with a step for each improvement that the review finds.
   users' emails: tests that run at once register the same emails, such as
   `ada@acme.com` and `op@example.com`, in different orders. Give each test its
   own emails.
-- [ ] **11.7** Wake the import pipeline with PostgreSQL's `LISTEN`/`NOTIFY`
+- [x] **11.7** Wake the import pipeline with PostgreSQL's `LISTEN`/`NOTIFY`
   instead of polling every second: a new import notifies in the transaction
   that stores its rows, the producer fetches at once, and a slow poll stays as
   a fallback. Amend D68.

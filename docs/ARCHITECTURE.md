@@ -83,6 +83,7 @@ flowchart TB
   DomainSup --> Oban[Oban, queue webhooks]
   Oban --> Worker[DeliveryWorker jobs]
   DomainSup --> PipelineSup[Imports.PipelineSupervisor, one for all]
+  PipelineSup --> Arrivals[RowArrivals, LISTEN import_rows_pending]
   PipelineSup --> Pipeline[Imports.Pipeline, Broadway]
   PipelineSup --> Watchdog[Pipeline.Watchdog]
   Pipeline --> Producer[1 Producer, GenStage]
@@ -1611,6 +1612,9 @@ negative amount, is accepted, to be the outcome of its row.
 
 ```mermaid
 flowchart LR
+  Upload[ImportStore.insert_import] -->|rows and pg_notify, one transaction| DB
+  DB -. NOTIFY import_rows_pending, on commit .-> Arrivals[RowArrivals]
+  Arrivals -. rows_pending .-> Producer
   DB[(imports.rows)] -->|pending rows, oldest first| Producer
   Producer -->|partition by partner and customer| P1[processor 1]
   Producer --> P2[processor 2]
@@ -1626,7 +1630,9 @@ flowchart LR
 
 - `Pipeline.Producer` reads as many pending rows as the processors demand
   through the `RowQueue` port, which `ImportStore` implements. With none left,
-  or with the database unavailable, it looks again a second later. It is also
+  it reads again at once when an import's rows are stored or some of its rows
+  are acknowledged, since step 11.7, and otherwise after the fallback poll, 30
+  seconds by default, which also covers an unavailable database. It is also
   the acknowledger of its messages, so it knows which rows are in the pipeline,
   still pending in the database, and leaves them out. It takes no operation of
   an import while a customer of it is pending.
@@ -1645,6 +1651,15 @@ flowchart LR
   same holds when the whole pipeline dies: step 10.7 kills it halfway through a
   file, and [the walkthrough](IMPORTS_WALKTHROUGH.md#see-it-recover) shows how
   to see it.
+- Storing an import's rows runs `pg_notify` on `import_rows_pending` in the
+  same transaction, so the notification arrives only once they are committed,
+  since step 11.7. `PipelineSupervisor` starts `RowArrivals`, the adapter of
+  the `RowArrivals` port that `config.exs` names, before the pipeline: it
+  listens on a connection of its own outside the pool, which reconnects by
+  itself, and sends `:rows_pending` to the pipeline's producers. A
+  notification lost while it reconnects waits for the poll. `LISTEN` needs a
+  session connection, which Neon's direct `DATABASE_URL` is, and not a pooler
+  in transaction mode.
 - `PipelineSupervisor` starts the whole pipeline again when any of its
   processes dies, since step 10.11. Broadway starts again some of them by
   themselves, but the rows that a dead one had would stay in flight for the
@@ -1984,8 +1999,8 @@ its operation declares for that status (D40).
 
 | Type | Current tests |
 | --- | --- |
-| `:unit` | The import pipeline's producer, with its demand, rows in flight, and polling, the imported file, its lines, records, and limits, with Mox, The webhook signature against the Standard Webhooks example and its verification, which rejects a changed body or id, another secret, an expired timestamp, and missing headers, the AES-256-GCM `EncryptedBinary` type with a fresh IV and its rejection of an altered value, the `User` changeset and roles, the API key's secret, changeset, and address ranges, the sign-in mailer with Swoosh's test adapter, the throttle and the client's address behind a proxy, Health, Ledger, and Partners facades with Mox, the program changeset, the enrolment and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
-| `:integration` | The import pipeline from pending rows to outcomes, the event of an import's end and its retry, its recovery when the pipeline is killed halfway through a file, with the ledger reconciled and a rejected redemption still rejected, and when each of its processes dies alone, its wait for an unavailable database, a row whose outcome is not stored, the operations that wait for their customers and a file uploaded again, and each result of a customer and of an operation, the import store with a file of many rows and its constraints, The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, ledger store, program store, and partner store against PostgreSQL, the partner's scope in each store, the ledger's committed concurrency, retries, and partial failures, enrolment, its notice, and reads across the contexts, two partners enrolling one member, the Identity facade with its stores and a mocked mailer, the user, token, and API key stores against PostgreSQL, the `create_user`, `create_partner`, and `seed_members` tasks, the Ledger's movements with their notification in one transaction, the webhooks from a movement to its signed delivery, its retries, and its failure, with a `Req.Test` stub and `Oban.Testing`, end to end with Oban draining the queue: a failing endpoint retried after its backoff until delivered, a delivery given up after 8 attempts with each one recorded, a failed event redelivered under the same id with its attempts continuing, a retried movement delivered once, and each delivery verified with the partner's secret, and the management of the endpoint and the events, and direct checks of the table constraints and the ledger's triggers |
+| `:unit` | The import pipeline's producer, with its demand, rows in flight, polling, and the notifications and acknowledgements that wake it, the imported file, its lines, records, and limits, with Mox, The webhook signature against the Standard Webhooks example and its verification, which rejects a changed body or id, another secret, an expired timestamp, and missing headers, the AES-256-GCM `EncryptedBinary` type with a fresh IV and its rejection of an altered value, the `User` changeset and roles, the API key's secret, changeset, and address ranges, the sign-in mailer with Swoosh's test adapter, the throttle and the client's address behind a proxy, Health, Ledger, and Partners facades with Mox, the program changeset, the enrolment and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
+| `:integration` | The import pipeline from pending rows to outcomes, the event of an import's end and its retry, its recovery when the pipeline is killed halfway through a file, a stored file that wakes it at once through `LISTEN`/`NOTIFY`, before its poll, with the ledger reconciled and a rejected redemption still rejected, and when each of its processes dies alone, its wait for an unavailable database, a row whose outcome is not stored, the operations that wait for their customers and a file uploaded again, and each result of a customer and of an operation, the import store with a file of many rows and its constraints, The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, ledger store, program store, and partner store against PostgreSQL, the partner's scope in each store, the ledger's committed concurrency, retries, and partial failures, enrolment, its notice, and reads across the contexts, two partners enrolling one member, the Identity facade with its stores and a mocked mailer, the user, token, and API key stores against PostgreSQL, the `create_user`, `create_partner`, and `seed_members` tasks, the Ledger's movements with their notification in one transaction, the webhooks from a movement to its signed delivery, its retries, and its failure, with a `Req.Test` stub and `Oban.Testing`, end to end with Oban draining the queue: a failing endpoint retried after its backoff until delivered, a delivery given up after 8 attempts with each one recorded, a failed event redelivered under the same id with its attempts continuing, a retried movement delivered once, and each delivery verified with the partner's secret, and the management of the endpoint and the events, and direct checks of the table constraints and the ledger's triggers |
 | `:http` | The upload of a file by a partner user, an API key, and an operator, each reason to reject it, and the imports with their progress and rows, Health, members, wallets, programs, transactions, sessions, users, API keys, webhook endpoint and events, the demo receiver with its verification, chosen failures, and inbox, and API description controllers, the partner's scope over HTTP, the `Auth` plug's credentials and CSRF check, rate limits, error rendering, CORS |
 
 Most integration tests run inside the Ecto sandbox, whose transaction never

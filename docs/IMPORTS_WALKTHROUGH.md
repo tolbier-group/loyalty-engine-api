@@ -331,16 +331,17 @@ sequenceDiagram
   B->>DB: settle the outcomes, in one transaction
   B-->>Q: acknowledge rows 1, 2, and 3
   Note over Q: none in flight
-  loop every second, while rows are owed
-    Q->>DB: pending rows, not in flight
-    DB-->>Q: none
-  end
+  Q->>DB: on the acknowledgement, pending rows, not in flight
+  DB-->>Q: rows 4, 5, and 6
 ```
 
 Rows 4 to 6 are operations, which wait while a customer of their file is
-pending. Once the first three rows settle, the same loop finds them. Until
-then the database does not offer them: the producer needs no memory of which
-phase each file is in.
+pending. Once the first three rows settle, the read after their
+acknowledgement finds them. Until then the database does not offer them: the
+producer needs no memory of which phase each file is in. Since step 11.7 a new
+file wakes the producer too: the transaction that stores its rows notifies
+`import_rows_pending`, and the producer reads as soon as it commits. With
+nothing to read, it looks again only every 30 seconds.
 
 ## Step 3. Apply a customer
 
