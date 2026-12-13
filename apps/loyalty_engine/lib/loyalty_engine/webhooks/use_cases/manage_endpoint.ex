@@ -6,11 +6,14 @@ defmodule LoyaltyEngine.Webhooks.UseCases.ManageEndpoint do
   writes. A new endpoint and a rotation generate a secret, which the endpoint
   returned by a rotation carries, to show once; an update keeps it. The demo
   receiver's URL can ask it to fail a share of the deliveries at random, so
-  the retries can be tried by hand (step 8.25).
+  the retries can be tried by hand (step 8.25). A partner's own URL must
+  reach a public address (step 11.16): one whose host is, or resolves to, a
+  private or reserved address is invalid.
   """
 
   alias LoyaltyEngine.Infrastructure.Config
   alias LoyaltyEngine.Infrastructure.PublicId
+  alias LoyaltyEngine.Webhooks.Destination
   alias LoyaltyEngine.Webhooks.Endpoint
   alias LoyaltyEngine.Webhooks.Ports.EndpointRegistrar
 
@@ -64,7 +67,8 @@ defmodule LoyaltyEngine.Webhooks.UseCases.ManageEndpoint do
           {:ok, Endpoint.t()} | {:error, :partner_not_found | {:invalid, Endpoint.errors()}}
   def put(partner_id, attrs) do
     with {:ok, partner_uuid} <- partner(partner_id),
-         {:ok, attrs} <- with_demo_receiver(partner_uuid, attrs) do
+         {:ok, attrs} <- with_demo_receiver(partner_uuid, attrs),
+         :ok <- reaches_public_address(partner_uuid, attrs) do
       case endpoint_registrar().update_endpoint(partner_uuid, attrs) do
         {:ok, endpoint} -> {:ok, endpoint}
         {:error, :not_found} -> {:error, :partner_not_found}
@@ -127,6 +131,19 @@ defmodule LoyaltyEngine.Webhooks.UseCases.ManageEndpoint do
         {:ok, attrs}
     end
   end
+
+  # A host that does not resolve yet is accepted: each delivery checks the
+  # address again before it connects. The demo receiver is the API itself.
+  defp reaches_public_address(partner_id, %{url: url}) when is_binary(url) do
+    with false <- demo_receiver?(%Endpoint{partner_id: partner_id, url: url}),
+         {:error, :not_public} <- Destination.resolve(url) do
+      {:error, {:invalid, %{url: :invalid_format}}}
+    else
+      _reachable -> :ok
+    end
+  end
+
+  defp reaches_public_address(_partner_id, _attrs), do: :ok
 
   defp failure_rate(rate) when is_integer(rate) and rate in 0..100, do: {:ok, rate}
   defp failure_rate(_rate), do: {:error, {:invalid, %{demo_failure_rate: :invalid_format}}}

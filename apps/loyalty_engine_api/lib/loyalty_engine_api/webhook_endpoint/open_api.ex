@@ -15,7 +15,11 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.OpenApi do
       OpenApiSchema.object(
         Map.merge(
           %{
-            url: %Schema{type: :string, format: :uri, description: "An https URL"},
+            url: %Schema{
+              type: :string,
+              format: :uri,
+              description: "An https URL whose host is, and resolves to, only public addresses"
+            },
             enabled: %Schema{type: :boolean, description: "Whether movements notify it"},
             demoReceiver: %Schema{
               type: :boolean,

@@ -87,8 +87,11 @@ defmodule LoyaltyEngineApi.PartnerApiSpec do
   ### The endpoint and its secret
 
   A partner sets its endpoint, an `https` URL, in the partner panel, which
-  shows its `whsec_` secret once; rotating the secret there shows the new
-  one. Until a partner sets its own URL, its events go to the demo receiver,
+  shows its `whsec_` secret once. Its host must reach only public addresses:
+  a private or reserved address, or a name that resolves to one, is refused,
+  and a delivery checks the address again before it connects, failing the
+  attempt without connecting when the name now resolves to one. Rotating the
+  secret in the panel shows the new one. Until a partner sets its own URL, its events go to the demo receiver,
   which verifies and lists them, so the platform can be tried with no server
   of the partner's. The partner panel can make it fail a percentage of the
   deliveries at random, to watch the retries.

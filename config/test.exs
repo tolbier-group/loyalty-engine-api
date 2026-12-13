@@ -50,6 +50,8 @@ config :loyalty_engine, LoyaltyEngine.Webhooks,
   delivery_log: LoyaltyEngine.Webhooks.DeliveryLogMock,
   event_history: LoyaltyEngine.Webhooks.EventHistoryMock,
   webhook_sender: LoyaltyEngine.Webhooks.WebhookSenderMock,
+  # Names resolve without the network, to fixed addresses.
+  address_resolver: LoyaltyEngine.Webhooks.FakeAddressResolver,
   req_options: [plug: {Req.Test, LoyaltyEngine.Webhooks.Adapters.Req.WebhookClient}, retry: false]
 
 # Jobs are inserted but not run; tests run them with Oban.Testing.

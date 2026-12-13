@@ -579,7 +579,7 @@ with a step for each improvement that the review finds.
 - [x] **11.15** Update the dependencies with security advisories, `mint`,
   `hpax`, `decimal`, and `phoenix`, and fail the quality gate on any advisory
   with `mix hex.audit`, so CI catches the next one. Amend D6.
-- [ ] **11.16** Refuse webhook URLs whose host resolves to a private,
+- [x] **11.16** Refuse webhook URLs whose host resolves to a private,
   loopback, link-local, or otherwise reserved address, when the endpoint is
   set and again when each delivery connects, so a partner cannot probe the
   platform's internal network through its deliveries' errors. Amend D62.

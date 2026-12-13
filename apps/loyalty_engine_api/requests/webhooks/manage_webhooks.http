@@ -70,6 +70,21 @@ X-CSRF-Token: {{signIn.meta.csrfToken}}
 ?? status == 422
 ?? js response.parsedBody.errors[0].code == invalid_format
 
+### Set an endpoint at a private or reserved address
+# Expected: 422 with code invalid_format on /data/attributes/url: a
+# delivery may connect only to a public address.
+# @no-cookie-jar
+PUT {{baseUrl}}/api/v1/webhook-endpoint
+Content-Type: application/vnd.api+json
+Cookie: le_session={{session}}
+X-CSRF-Token: {{signIn.meta.csrfToken}}
+
+{"data": {"type": "webhookEndpoints", "attributes": {"url": "https://169.254.169.254/latest"}}}
+
+?? status == 422
+?? js response.parsedBody.errors[0].code == invalid_format
+?? js response.parsedBody.errors[0].source.pointer == /data/attributes/url
+
 ### Show the endpoint
 # Expected: 200 with its URL and no secret.
 # @no-cookie-jar

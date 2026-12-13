@@ -1,14 +1,17 @@
 defmodule LoyaltyEngine.Webhooks.UseCases.DeliverEvent do
   @moduledoc """
   Use case that makes one delivery attempt of an event (D62): it signs the
-  stored payload with the endpoint's secret and a fresh timestamp, posts it,
-  and records the attempt. Only a `2xx` answer delivers it. A failed attempt
+  stored payload with the endpoint's secret and a fresh timestamp, posts it to
+  the address that `Destination` checked, and records the attempt. A host
+  that resolves to no public address fails the attempt without connecting
+  (step 11.16). Only a `2xx` answer delivers it. A failed attempt
   returns an error, so the job mechanism retries it, and the last one marks
   the event `failed`.
   """
 
   alias LoyaltyEngine.Infrastructure.Config
   alias LoyaltyEngine.Webhooks.Attempt
+  alias LoyaltyEngine.Webhooks.Destination
   alias LoyaltyEngine.Webhooks.Ports.DeliveryLog
   alias LoyaltyEngine.Webhooks.Ports.WebhookSender
   alias LoyaltyEngine.Webhooks.Signature
@@ -35,7 +38,7 @@ defmodule LoyaltyEngine.Webhooks.UseCases.DeliverEvent do
         )
 
     started = System.monotonic_time(:millisecond)
-    result = webhook_sender().post(endpoint.url, headers, event.payload)
+    result = post(endpoint.url, headers, event.payload)
     duration_ms = System.monotonic_time(:millisecond) - started
 
     attempt = attempt_of(result, endpoint.url, duration_ms)
@@ -44,6 +47,18 @@ defmodule LoyaltyEngine.Webhooks.UseCases.DeliverEvent do
 
     if delivered?, do: :ok, else: {:error, error_of(result)}
   end
+
+  defp post(url, headers, body) do
+    case Destination.resolve(url) do
+      {:ok, destination} -> webhook_sender().post(url, destination, headers, body)
+      {:error, reason} -> {:error, refusal(reason)}
+    end
+  end
+
+  # As neutral as possible: a partner learns no more than its URL's host
+  # already tells.
+  defp refusal(:not_public), do: "the host does not resolve to a public address"
+  defp refusal(:unresolved), do: "the host could not be resolved"
 
   defp attempt_of({:ok, status}, url, duration_ms),
     do: %Attempt{url: url, status_code: status, duration_ms: duration_ms}

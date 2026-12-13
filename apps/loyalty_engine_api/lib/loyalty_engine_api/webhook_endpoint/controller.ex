@@ -169,7 +169,7 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.Controller do
 
   defp detail(field, :required), do: "#{field} is required"
   defp detail(field, :too_long), do: "#{field} is longer than 2048 characters"
-  defp detail(:url, :invalid_format), do: "url must be an https URL"
+  defp detail(:url, :invalid_format), do: "url must be an https URL of a public address"
 
   defp detail(:demo_failure_rate, :invalid_format),
     do: "demoFailureRate must be an integer from 0 to 100"

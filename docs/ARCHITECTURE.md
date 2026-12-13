@@ -867,11 +867,12 @@ apps/loyalty_engine/lib/loyalty_engine/
                               # record_event.ex, deliver_event.ex
     ports/                    # endpoint_registrar, event_history,
                               # event_recorder, delivery_log,
-                              # webhook_sender
+                              # webhook_sender, address_resolver
     adapters/ecto/            # EndpointStore: endpoint_registrar;
                               # EventStore: event_history,
                               # event_recorder, and delivery_log
     adapters/req/             # WebhookClient: webhook_sender
+    adapters/inet/            # AddressResolver: address_resolver
     adapters/oban/            # DeliveryWorker, the job of one delivery
   imports.ex                  # facade: read_file, accept_file,
                               # list_imports, fetch_import, list_rows, and the limits (D68)
@@ -1435,7 +1436,14 @@ the current time as Standard Webhooks defines (`webhook-id`,
 `webhook-timestamp`, and `webhook-signature`, `v1,` and the Base64
 HMAC-SHA256 of `id.timestamp.body`), and posts it through the
 `WebhookSender` port, `WebhookClient` with Req, which waits 10 seconds,
-follows no redirect, and does not retry. Only a `2xx` answer delivers the
+follows no redirect, and does not retry. Since step 11.16 it first asks
+`Destination` where to connect: the host's addresses, through the
+`AddressResolver` port, must all be public as `PublicAddress` judges them,
+or the attempt fails without connecting, with a neutral error. The client
+connects to the checked address itself and gives Mint the URL's host for
+the `Host` header, SNI, and the certificate's check, so a name that resolves
+elsewhere in between changes nothing. Setting the endpoint refuses such a
+host as well. Only a `2xx` answer delivers the
 event. Every attempt is recorded in `webhooks.attempts` with the next number,
 the URL, the duration, and the status or the error, and the event's status
 changes with it, under a lock on the event, where its status is read too: a
@@ -1493,7 +1501,11 @@ flowchart LR
   Worker --> Deliver[DeliverEvent]
   Deliver -->|fetch_delivery| Log[Ports.DeliveryLog]
   Deliver -->|headers| Signature[Webhooks.Signature]
-  Deliver -->|post| Sender[Ports.WebhookSender]
+  Deliver -->|resolve the host| Destination[Webhooks.Destination]
+  Destination -->|resolve| Resolver[Ports.AddressResolver]
+  Destination -->|public?| Public[Webhooks.PublicAddress]
+  Resolver -.->|Inet AddressResolver| DNS[system resolver]
+  Deliver -->|post to the checked address| Sender[Ports.WebhookSender]
   Deliver -->|record_attempt| Log
   Log -.->|Ecto EventStore| DB[(webhooks.events, webhooks.attempts)]
   Sender -.->|Req WebhookClient| Partner[partner's https endpoint]
@@ -1999,8 +2011,8 @@ its operation declares for that status (D40).
 
 | Type | Current tests |
 | --- | --- |
-| `:unit` | The import pipeline's producer, with its demand, rows in flight, polling, and the notifications and acknowledgements that wake it, the imported file, its lines, records, and limits, with Mox, The webhook signature against the Standard Webhooks example and its verification, which rejects a changed body or id, another secret, an expired timestamp, and missing headers, the AES-256-GCM `EncryptedBinary` type with a fresh IV and its rejection of an altered value, the `User` changeset and roles, the API key's secret, changeset, and address ranges, the sign-in mailer with Swoosh's test adapter, the throttle and the client's address behind a proxy, Health, Ledger, and Partners facades with Mox, the program changeset, the enrolment and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
-| `:integration` | The import pipeline from pending rows to outcomes, the event of an import's end and its retry, its recovery when the pipeline is killed halfway through a file, a stored file that wakes it at once through `LISTEN`/`NOTIFY`, before its poll, with the ledger reconciled and a rejected redemption still rejected, and when each of its processes dies alone, its wait for an unavailable database, a row whose outcome is not stored, the operations that wait for their customers and a file uploaded again, and each result of a customer and of an operation, the import store with a file of many rows and its constraints, The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, ledger store, program store, and partner store against PostgreSQL, the partner's scope in each store, the ledger's committed concurrency, retries, and partial failures, enrolment, its notice, and reads across the contexts, two partners enrolling one member, the Identity facade with its stores and a mocked mailer, the user, token, and API key stores against PostgreSQL, the `create_user`, `create_partner`, and `seed_members` tasks, the Ledger's movements with their notification in one transaction, the webhooks from a movement to its signed delivery, its retries, and its failure, with a `Req.Test` stub and `Oban.Testing`, end to end with Oban draining the queue: a failing endpoint retried after its backoff until delivered, a delivery given up after 8 attempts with each one recorded, a failed event redelivered under the same id with its attempts continuing, a retried movement delivered once, and each delivery verified with the partner's secret, and the management of the endpoint and the events, and direct checks of the table constraints and the ledger's triggers |
+| `:unit` | Which addresses a webhook delivery may connect to, IPv4 and IPv6, The import pipeline's producer, with its demand, rows in flight, polling, and the notifications and acknowledgements that wake it, the imported file, its lines, records, and limits, with Mox, The webhook signature against the Standard Webhooks example and its verification, which rejects a changed body or id, another secret, an expired timestamp, and missing headers, the AES-256-GCM `EncryptedBinary` type with a fresh IV and its rejection of an altered value, the `User` changeset and roles, the API key's secret, changeset, and address ranges, the sign-in mailer with Swoosh's test adapter, the throttle and the client's address behind a proxy, Health, Ledger, and Partners facades with Mox, the program changeset, the enrolment and ledger transaction changesets, the earn request and its fingerprint, `Infrastructure.Config` and `Infrastructure.Page`, `JsonApi.ErrorJSON`, runtime configuration, conventions |
+| `:integration` | The import pipeline from pending rows to outcomes, the event of an import's end and its retry, its recovery when the pipeline is killed halfway through a file, a stored file that wakes it at once through `LISTEN`/`NOTIFY`, before its poll, with the ledger reconciled and a rejected redemption still rejected, and when each of its processes dies alone, its wait for an unavailable database, a row whose outcome is not stored, the operations that wait for their customers and a file uploaded again, and each result of a customer and of an operation, the import store with a file of many rows and its constraints, The Members facade with Mox inside the Ecto sandbox, the Ecto database probe, member store, wallet store, ledger store, program store, and partner store against PostgreSQL, the partner's scope in each store, the ledger's committed concurrency, retries, and partial failures, enrolment, its notice, and reads across the contexts, two partners enrolling one member, the Identity facade with its stores and a mocked mailer, the user, token, and API key stores against PostgreSQL, the `create_user`, `create_partner`, and `seed_members` tasks, the Ledger's movements with their notification in one transaction, the webhooks from a movement to its signed delivery to the checked address of its host, an endpoint or a delivery refused at a private or reserved address, its retries, and its failure, with a `Req.Test` stub and `Oban.Testing`, end to end with Oban draining the queue: a failing endpoint retried after its backoff until delivered, a delivery given up after 8 attempts with each one recorded, a failed event redelivered under the same id with its attempts continuing, a retried movement delivered once, and each delivery verified with the partner's secret, and the management of the endpoint and the events, and direct checks of the table constraints and the ledger's triggers |
 | `:http` | The upload of a file by a partner user, an API key, and an operator, each reason to reject it, and the imports with their progress and rows, Health, members, wallets, programs, transactions, sessions, users, API keys, webhook endpoint and events, the demo receiver with its verification, chosen failures, and inbox, and API description controllers, the partner's scope over HTTP, the `Auth` plug's credentials and CSRF check, rate limits, error rendering, CORS |
 
 Most integration tests run inside the Ecto sandbox, whose transaction never

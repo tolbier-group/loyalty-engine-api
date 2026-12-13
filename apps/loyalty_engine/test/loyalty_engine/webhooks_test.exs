@@ -30,6 +30,7 @@ defmodule LoyaltyEngine.WebhooksTest do
   alias LoyaltyEngine.Webhooks.Attempt
   alias LoyaltyEngine.Webhooks.Endpoint
   alias LoyaltyEngine.Webhooks.Event
+  alias LoyaltyEngine.Webhooks.FakeAddressResolver
   alias LoyaltyEngine.Webhooks.Signature
 
   @url "https://partner.example.com/webhooks"
@@ -87,6 +88,8 @@ defmodule LoyaltyEngine.WebhooksTest do
       idempotency_key: key
     })
   end
+
+  defp public_address, do: FakeAddressResolver.public_address() |> :inet.ntoa() |> to_string()
 
   defp events, do: Repo.all(from e in Event, order_by: e.id)
   defp attempts, do: Repo.all(from a in Attempt, order_by: a.number)
@@ -192,43 +195,6 @@ defmodule LoyaltyEngine.WebhooksTest do
     defp deliver(event, attempt \\ 1),
       do: perform_job(DeliveryWorker, %{event_id: event.id}, attempt: attempt)
 
-    test "[RM_8_2] posts the stored payload, signed with the endpoint's secret, and marks it delivered",
-         %{event: event, endpoint: endpoint} do
-      test = self()
-
-      Req.Test.stub(WebhookClient, fn conn ->
-        {:ok, body, conn} = Plug.Conn.read_body(conn)
-        send(test, {:delivered, conn, body})
-        Plug.Conn.send_resp(conn, 204, "")
-      end)
-
-      assert deliver(event) == :ok
-
-      assert_received {:delivered, conn, body}
-      assert conn.method == "POST"
-      assert conn.host == "partner.example.com"
-      assert conn.request_path == "/webhooks"
-      assert body == event.payload
-      assert Plug.Conn.get_req_header(conn, "webhook-id") == [event.public_id]
-      assert Plug.Conn.get_req_header(conn, "content-type") == ["application/json"]
-
-      [timestamp] = Plug.Conn.get_req_header(conn, "webhook-timestamp")
-      assert abs(String.to_integer(timestamp) - System.os_time(:second)) < 5
-
-      assert Plug.Conn.get_req_header(conn, "webhook-signature") ==
-               [
-                 Signature.sign(
-                   endpoint.secret,
-                   event.public_id,
-                   String.to_integer(timestamp),
-                   body
-                 )
-               ]
-
-      assert [%Attempt{number: 1, status_code: 204, error: nil, url: @url}] = attempts()
-      assert Repo.reload!(event).status == :delivered
-    end
-
     test "[RM_8_2] records a failed answer and leaves the event pending for a retry",
          %{event: event} do
       Req.Test.stub(WebhookClient, &Plug.Conn.send_resp(&1, 500, "boom"))
@@ -293,6 +259,69 @@ defmodule LoyaltyEngine.WebhooksTest do
 
         assert [%Event{status: :delivered}] = events()
       end
+    end
+
+    test "[RM_11_16] posts the stored payload to the checked address of its host, signed, and marks it delivered",
+         %{event: event, endpoint: endpoint} do
+      test = self()
+
+      Req.Test.stub(WebhookClient, fn conn ->
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        send(test, {:delivered, conn, body})
+        Plug.Conn.send_resp(conn, 204, "")
+      end)
+
+      assert deliver(event) == :ok
+
+      assert_received {:delivered, conn, body}
+      assert conn.method == "POST"
+      # The address that the host resolved to, checked as public.
+      assert conn.host == public_address()
+      assert conn.request_path == "/webhooks"
+      assert body == event.payload
+      assert Plug.Conn.get_req_header(conn, "webhook-id") == [event.public_id]
+      assert Plug.Conn.get_req_header(conn, "content-type") == ["application/json"]
+
+      [timestamp] = Plug.Conn.get_req_header(conn, "webhook-timestamp")
+      assert abs(String.to_integer(timestamp) - System.os_time(:second)) < 5
+
+      assert Plug.Conn.get_req_header(conn, "webhook-signature") ==
+               [
+                 Signature.sign(
+                   endpoint.secret,
+                   event.public_id,
+                   String.to_integer(timestamp),
+                   body
+                 )
+               ]
+
+      assert [%Attempt{number: 1, status_code: 204, error: nil, url: @url}] = attempts()
+      assert Repo.reload!(event).status == :delivered
+    end
+
+    test "[RM_11_16] refuses without connecting a host that resolves to a private address",
+         %{event: event, endpoint: endpoint} do
+      Req.Test.stub(WebhookClient, fn _conn -> flunk("connected") end)
+
+      for {host, error} <- [
+            {"private.example", "the host does not resolve to a public address"},
+            {"mixed.example", "the host does not resolve to a public address"},
+            {"unknown.example", "the host could not be resolved"}
+          ] do
+        # As if the name resolved elsewhere after the URL was set.
+        url = "https://#{host}/webhooks"
+        Repo.update_all(from(e in Endpoint, where: e.id == ^endpoint.id), set: [url: url])
+
+        assert {:error, {:no_response, ^error}} = deliver(event)
+      end
+
+      assert Enum.map(attempts(), & &1.error) == [
+               "the host does not resolve to a public address",
+               "the host does not resolve to a public address",
+               "the host could not be resolved"
+             ]
+
+      assert Repo.reload!(event).status == :pending
     end
   end
 
@@ -617,6 +646,31 @@ defmodule LoyaltyEngine.WebhooksTest do
       {:ok, own} = Webhooks.put_endpoint(partner, %{url: @url, demo_failure_rate: 30})
       assert own.url == @url
       assert Webhooks.demo_failure_rate(own) == 0
+    end
+
+    test "[RM_11_16] refuses a URL whose host is or resolves to a private or reserved address",
+         %{partner: partner} do
+      for url <- [
+            "https://127.0.0.1/hooks",
+            "https://169.254.169.254/latest",
+            "https://10.1.2.3/hooks",
+            "https://192.168.1.1/hooks",
+            "https://[::1]/hooks",
+            "https://[fd00::1]/hooks",
+            "https://[::ffff:10.0.0.1]/hooks",
+            "https://private.example/hooks",
+            "https://api.internal/hooks",
+            "https://mixed.example/hooks"
+          ] do
+        assert {:error, {:invalid, %{url: :invalid_format}}} =
+                 Webhooks.put_endpoint(partner, %{url: url}),
+               url
+      end
+
+      # A name that does not resolve yet, which each delivery checks again.
+      for url <- ["https://unknown.example/hooks", "https://93.184.215.14/hooks", @url] do
+        assert {:ok, %Endpoint{url: ^url}} = Webhooks.put_endpoint(partner, %{url: url})
+      end
     end
   end
 
