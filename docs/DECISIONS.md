@@ -3183,6 +3183,11 @@ partner should not read the operators' headers.
   framing. A test keeps both pages on the same file and hash. Dependabot and
   the dependency audit do not see a CDN script, so updating Scalar is by hand:
   change the version and the hash in the controller and the page.
+  With the browser's developer tools open, the console reports that the
+  policy blocked `standalone.js.map`, Scalar's source map: the tools fetch it
+  under the page's `connect-src 'self'`. It is expected and left so; no
+  visitor's page loads it, and allowing it would only show Scalar's sources
+  unminified in the tools.
 
 ## D64. Let operators manage the operators
 
