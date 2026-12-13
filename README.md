@@ -18,6 +18,14 @@ The project has two parts:
 This is an independent educational project. It is not affiliated with or
 endorsed by any loyalty company.
 
+![A partner user signs in by magic link, earns points for a member, imports a
+file of customers and operations, reads the webhooks, and switches to the dark
+theme](docs/images/demo.gif)
+
+A tour of the web client as a partner user, recorded on a local server with
+fictitious data: sign-in by magic link, an earn at the till, an import with
+one failed row, the webhooks the demo receiver verified, and the dark theme.
+
 ## What is worth a look
 
 - **A double-entry ledger.** Every earn, redemption, and reversal is an
