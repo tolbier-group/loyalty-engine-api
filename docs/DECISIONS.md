@@ -672,7 +672,11 @@ alternative, but they belong to the HTTP application.
 
 ## D15. Merge into main only through pull requests that pass CI
 
-**Context.** Step 4.1 added `mix quality` and a CI workflow, but CI only reports
+**Status.** Accepted; amended in step 11.23, which shows a pull request's
+checks in the issue it closes, and on 2026-12-13, when tasks became draft pull
+requests for review.
+
+**Context. Step 4.1 added `mix quality` and a CI workflow, but CI only reports
 after a push: a commit that breaks the checks can still reach `main`. The project
 owner wants to guarantee that `main` never receives such a commit, and the flow
 must stay easy for a single maintainer.
@@ -686,9 +690,18 @@ must stay easy for a single maintainer.
 - Pull requests are merged by squash, so each task stays a single commit on
   `main` with its `[RM_X_Y]` subject. Merged branches are deleted.
 - Auto-merge is enabled: a pull request merges as soon as the check passes.
-- Each task is published from a branch named after it, such as `rm-4-1`. The
-  `task-approve` workflow opens the pull request, enables auto-merge, waits for
-  the check, and only then comments on the issue and marks it Done.
+- Each task is published from a branch named after it, such as `rm-4-1`,
+  linked to its issue. Since 2026-12-13 the task's pull request opens as a
+  draft for review, with a `Closes #N` line that links it to the issue; the
+  `task-approve` workflow marks it ready, enables auto-merge, waits for the
+  check, and only then comments on the issue and marks it Done.
+- Since step 11.23 the `Checks comment` workflow keeps one comment in the
+  issue that a pull request closes, rewritten each time a run of `Quality` or
+  `API reference` is requested or completes: every job of the pull request's
+  head commit and, after the merge, of `main`, with its outcome and link. It
+  runs on `workflow_run`, so from the default branch's copy of itself, checks
+  out only `.github/scripts`, never the pull request's code, and writes with
+  the workflow's own token.
 
 **Reason.** Only a rule enforced by GitHub guarantees that a failing commit
 cannot reach `main`. A local `pre-push` hook can be skipped and must be

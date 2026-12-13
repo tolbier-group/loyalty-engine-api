@@ -1,0 +1,39 @@
+# Keeps one checks comment in each issue that a pull request closes (step
+# 11.23, D15): when a run of Quality or API reference is requested or
+# completes, for a pull request or, after its merge, for main, it rewrites the
+# comment with every job of those runs, its outcome, and its link. It checks
+# out main only and never runs the pull request's code.
+name: Checks comment
+run-name: Checks of ${{ github.event.workflow_run.display_title }}
+
+on:
+  workflow_run:
+    workflows: [Quality, API reference]
+    types: [requested, completed]
+
+permissions:
+  actions: read
+  contents: read
+  issues: write
+  pull-requests: read
+
+# One update at a time, so two runs never create two comments.
+concurrency:
+  group: checks-comment
+  cancel-in-progress: false
+
+jobs:
+  comment:
+    # Pull requests from forks get no write token; skip them.
+    if: github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Update the checks comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: .github/scripts/checks-comment.sh
