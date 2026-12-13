@@ -228,7 +228,11 @@ from the code, as decided in
   `Webhooks.delivery_policy/0`, and the schemas take a movement's largest amount
   and a key's most address ranges from the domain (D71). `GET /api/openapi`
   renders it, through its own pipeline, and `GET /api/docs`, outside the
-  pipelines, serves the Scalar page that loads it.
+  pipelines, serves the Scalar page that loads it. Since step 11.20 that page
+  loads one exact Scalar file with Subresource Integrity, and its Content
+  Security Policy header runs only that file and the page's inline mount, by
+  its hash (D63); the Pages reference carries the same policy as a `meta`
+  element.
 - `mix openapi.export` writes both, to `apps/loyalty_engine_api/openapi.json`
   and `openapi.partner.json`, which are committed, and `mix quality` fails
   when either file differs from the code.
