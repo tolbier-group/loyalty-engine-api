@@ -2300,7 +2300,7 @@ people why a platform they never used has their email.
 
 ## D47. Keep the partners' API keys in Identity and revoke them by date
 
-**Status.** Accepted in step 7.8.
+**Status.** Accepted in step 7.8; amended in steps 11.3 and 11.18.
 
 **Context.** D42 decided the form of the keys, `le_live_<id>_<secret>` in
 `Authorization: Bearer`, their SHA-256 hash compared in constant time, the
@@ -2368,6 +2368,16 @@ exception of D42 a property of the routes, not of each controller.
     names, `fly-client-ip` behind Fly.io's proxy, which sets it. An IPv4
     range also contains its addresses mapped into IPv6. A key with ranges is
     refused when the address is unknown.
+  - The header is trusted because Fly.io's proxy overwrites it. Step 11.18
+    checked it on 2026-12-13 through `debug.fly.dev`, Fly's echo app behind
+    the same proxy: a request carrying a forged `Fly-Client-IP` arrived with
+    the client's real address, also with the header given twice, while the
+    `X-Forwarded-For` it carried was only appended to. So a client cannot
+    choose the address that the sign-in throttle and the keys' ranges see,
+    and `X-Forwarded-For` is never read. The machines take public traffic
+    only through that proxy; a request from Fly's private network carries no
+    such header and falls back to the peer. Behind another proxy,
+    `CLIENT_IP_HEADER` must name a header that proxy overwrites.
   - The address is checked after the secret, so only a holder of the secret
     learns of the limit, with `403` `api_key_address_not_allowed`, and a
     refused request records no use.

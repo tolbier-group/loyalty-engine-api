@@ -1874,7 +1874,8 @@ flowchart LR
   `X-Forwarded-Proto: https` because the endpoint redirects plain HTTP.
 - `fly.toml` also sets `SIGN_IN_URL` and `MAIL_FROM`, and
   production reads the client address of rate limits and of API keys from
-  `Fly-Client-IP`, which Fly.io's proxy sets, unless `CLIENT_IP_HEADER` names
+  `Fly-Client-IP`, which Fly.io's proxy sets, overwriting any value a client
+  sends, as step 11.18 checked (D47), unless `CLIENT_IP_HEADER` names
   another.
 - Secrets, `DATABASE_URL`, `SECRET_KEY_BASE`, `RESEND_API_KEY`, and
   `WEBHOOK_ENCRYPTION_KEY`, are set with `fly secrets`, never in the

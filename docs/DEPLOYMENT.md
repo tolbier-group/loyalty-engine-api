@@ -236,8 +236,18 @@ to apply it with a restart. An invalid value stops the release, and the
 machines keep the previous one.
 
 `CLIENT_IP_HEADER` defaults to `fly-client-ip` in production, the header
-Fly.io's proxy sets with the client's address. Another proxy needs its own
-header here, and an empty value uses the connection's peer.
+Fly.io's proxy sets with the client's address. The proxy overwrites any
+`Fly-Client-IP` a client sends, as step 11.18 checked (D47), so the sign-in
+throttle and the API keys' address ranges see the real address. Another
+proxy needs a header here that it overwrites in the same way, never one it
+only appends to, such as `X-Forwarded-For`, and an empty value uses the
+connection's peer. To check it again:
+
+```bash
+curl -s -H 'Fly-Client-IP: 192.0.2.66' https://debug.fly.dev/ | grep -i fly-client-ip
+```
+
+The answer shows the caller's own address, not `192.0.2.66`.
 
 ## Requests against the demo
 

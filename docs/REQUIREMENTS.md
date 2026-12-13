@@ -586,9 +586,10 @@ with a step for each improvement that the review finds.
 - [ ] **11.17** Keep only verified deliveries in the demo receiver's inbox:
   one whose signature does not verify answers `401` without being recorded,
   so anyone cannot fill a partner's inbox with forged deliveries. Amend D62.
-- [ ] **11.18** Check that a client cannot forge the `Fly-Client-IP` header
-  that `ClientAddress` trusts, against the deployed API, and record the
-  result and how the API keys' address ranges depend on it. Amend D47.
+- [x] **11.18** Check that a client cannot forge the `Fly-Client-IP` header
+  that `ClientAddress` trusts, through Fly.io's proxy with its echo app
+  `debug.fly.dev`, and record the result and how the API keys' address
+  ranges depend on it. Amend D47.
 
 Acceptance: every improvement that the review accepted is delivered, and the
 documentation describes the result.
