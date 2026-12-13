@@ -5,7 +5,9 @@ invariants of the domain, as they exist today.
 See [the design decisions](DECISIONS.md) for the reasoning. For print,
 [the printable data model](data-model/data_model.md) gives the diagram and
 every column, index, and rule, sheet by sheet, with review comments, also as
-[an A4 PDF](data-model/data_model.pdf).
+[an A4 PDF](data-model/data_model.pdf). A test keeps it and its diagram in
+step with the migrations, as [the development guide](DEVELOPMENT.md#printable-data-model)
+explains.
 
 ## Current state
 

@@ -612,12 +612,13 @@ with a step for each improvement that the review finds.
   document, sheet by sheet, of every table, column, index, and rule, with its
   review comments checked against the current model, and the draw.io diagram
   updated, printed together as one A4 PDF in the order of the first prints.
-- [ ] **11.25** Check in the test suite that the printable data model matches
+- [x] **11.25** Check in the test suite that the printable data model matches
   the migrated database: every table, column, index, constraint, and trigger
   of the documented schemas appears in `docs/data-model/data_model.md` with
-  its type and nullability, nothing documented is missing from the database,
-  and the draw.io diagram shows every table, so a migration that changes the
-  model fails the checks until the document follows.
+  its type, nullability, and key, nothing documented is missing from the
+  database, and the draw.io diagram shows every table with its columns, so a
+  migration that changes the model fails the checks until the document
+  follows.
 
 Acceptance: every improvement that the review accepted is delivered, and the
 documentation describes the result.
