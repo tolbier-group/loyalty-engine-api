@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Regenerates docs/data-model/data_model.pdf, the printable data model.
+
+It prints data_model.md with print.css through pandoc and headless Chrome,
+exports the four sheets of data_model.drawio with draw.io, and joins them in
+the order of the original prints: the introduction, the diagram's sheets,
+the tables, one page per sheet, and the columns, two pages per sheet.
+
+Usage: bin/data-model-pdf. Needs pandoc, drawio, pdfunite (poppler-utils),
+pdfinfo, and google-chrome, or CHROME set to another Chromium binary.
+"""
+import os
+import re
+import subprocess
+import tempfile
+from pathlib import Path
+
+DIR = Path(__file__).resolve().parent.parent / "docs" / "data-model"
+CHROME = os.environ.get("CHROME", "google-chrome")
+
+
+def run(*args):
+    subprocess.run(args, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def sections(html, part):
+    """Wraps each sheet of a part, and each table of a sheet, for print.css."""
+    def sheet(match):
+        number = re.match(r'<h3 id="sheet-(\d)', match[0])[1]
+        tables = re.split(r"(?=<h4)", match[0])
+        groups = "".join(f'<div class="g">{t}</div>' for t in tables[1:])
+        return f'<section class="s{number}">{tables[0]}{groups}</section>'
+
+    html = re.sub(r'<h3 id="sheet-.*?(?=<h3 id="sheet-|\Z)', sheet, html, flags=re.S)
+    return f'<section class="{part}">{html}</section>'
+
+
+def sheets(part):
+    """The sheets of a part, without its lead, which the print leaves out."""
+    return "### " + part.split("\n### ", 1)[1]
+
+
+def body_html(markdown):
+    html = subprocess.run(
+        ["pandoc", "--from", "gfm", "--to", "html5"],
+        input=markdown, capture_output=True, text=True, check=True,
+    ).stdout
+    html = re.sub(r"<li>\s*(?:<p>)?<strong>Review\.",
+                  lambda m: m[0].replace("<li>", '<li class="rev">'), html)
+    html = re.sub(r"<colgroup>.*?</colgroup>", "", html, flags=re.S)
+    html = re.sub(r"<table[^>]*>(\s*<thead>\s*<tr[^>]*>\s*<th[^>]*>)(Column|Index|Rule)<",
+                  lambda m: f'<table class="{m[2][0].lower()}">{m[1]}{m[2]}<', html)
+    return re.sub(r"<code>([^<]*)</code>",
+                  lambda m: "<code>" + re.sub(r"([._])", r"\1<wbr>", m[1]) + "</code>", html)
+
+
+def page(html, first_page, total):
+    css = (DIR / "print.css").read_text()
+    counter = f"@page:first{{counter-increment:page {first_page}}}"
+    return (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+            f"<title>Data model</title><style>{css}{counter}"
+            f':root{{--total:"{total}"}}</style></head><body>{html}</body></html>')
+
+
+def print_pdf(html, pdf, tmp):
+    source = Path(tmp) / (pdf.stem + ".html")
+    source.write_text(html)
+    run(CHROME, "--headless", "--disable-gpu", "--no-pdf-header-footer",
+        f"--print-to-pdf={pdf}", source.as_uri())
+
+
+def pages(pdf):
+    info = subprocess.run(["pdfinfo", pdf], capture_output=True, text=True, check=True).stdout
+    return int(re.search(r"^Pages:\s+(\d+)", info, re.M)[1])
+
+
+def main():
+    markdown = (DIR / "data_model.md").read_text()
+    intro, rest = markdown.split("\n## The tables, sheet by sheet\n", 1)
+    tables, columns = rest.split("\n## The columns and indexes, sheet by sheet\n", 1)
+    intro_html = f'<section class="intro">{body_html(intro)}</section>'
+    parts_html = sections(body_html(sheets(tables)), "tables") + sections(
+        body_html(sheets(columns)), "columns")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        diagram = Path(tmp) / "diagram.pdf"
+        run("drawio", "--export", "--format", "pdf", "--output", str(diagram),
+            str(DIR / "data_model.drawio"), "--no-sandbox")
+        intro_pdf, parts_pdf = Path(tmp) / "intro.pdf", Path(tmp) / "parts.pdf"
+        # A first print counts the pages; the second numbers them.
+        print_pdf(page(intro_html, 1, "?"), intro_pdf, tmp)
+        print_pdf(page(parts_html, 1, "?"), parts_pdf, tmp)
+        before = pages(intro_pdf) + pages(diagram)
+        total = before + pages(parts_pdf)
+        print_pdf(page(intro_html, 1, total), intro_pdf, tmp)
+        print_pdf(page(parts_html, before + 1, total), parts_pdf, tmp)
+        run("pdfunite", str(intro_pdf), str(diagram), str(parts_pdf), str(DIR / "data_model.pdf"))
+
+    print(f"data_model.pdf: {total} pages")
+
+
+if __name__ == "__main__":
+    main()

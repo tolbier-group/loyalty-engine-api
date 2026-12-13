@@ -1,12 +1,19 @@
-# Data model reference, sheet by sheet
+# Data model, sheet by sheet
 
-A printable companion to the four sheets of the diagram,
-[`data_model_diagram.pdf`](data_model_diagram.pdf). For each table it explains
-what the table holds and how it works, then gives its columns, its indexes,
-and the rules the database enforces. It describes the database after the
-migrations of section 11, read from a migrated database. The living
-description of the model, with its invariants and where each one is enforced,
-is [`DATA_MODEL.md`](../DATA_MODEL.md).
+The printable data model of the database after the migrations of section 11,
+read from a migrated database. It follows the four sheets of the diagram,
+drawn in [`data_model.drawio`](data_model.drawio), and its A4 print,
+[`data_model.pdf`](data_model.pdf), has this order:
+
+- this introduction;
+- the diagram, one page per sheet;
+- the tables, one page per sheet: what each holds and how it works, with the
+  comments;
+- the columns and indexes, two pages per sheet: each table's columns,
+  indexes, and the rules the database enforces.
+
+The living description of the model, with its invariants and where each one
+is enforced, is [`DATA_MODEL.md`](../DATA_MODEL.md).
 
 ## How to read it
 
@@ -75,9 +82,13 @@ All five are still open.
 - **11.14** stopped treating the demo partner as special: it is an ordinary
   row of `partners.partners`.
 
-## Sheet 1. Partners, Audit, and Members
+## The tables, sheet by sheet
 
-### `partners.partners` (Partner)
+What each table holds and how it works, with the comments.
+
+### Sheet 1. Partners, Audit, and Members
+
+#### `partners.partners` (Partner)
 
 A company that runs points programs on the platform. It only holds its name,
 unique without regard to case. It is the root of the model: its programs,
@@ -85,6 +96,243 @@ users, customers, API keys, webhook, and imports all hang from it.
 
 - **Note.** A partner cannot be deactivated or renamed. If one leaves, its
   keys must be revoked and its users' access removed separately.
+
+#### `audit.entries` (Audit.Entry)
+
+The record of who did what, for which partner, and when. It only accepts
+inserts: a trigger rejects any change or deletion. Each row is a snapshot: it
+copies the ids and the actor's name or email at that moment, without foreign
+keys. That is why it has no arrows in the diagram.
+
+- **Review.** It keeps emails forever, in `actor_label` and in `details`. If
+  someone asks for their data to be deleted, the trigger prevents it. Decide
+  on a retention period, or store only the ids.
+- **Note.** An import leaves a single entry, `import_created`. The customers
+  and movements it creates are not audited one by one.
+- **Note.** `actor_label` takes 255 characters, but a user's email has no
+  limit. With a longer one, the whole audited action would fail.
+
+#### `members.members` (Member)
+
+A person who takes part in the programs, unique on the whole platform. It
+only holds their email: the first one a partner enrolled them with. If
+another partner enrols that email, the same row is reused.
+
+- **Note.** `updated_at` never changes, because nothing updates this table.
+
+#### `members.enrolments` (Enrolment)
+
+A partner's customer: it links a partner to a member and holds what that
+partner knows about them, their customer reference and name. A partner sees
+members only through its enrolments.
+
+- **Note.** Only the name can be changed, and only by an import. If a
+  customer changes their email, there is no way to correct it today: an
+  import that names another email fails with `email_mismatch`.
+- **Resolved (11.1).** The enrolment no longer keeps its own email, which
+  repeated its member's; it reads the member's.
+
+### Sheet 2. Identity
+
+#### `identity.users` (User)
+
+A person who signs in, identified by their email. Their roles are not in one
+column: they are an operator if `operator` is true, a partner user if they
+have a `partner_id`, and a member if `user_members` links them to one.
+
+- **Review.** Nothing prevents a user from being an operator and belonging to
+  a partner at the same time. Inviting an operator avoids it, but the console
+  task `create_user` does not. A `CHECK` constraint would close it.
+
+#### `identity.users_tokens` (UserToken)
+
+The users' links, sessions, and personal tokens. It stores the hash, never
+the secret. `context` says what each one is for. The validities below are the
+defaults; each one is configurable (D70).
+
+| Context | Purpose | Expires |
+| --- | --- | --- |
+| `sign_in_link` | Sign in with an emailed link | 15 minutes, one use |
+| `invitation` | First sign-in of an invited user | 7 days, one use |
+| `email_verification` | Verify another email | 15 minutes, one use |
+| `session` | Web session | 60 days |
+| `personal` | Token for the user's own tools | 24 hours, or as the user asks, up to 30 days; or when revoked |
+| `demo_link` | Enter the demo as an operator | Never, until deleted |
+
+- **Note.** Expired links, sessions, and personal tokens are not deleted,
+  except email verifications. The table keeps growing; a periodic job would
+  be enough, and Oban is already installed.
+- **Resolved (11.4).** Personal tokens no longer last until revoked: they
+  expire at `expires_at`.
+
+#### `identity.user_members` (UserMember)
+
+Links a user to the members they are. It is created at sign-in, if their
+email is a member's, or when they verify another email. A user can be
+several members, and a member can be linked to several users.
+
+- **Note.** A link cannot be undone. If someone loses control of an email,
+  their user still sees that member's wallets.
+- **Resolved (11.2).** The schema was called `MemberLink`; it is now named
+  after its table.
+
+#### `identity.api_keys` (ApiKey)
+
+The keys a partner's systems call the API with. `lookup_id` finds the key and
+`secret_hash` checks it. A key with address ranges authenticates only from
+them. It records who created it and who revoked it. A revoked key can be
+archived: it disappears from the lists, but is kept because transactions name
+it.
+
+- **Note.** `last_used_at` is written on every authenticated request. With
+  heavy traffic on one key, every request updates the same row. Updating it
+  at most once a minute would be enough.
+- **Note.** Keys do not expire. Address ranges limit where a stolen key
+  works, but not for how long.
+- **Note.** The client's address comes from Fly.io's `Fly-Client-IP` header,
+  which a client cannot forge through Fly's proxy (D47).
+- **Resolved (11.5).** `created_by_user_id` could be null, in keys made
+  before step 7.17. Those keys were deleted, with what they recorded, and the
+  column is required.
+
+### Sheet 3. Ledger
+
+Double-entry bookkeeping: each operation is a transaction whose entries sum
+to zero. Points do not appear or disappear; they move between accounts. An
+earn moves them from the program's `issuance` account to the member's, a
+redemption from the member's to `redemption`, and a reversal undoes the
+original entries.
+
+#### `ledger.programs` (Program)
+
+A partner's points program and its currency, such as `DEMO`.
+
+- **Note.** A currency code is unique on the whole platform, so partners
+  compete for codes. D45 already accepted this cost.
+
+#### `ledger.wallets` (Wallet)
+
+A member's wallet: each has exactly one, opened when the member is created.
+It holds no balance; it only groups their accounts.
+
+#### `ledger.accounts` (Account)
+
+A balance in a program's currency. **Member** accounts have a wallet and a
+balance that is never negative; they open on the first movement in the
+program. **System** accounts, `issuance` and `redemption`, are two per
+program, with no wallet and no stored balance: theirs is the sum of their
+entries.
+
+- **Note.** The balance is a copy of the sum of the entries, for fast reads.
+  Reconciliation detects any difference, but only when an operator runs it.
+- **Note.** The `expiration` kind is reserved for section 13, which expires
+  points; none exists yet.
+
+#### `ledger.reversal_reasons` (ReversalReason)
+
+The catalog of reasons for a reversal: `refund`, `reward_not_delivered`,
+`correction`, `fraud`, and `other`. Migrations add to it, and it is never
+renamed or deleted, because transactions use it.
+
+#### `ledger.transactions` (Transaction)
+
+A business operation: earn, redeem, or reverse. It cannot be changed or
+deleted; a mistake is corrected with a reversal, at most one per
+transaction. It records who did it and its idempotency key, so a retry is
+not applied twice.
+
+- **Review.** `idempotency_key` is unique on the whole platform. D28 said
+  section 7 would make it unique per partner, and that was not done. If two
+  partners use the same key, the second gets `idempotency_key_reused`. Worse,
+  imports use `import:<partner>:<operation>`, so a partner that knows
+  another's id could take its keys through the API. The fix is to store the
+  partner in the transaction, with a unique index on partner and key.
+- **Note.** It does not store its partner, which takes three joins to find.
+  The same fix solves this.
+- **Note.** Reversals are total. If the member already spent the points,
+  reversing the earn fails with `insufficient_balance`.
+
+#### `ledger.entries` (Ledger.Entry)
+
+Each row adds points to an account or takes them away. At commit, the
+database checks that each transaction's entries sum to zero, and it never
+lets them be changed or added to afterwards.
+
+- **Review.** A partner's points summary adds up the entries of **all**
+  partners and then keeps its own. With millions of entries the dashboard
+  will be slow. Filtering before adding is a small change.
+
+### Sheet 4. Imports and Webhooks
+
+#### `imports.imports` (Import)
+
+A file of customers and operations that a partner uploads. It goes from
+`processing` to `completed` when all its rows are settled, and counts how
+many were applied and how many failed.
+
+- **Note.** `completed` does not mean that all went well: an import whose
+  rows all failed is completed too. Look at `failed_rows`.
+- **Note.** It does not store the file's name, which would help to recognise
+  it in the list.
+
+#### `imports.rows` (Row)
+
+Each line of the file: a customer or an operation. It starts `pending` and
+ends `applied`, or `failed` with its reason. An applied operation points to
+its transaction. Operations wait until all the customers are settled.
+
+- **Review.** `data` keeps each customer's name and email forever, even when
+  `members.enrolments` and `members.members` already have them. A file has up
+  to 50,000 lines by default. Empty it or delete it some time after the
+  import ends.
+- **Note.** It has no dates: there is no way to tell when each row was
+  applied.
+
+#### `webhooks.endpoints` (Endpoint)
+
+The URL where a partner is notified, at most one, and the secret that signs
+the notifications. The secret is encrypted rather than hashed, because it is
+needed to sign.
+
+- **Review.** Rotating the secret replaces the previous one at once. Until
+  the partner changes it in its system, it will reject the notifications;
+  retries make up for it for about 28 hours. The usual practice is to accept
+  both for a while.
+- **Note.** Disabling it only stops new notifications. Those already pending
+  are still sent.
+- **Note.** A URL whose host resolves to a private, loopback, link-local, or
+  reserved address is refused, when it is set and again at each delivery
+  (D62). The application checks it; the database only checks the scheme.
+
+#### `webhooks.events` (Event)
+
+Each notification to a partner: of a movement or of the end of an import,
+never both. It is stored in the same transaction that causes it, so none is
+lost. `payload` is the exact message, and every attempt sends the same one.
+
+- **Note.** An import's movements are not notified one by one; only the
+  import is, when it ends.
+
+#### `webhooks.attempts` (Attempt)
+
+Each attempt to deliver a notification, with the response or the error: up
+to eight per delivery, over about 28 hours. It only accepts inserts, like the
+audit log.
+
+- **Note.** Neither events nor attempts are ever deleted, and the trigger
+  prevents cleaning the attempts up. This is the table that will grow most if
+  a partner's server fails often.
+
+## The columns and indexes, sheet by sheet
+
+For each table, its columns, its indexes, and the rules the database
+enforces.
+
+### Sheet 1. Partners, Audit, and Members: columns
+
+#### Columns of `partners.partners` (Partner)
+
+A company that runs programs on the platform.
 
 | Column | Type | Null | Key | Description |
 | --- | --- | --- | --- | --- |
@@ -103,20 +351,9 @@ users, customers, API keys, webhook, and imports all hang from it.
 | --- | --- |
 | `partners_name_length` | `name` has 1 to 100 code points |
 
-### `audit.entries` (Audit.Entry)
+#### Columns of `audit.entries` (Audit.Entry)
 
-The record of who did what, for which partner, and when. It only accepts
-inserts: a trigger rejects any change or deletion. Each row is a snapshot: it
-copies the ids and the actor's name or email at that moment, without foreign
-keys. That is why it has no arrows in the diagram.
-
-- **Review.** It keeps emails forever, in `actor_label` and in `details`. If
-  someone asks for their data to be deleted, the trigger prevents it. Decide
-  on a retention period, or store only the ids.
-- **Note.** An import leaves a single entry, `import_created`. The customers
-  and movements it creates are not audited one by one.
-- **Note.** `actor_label` takes 255 characters, but a user's email has no
-  limit. With a longer one, the whole audited action would fail.
+The append-only log of who did what. No foreign keys: its ids are copies.
 
 | Column | Type | Null | Key | Description |
 | --- | --- | --- | --- | --- |
@@ -143,13 +380,9 @@ keys. That is why it has no arrows in the diagram.
 | --- | --- |
 | `entries_append_only` | Trigger: rejects `UPDATE`, `DELETE`, and `TRUNCATE` |
 
-### `members.members` (Member)
+#### Columns of `members.members` (Member)
 
-A person who takes part in the programs, unique on the whole platform. It
-only holds their email: the first one a partner enrolled them with. If
-another partner enrols that email, the same row is reused.
-
-- **Note.** `updated_at` never changes, because nothing updates this table.
+A person, unique on the whole platform.
 
 | Column | Type | Null | Key | Description |
 | --- | --- | --- | --- | --- |
@@ -165,17 +398,9 @@ another partner enrols that email, the same row is reused.
 | `members_public_id_index` | `public_id` | unique | Finds a row by its public id |
 | `members_lower_email_index` | `lower(email)` | unique | One member per email, without regard to case; finds the member of an email |
 
-### `members.enrolments` (Enrolment)
+#### Columns of `members.enrolments` (Enrolment)
 
-A partner's customer: it links a partner to a member and holds what that
-partner knows about them, their customer reference and name. A partner sees
-members only through its enrolments.
-
-- **Note.** Only the name can be changed, and only by an import. If a
-  customer changes their email, there is no way to correct it today: an
-  import that names another email fails with `email_mismatch`.
-- **Resolved (11.1).** The enrolment no longer keeps its own email, which
-  repeated its member's; it reads the member's.
+A partner's customer, linked to a member.
 
 | Column | Type | Null | Key | Description |
 | --- | --- | --- | --- | --- |
@@ -199,17 +424,11 @@ members only through its enrolments.
 | `enrolments_customer_reference_length` | `customer_reference` has 1 to 100 code points |
 | `enrolments_name_length` | `name` has 1 to 100 code points |
 
-## Sheet 2. Identity
+### Sheet 2. Identity: columns
 
-### `identity.users` (User)
+#### Columns of `identity.users` (User)
 
-A person who signs in, identified by their email. Their roles are not in one
-column: they are an operator if `operator` is true, a partner user if they
-have a `partner_id`, and a member if `user_members` links them to one.
-
-- **Review.** Nothing prevents a user from being an operator and belonging to
-  a partner at the same time. Inviting an operator avoids it, but the console
-  task `create_user` does not. A `CHECK` constraint would close it.
+A person who signs in.
 
 | Column | Type | Null | Key | Description |
 | --- | --- | --- | --- | --- |
@@ -229,26 +448,9 @@ have a `partner_id`, and a member if `user_members` links them to one.
 | `users_lower_email_index` | `lower(email)` | unique | One user per email, without regard to case; finds the user at sign-in |
 | `users_partner_id_index` | `partner_id` | plain | Lists a partner's users |
 
-### `identity.users_tokens` (UserToken)
+#### Columns of `identity.users_tokens` (UserToken)
 
-The users' links, sessions, and personal tokens. It stores the hash, never
-the secret. `context` says what each one is for. The validities below are the
-defaults; each one is configurable (D70).
-
-| Context | Purpose | Expires |
-| --- | --- | --- |
-| `sign_in_link` | Sign in with an emailed link | 15 minutes, one use |
-| `invitation` | First sign-in of an invited user | 7 days, one use |
-| `email_verification` | Verify another email | 15 minutes, one use |
-| `session` | Web session | 60 days |
-| `personal` | Token for the user's own tools | 24 hours, or as the user asks, up to 30 days; or when revoked |
-| `demo_link` | Enter the demo as an operator | Never, until deleted |
-
-- **Note.** Expired links, sessions, and personal tokens are not deleted,
-  except email verifications. The table keeps growing; a periodic job would
-  be enough, and Oban is already installed.
-- **Resolved (11.4).** Personal tokens no longer last until revoked: they
-  expire at `expires_at`.
+The users' links, sessions, and personal tokens.
 
 | Column | Type | Null | Key | Description |
 | --- | --- | --- | --- | --- |
@@ -277,16 +479,9 @@ defaults; each one is configurable (D70).
 | `users_tokens_personal_expiry` | `expires_at` is present exactly for `personal` |
 | `users_tokens_verification_email` | `email` is present exactly for `email_verification` |
 
-### `identity.user_members` (UserMember)
+#### Columns of `identity.user_members` (UserMember)
 
-Links a user to the members they are. It is created at sign-in, if their
-email is a member's, or when they verify another email. A user can be
-several members, and a member can be linked to several users.
-
-- **Note.** A link cannot be undone. If someone loses control of an email,
-  their user still sees that member's wallets.
-- **Resolved (11.2).** The schema was called `MemberLink`; it is now named
-  after its table.
+A link between a user and a member they are.
 
 | Column | Type | Null | Key | Description |
 | --- | --- | --- | --- | --- |
@@ -302,24 +497,9 @@ several members, and a member can be linked to several users.
 | `user_members_user_id_index` | `user_id` | plain | Finds a user's links; redundant, as the unique index starts with `user_id` |
 | `user_members_user_id_member_id_index` | `user_id, member_id` | unique | A user is linked to a member once |
 
-### `identity.api_keys` (ApiKey)
+#### Columns of `identity.api_keys` (ApiKey)
 
-The keys a partner's systems call the API with. `lookup_id` finds the key and
-`secret_hash` checks it. A key with address ranges authenticates only from
-them. It records who created it and who revoked it. A revoked key can be
-archived: it disappears from the lists, but is kept because transactions name
-it.
-
-- **Note.** `last_used_at` is written on every authenticated request. With
-  heavy traffic on one key, every request updates the same row. Updating it
-  at most once a minute would be enough.
-- **Note.** Keys do not expire. Address ranges limit where a stolen key
-  works, but not for how long.
-- **Note.** The client's address comes from Fly.io's `Fly-Client-IP` header,
-  which a client cannot forge through Fly's proxy (D47).
-- **Resolved (11.5).** `created_by_user_id` could be null, in keys made
-  before step 7.17. Those keys were deleted, with what they recorded, and the
-  column is required.
+A key of a partner's systems.
 
 | Column | Type | Null | Key | Description |
 | --- | --- | --- | --- | --- |
@@ -350,20 +530,11 @@ it.
 | `api_keys_allowed_ips_count` | `allowed_ips` has at most 20 ranges |
 | `archived_after_revoked` | Only a revoked key is archived |
 
-## Sheet 3. Ledger
+### Sheet 3. Ledger: columns
 
-Double-entry bookkeeping: each operation is a transaction whose entries sum
-to zero. Points do not appear or disappear; they move between accounts. An
-earn moves them from the program's `issuance` account to the member's, a
-redemption from the member's to `redemption`, and a reversal undoes the
-original entries.
+#### Columns of `ledger.programs` (Program)
 
-### `ledger.programs` (Program)
-
-A partner's points program and its currency, such as `DEMO`.
-
-- **Note.** A currency code is unique on the whole platform, so partners
-  compete for codes. D45 already accepted this cost.
+A partner's points program and its currency.
 
 | Column | Type | Null | Key | Description |
 | --- | --- | --- | --- | --- |
@@ -386,10 +557,9 @@ A partner's points program and its currency, such as `DEMO`.
 | `programs_name_length` | `name` has 1 to 100 code points |
 | `programs_currency_format` | `currency` matches `^[A-Z0-9]{2,10}$` |
 
-### `ledger.wallets` (Wallet)
+#### Columns of `ledger.wallets` (Wallet)
 
-A member's wallet: each has exactly one, opened when the member is created.
-It holds no balance; it only groups their accounts.
+A member's wallet, which groups their accounts.
 
 | Column | Type | Null | Key | Description |
 | --- | --- | --- | --- | --- |
@@ -404,18 +574,9 @@ It holds no balance; it only groups their accounts.
 | `wallets_public_id_index` | `public_id` | unique | Finds a row by its public id |
 | `wallets_member_id_index` | `member_id` | unique | One wallet per member; finds it |
 
-### `ledger.accounts` (Account)
+#### Columns of `ledger.accounts` (Account)
 
-A balance in a program's currency. **Member** accounts have a wallet and a
-balance that is never negative; they open on the first movement in the
-program. **System** accounts, `issuance` and `redemption`, are two per
-program, with no wallet and no stored balance: theirs is the sum of their
-entries.
-
-- **Note.** The balance is a copy of the sum of the entries, for fast reads.
-  Reconciliation detects any difference, but only when an operator runs it.
-- **Note.** The `expiration` kind is reserved for section 13, which expires
-  points; none exists yet.
+A balance in one program's currency, of a member or of the system.
 
 | Column | Type | Null | Key | Description |
 | --- | --- | --- | --- | --- |
@@ -442,23 +603,28 @@ entries.
 | `accounts_member_balance` | `balance` is present exactly for `member` |
 | `accounts_balance_not_negative` | `balance` is zero or above |
 
-### `ledger.transactions` (Transaction)
+#### Columns of `ledger.reversal_reasons` (ReversalReason)
 
-A business operation: earn, redeem, or reverse. It cannot be changed or
-deleted; a mistake is corrected with a reversal, at most one per
-transaction. It records who did it and its idempotency key, so a retry is
-not applied twice.
+The catalog of reasons for a reversal.
 
-- **Review.** `idempotency_key` is unique on the whole platform. D28 said
-  section 7 would make it unique per partner, and that was not done. If two
-  partners use the same key, the second gets `idempotency_key_reused`. Worse,
-  imports use `import:<partner>:<operation>`, so a partner that knows
-  another's id could take its keys through the API. The fix is to store the
-  partner in the transaction, with a unique index on partner and key.
-- **Note.** It does not store its partner, which takes three joins to find.
-  The same fix solves this.
-- **Note.** Reversals are total. If the member already spent the points,
-  reversing the earn fails with `insufficient_balance`.
+| Column | Type | Null | Key | Description |
+| --- | --- | --- | --- | --- |
+| `code` | text | no | PK | 1 to 50 lowercase letters and underscores, starting with a letter |
+| `name` | text | no | — | A description for people, 1 to 100 code points |
+| `inserted_at` | timestamp | no | — | When the row was created |
+
+| Index | On | Kind | Use |
+| --- | --- | --- | --- |
+| `reversal_reasons_pkey` | `code` | unique | Primary key |
+
+| Rule | What it enforces |
+| --- | --- |
+| `reversal_reasons_code_format` | `code` matches `^[a-z][a-z_]{0,49}$` |
+| `reversal_reasons_name_length` | `name` has 1 to 100 code points |
+
+#### Columns of `ledger.transactions` (Transaction)
+
+One business operation: an earn, a redemption, or a reversal.
 
 | Column | Type | Null | Key | Description |
 | --- | --- | --- | --- | --- |
@@ -495,15 +661,9 @@ not applied twice.
 | `transactions_not_truncated` | Trigger: rejects `TRUNCATE` |
 | `transactions_noted` | Trigger: notes the new transaction, so it can take entries |
 
-### `ledger.entries` (Ledger.Entry)
+#### Columns of `ledger.entries` (Ledger.Entry)
 
-Each row adds points to an account or takes them away. At commit, the
-database checks that each transaction's entries sum to zero, and it never
-lets them be changed or added to afterwards.
-
-- **Review.** A partner's points summary adds up the entries of **all**
-  partners and then keeps its own. With millions of entries the dashboard
-  will be slow. Filtering before adding is a small change.
+Points moved into or out of one account.
 
 | Column | Type | Null | Key | Description |
 | --- | --- | --- | --- | --- |
@@ -527,39 +687,11 @@ lets them be changed or added to afterwards.
 | `entries_immutable` | Trigger: rejects `UPDATE` and `DELETE` |
 | `entries_not_truncated` | Trigger: rejects `TRUNCATE` |
 
-### `ledger.reversal_reasons` (ReversalReason)
+### Sheet 4. Imports and Webhooks: columns
 
-The catalog of reasons for a reversal: `refund`, `reward_not_delivered`,
-`correction`, `fraud`, and `other`. Migrations add to it, and it is never
-renamed or deleted, because transactions use it.
+#### Columns of `imports.imports` (Import)
 
-| Column | Type | Null | Key | Description |
-| --- | --- | --- | --- | --- |
-| `code` | text | no | PK | 1 to 50 lowercase letters and underscores, starting with a letter |
-| `name` | text | no | — | A description for people, 1 to 100 code points |
-| `inserted_at` | timestamp | no | — | When the row was created |
-
-| Index | On | Kind | Use |
-| --- | --- | --- | --- |
-| `reversal_reasons_pkey` | `code` | unique | Primary key |
-
-| Rule | What it enforces |
-| --- | --- |
-| `reversal_reasons_code_format` | `code` matches `^[a-z][a-z_]{0,49}$` |
-| `reversal_reasons_name_length` | `name` has 1 to 100 code points |
-
-## Sheet 4. Imports and Webhooks
-
-### `imports.imports` (Import)
-
-A file of customers and operations that a partner uploads. It goes from
-`processing` to `completed` when all its rows are settled, and counts how
-many were applied and how many failed.
-
-- **Note.** `completed` does not mean that all went well: an import whose
-  rows all failed is completed too. Look at `failed_rows`.
-- **Note.** It does not store the file's name, which would help to recognise
-  it in the list.
+A file of customers and operations that a partner uploads.
 
 | Column | Type | Null | Key | Description |
 | --- | --- | --- | --- | --- |
@@ -588,18 +720,9 @@ many were applied and how many failed.
 | `imports_settled_rows_within_total` | The counts are not negative, nor above the total together |
 | `imports_one_actor` | Exactly one of the user and the API key |
 
-### `imports.rows` (Row)
+#### Columns of `imports.rows` (Row)
 
-Each line of the file: a customer or an operation. It starts `pending` and
-ends `applied`, or `failed` with its reason. An applied operation points to
-its transaction. Operations wait until all the customers are settled.
-
-- **Review.** `data` keeps each customer's name and email forever, even when
-  `members.enrolments` and `members.members` already have them. A file has up
-  to 50,000 lines by default. Empty it or delete it some time after the
-  import ends.
-- **Note.** It has no dates: there is no way to tell when each row was
-  applied.
+One line of the file: a customer or an operation.
 
 | Column | Type | Null | Key | Description |
 | --- | --- | --- | --- | --- |
@@ -627,21 +750,9 @@ its transaction. Operations wait until all the customers are settled.
 | `rows_reason_when_failed` | `reason` is present exactly when it failed |
 | `rows_transaction_when_applied` | `transaction_id` is present exactly in an applied operation |
 
-### `webhooks.endpoints` (Endpoint)
+#### Columns of `webhooks.endpoints` (Endpoint)
 
-The URL where a partner is notified, at most one, and the secret that signs
-the notifications. The secret is encrypted rather than hashed, because it is
-needed to sign.
-
-- **Review.** Rotating the secret replaces the previous one at once. Until
-  the partner changes it in its system, it will reject the notifications;
-  retries make up for it for about 28 hours. The usual practice is to accept
-  both for a while.
-- **Note.** Disabling it only stops new notifications. Those already pending
-  are still sent.
-- **Note.** A URL whose host resolves to a private, loopback, link-local, or
-  reserved address is refused, when it is set and again at each delivery
-  (D62). The application checks it; the database only checks the scheme.
+Where a partner is notified.
 
 | Column | Type | Null | Key | Description |
 | --- | --- | --- | --- | --- |
@@ -662,14 +773,9 @@ needed to sign.
 | --- | --- |
 | `url_is_https_or_local` | `url` starts with `https://`, or local `http` with a port |
 
-### `webhooks.events` (Event)
+#### Columns of `webhooks.events` (Event)
 
-Each notification to a partner: of a movement or of the end of an import,
-never both. It is stored in the same transaction that causes it, so none is
-lost. `payload` is the exact message, and every attempt sends the same one.
-
-- **Note.** An import's movements are not notified one by one; only the
-  import is, when it ends.
+A notification to a partner.
 
 | Column | Type | Null | Key | Description |
 | --- | --- | --- | --- | --- |
@@ -698,15 +804,9 @@ lost. `payload` is the exact message, and every attempt sends the same one.
 | `status_is_known` | `status` is one of the three values |
 | `subject_is_of_type` | Exactly one of the transaction and the import, as `type` says |
 
-### `webhooks.attempts` (Attempt)
+#### Columns of `webhooks.attempts` (Attempt)
 
-Each attempt to deliver a notification, with the response or the error: up
-to eight per delivery, over about 28 hours. It only accepts inserts, like the
-audit log.
-
-- **Note.** Neither events nor attempts are ever deleted, and the trigger
-  prevents cleaning the attempts up. This is the table that will grow most if
-  a partner's server fails often.
+One attempt to deliver an event.
 
 | Column | Type | Null | Key | Description |
 | --- | --- | --- | --- | --- |

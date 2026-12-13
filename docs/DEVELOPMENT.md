@@ -115,18 +115,22 @@ REPO=tolbier/loyalty-engine-api SHA=<commit> DRY_RUN=1 \
 ## Printable data model
 
 `docs/data-model/` holds the printable data model, since step 11.24: the
-diagram's draw.io source, `data_model_diagram.drawio`, the reference,
-`data_model_reference.md`, and the A4 PDF of each. When a migration changes a
-table, update the diagram in draw.io and the reference, and then regenerate
-both PDFs:
+diagram's draw.io source, `data_model.drawio`, the document,
+`data_model.md`, and its A4 print, `data_model.pdf`. The print follows the
+first printed data model: an introduction, the diagram's four sheets, a page
+of tables per sheet, and two pages of columns and indexes per sheet. When a
+migration changes a table, update the diagram in draw.io and the document,
+and then regenerate the print:
 
 ```bash
-bin/data-model-pdfs
+bin/data-model-pdf
 ```
 
-It needs `drawio`, `pandoc`, and `google-chrome`, or `CHROME` set to another
-Chromium binary, and styles the reference with `print.css`. Lint the
-reference with `npx --yes markdownlint-cli2 'docs/data-model/*.md'`.
+It needs `drawio`, `pandoc`, `pdfunite` and `pdfinfo` from poppler-utils,
+and `google-chrome`, or `CHROME` set to another Chromium binary. It styles
+the document with `print.css` and reports the pages; when a sheet outgrows
+its pages, tighten its rules in `print.css`. Lint the document with
+`npx --yes markdownlint-cli2 'docs/data-model/*.md'`.
 
 ## Configuration
 

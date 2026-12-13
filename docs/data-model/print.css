@@ -1,18 +1,96 @@
-/* A4 print style of data_model_reference.md, used by bin/data-model-pdfs. */
-@page { size: A4; margin: 14mm 12mm; }
-body { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 9pt;
-       line-height: 1.35; color: #1f2937; max-width: none; margin: 0; }
-h1 { font-size: 17pt; margin: 0 0 8pt; }
-h2 { font-size: 13pt; margin: 16pt 0 6pt; border-bottom: 1px solid #d1d5db; }
-h2[id^="sheet"] { break-before: page; }
-h3 { font-size: 11pt; margin: 14pt 0 4pt; break-after: avoid; }
-p, ul { margin: 4pt 0; }
-code { font-family: "DejaVu Sans Mono", monospace; font-size: 8pt; }
-h3 code { font-size: inherit; }
-table { border-collapse: collapse; width: 100%; margin: 5pt 0;
-        font-size: 8pt; break-inside: auto; }
-tr { break-inside: avoid; }
-th, td { border: 1px solid #d1d5db; padding: 2pt 4pt; text-align: left;
-         vertical-align: top; }
+/* A4 print style of data_model.md, used by bin/data-model-pdf. */
+@page { size: A4 portrait; margin: 17mm 16mm 18mm;
+  @bottom-center { content: counter(page) " / " var(--total);
+    font: 9pt sans-serif; color: #666; } }
+body { font: 11pt/1.42 "Liberation Sans", Arial, sans-serif; color: #1f2937; }
+h1 { font-size: 21pt; margin: 0 0 8pt; }
+h2, h3 { font-size: 17pt; border-bottom: 2px solid #6d28d9; color: #4c1d95;
+  padding-bottom: 3pt; margin: 14pt 0 8pt; }
+h3 { break-before: page; margin-top: 0; }
+h4 { font-size: 13pt; margin: 14pt 0 4pt; break-after: avoid; }
+h4 + p { break-before: avoid; }
+p { margin: 4pt 0 6pt; orphans: 3; widows: 3; }
+ul { margin: 4pt 0; padding-left: 16pt; }
+li { margin: 3pt 0; break-inside: avoid; }
+code { font: .9em "Liberation Mono", monospace; background: #f3f4f6;
+  padding: 0 2px; border-radius: 2px; overflow-wrap: anywhere; }
+table { border-collapse: collapse; width: 100%; font-size: 10pt; margin: 6pt 0; }
+th, td { border: 1px solid #cbd5e1; padding: 4pt 6pt; text-align: left;
+  vertical-align: top; box-sizing: border-box; }
 th { background: #f3f4f6; }
+tr { break-inside: avoid; }
 a { color: inherit; text-decoration: none; }
+.rev { background: #fff7ed; border-left: 3px solid #ea580c; list-style: none;
+  margin-left: -16pt; padding: 4pt 8pt; }
+.rev strong:first-child { color: #c2410c; }
+
+/* The introduction fits one page. */
+@page intro { margin: 12mm 14mm 14mm; }
+.intro { page: intro; font-size: 9pt; line-height: 1.26; }
+.intro h1 { font-size: 18pt; margin-bottom: 4pt; }
+.intro h2 { font-size: 12pt; margin: 6pt 0 2pt; }
+.intro p { margin: 2pt 0 4pt; }
+.intro li { margin: 1pt 0; }
+.intro table { font-size: 8.4pt; margin: 3pt 0; }
+.intro td, .intro th { padding: 1.5pt 4pt; }
+
+/* Each sheet in the diagram's colors. */
+h3[id^="sheet-1"] { border-color: #15803d; color: #166534; }
+h3[id^="sheet-2"] { border-color: #1d4ed8; color: #1e40af; }
+h3[id^="sheet-4"] { border-color: #c2410c; color: #9a3412; }
+
+/* The tables: one page per sheet. */
+.tables .s2, .tables .s3, .tables .s4 { font-size: 10.5pt; line-height: 1.36; }
+.tables .s2 { font-size: 10.2pt; line-height: 1.32; }
+.tables .s2 h4, .tables .s3 h4, .tables .s4 h4 { margin: 9pt 0 2pt; font-size: 12.5pt; }
+.tables .s2 p, .tables .s3 p, .tables .s4 p { margin: 2pt 0 4pt; }
+.tables .s2 li, .tables .s3 li, .tables .s4 li { margin: 2pt 0; }
+
+/* The columns: two pages per sheet. */
+.columns h3 { font-size: 15pt; margin-bottom: 4pt; }
+.columns h4 { margin: 8pt 0 2pt; font-size: 12pt; }
+.columns h4 + p { break-after: avoid; }
+.columns p { margin: 2pt 0 4pt; }
+.columns table { font-size: 9pt; line-height: 1.24; margin: 2pt 0 4pt;
+  table-layout: fixed; break-inside: avoid; }
+.columns td, .columns th { padding: 1.4pt 4pt; }
+.columns code { background: none; padding: 0; }
+.columns td:first-child code, .columns td:nth-child(2) code { font-size: .86em; }
+.columns table.c td:nth-child(4) code { font-size: .82em; }
+.columns table.c td:first-child { font-weight: bold; }
+.columns table.i thead th { background: #eef2ff; }
+.columns table.r thead th { background: #ecfdf5; }
+.columns table.c th:nth-child(1) { width: 18%; }
+.columns table.c th:nth-child(2) { width: 9.5%; }
+.columns table.c th:nth-child(3) { width: 5%; }
+.columns table.c th:nth-child(4) { width: 29%; }
+.columns table.i th:nth-child(1) { width: 34%; }
+.columns table.i th:nth-child(2) { width: 23%; }
+.columns table.i th:nth-child(3) { width: 13%; }
+.columns table.r th:nth-child(1) { width: 36%; }
+.columns .g { break-inside: avoid; }
+.columns .s3 .g { break-inside: auto; }
+@page tight { margin: 8mm 11mm 11mm; }
+.columns { page: tight; }
+.columns h3 { margin: 0 0 2pt; }
+.columns table { font-size: 8.5pt; line-height: 1.13; margin: 1.5pt 0 3pt; }
+.columns td, .columns th { padding: .7pt 3pt; }
+.columns h4 { display: inline-block; margin: 4pt 8pt 1pt 0; font-size: 11.5pt; }
+.columns h4 + p { display: inline; font-size: 9.5pt; }
+
+/* Sheets 1 and 2 have room for the roomier style of the first print. */
+.columns .s1 table, .columns .s2 table { font-size: 9.2pt; line-height: 1.26;
+  margin: 3pt 0 6pt; }
+.columns .s1 td, .columns .s1 th, .columns .s2 td, .columns .s2 th {
+  padding: 1.8pt 4pt; }
+.columns .s1 h4, .columns .s2 h4 { display: block; margin: 12pt 0 2pt;
+  font-size: 12.5pt; }
+.columns .s1 h4 + p, .columns .s2 h4 + p { display: block; font-size: 10pt;
+  margin: 2pt 0 4pt; }
+.columns .s1 table.c th:nth-child(2), .columns .s2 table.c th:nth-child(2) {
+  width: 12%; }
+.columns .s1 table.c th:nth-child(4), .columns .s2 table.c th:nth-child(4) {
+  width: 26.5%; }
+.columns .s2 table { line-height: 1.2; margin: 2pt 0 4pt; }
+.columns .s2 td, .columns .s2 th { padding: 1pt 4pt; }
+.columns .s2 h4 { margin-top: 8pt; }
