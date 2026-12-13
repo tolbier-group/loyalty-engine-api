@@ -45,7 +45,7 @@ defmodule LoyaltyEngineApi.UseCasesDocumentTest do
     assert undocumented == []
   end
 
-  test "[BE_11_26] gives every use case module of each context to a use case",
+  test "[BE_11_26] makes every use case module of each context exactly one use case",
        %{document: document} do
     documented =
       for {:module, module} <- UseCasesDocument.labelled(document, "Module"),
@@ -62,6 +62,7 @@ defmodule LoyaltyEngineApi.UseCasesDocumentTest do
           do: module
 
     assert undocumented == []
+    assert documented -- Enum.uniq(documented) == []
   end
 
   defp exists?({:module, name}), do: UseCasesDocument.resolve(name) != nil

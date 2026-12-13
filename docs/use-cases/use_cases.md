@@ -26,15 +26,16 @@ table. Each use case then has:
 - **Tables** and **Other contexts**: what it reads or writes, and what it asks
   of or gives other contexts.
 
-A use case groups the facade's functions by intention: one use case can serve
-several functions. The comments are of two kinds, as in the data model:
+Each use case is one use case module of the context, with every facade
+function that module serves. The comments are of two kinds, as in the data
+model:
 
 - **Review**: something that may cause problems and deserves a decision.
 - **Note**: a limitation or a detail worth knowing.
 
 The test suite checks that every module, function, and endpoint in code here
-exists, and that every public function of each documented facade and every
-use case module belongs to a use case.
+exists, that every public function of each documented facade belongs to a use
+case, and that every use case module is exactly one use case.
 
 ## Members
 
@@ -69,15 +70,14 @@ flowchart LR
     MEM3([MEM-3 List the partner's members])
     MEM4([MEM-4 Fetch a partner's member])
     MEM5([MEM-5 Browse every member])
-    MEM6([MEM-6 Count members and enrolments])
-    MEM7([MEM-7 Find the member of an email])
+    MEM6([MEM-6 Find the member of an email])
   end
 
-  Partner --> MEM1 & MEM3 & MEM4 & MEM6
-  Operator --> MEM5 & MEM6
+  Partner --> MEM1 & MEM3 & MEM4 & MEM5
+  Operator --> MEM5
   Imports --> MEM1 & MEM2 & MEM4
   Readers --> MEM4
-  Identity --> MEM7
+  Identity --> MEM6
 ```
 
 | Use case | Actor | Entry points | Facade |
@@ -86,9 +86,8 @@ flowchart LR
 | MEM-2 Rename a customer | Imports | An import's known customer | `rename/2` |
 | MEM-3 List the partner's members | Partner | `GET /api/v1/members` | `list_members/2` |
 | MEM-4 Fetch a partner's member | Partner, Imports, Webhooks | `GET /api/v1/members/:id`, wallets, transactions, imports, webhooks | `fetch_member/2`, `fetch_member_by_reference/2`, `list_members_by_ids/2` |
-| MEM-5 Browse every member | Operator | `GET /api/v1/operator/members` | `list_all_members/2`, `fetch_any_member/1` |
-| MEM-6 Count members and enrolments | Partner, operator | Activity, partners, summary | `count_enrolments_by_partners/1`, `count_members/0` |
-| MEM-7 Find the member of an email | Identity | Sign-in links, sign-in, email verification | `fetch_member_by_email/1` |
+| MEM-5 Browse every member | Operator; a partner, for its own count | `GET /api/v1/operator/members`, activity, partners, summary | `list_all_members/2`, `fetch_any_member/1`, `count_enrolments_by_partners/1`, `count_members/0` |
+| MEM-6 Find the member of an email | Identity | Sign-in links, sign-in, email verification | `fetch_member_by_email/1` |
 
 ### MEM-1. Enrol a customer
 
@@ -316,17 +315,26 @@ the member's public id, one by its own reference, or several by public ids.
 
 ### MEM-5. Browse every member
 
-An operator finds any member and sees all their enrolments, across partners.
+An operator finds any member and sees all their enrolments, across partners,
+and the dashboards count the members of the platform and the customers of
+each partner.
 
-- **Actor:** an operator.
-- **Entry points:** `GET /api/v1/operator/members`, with `filter[email]`,
-  `filter[partner]`, `page[number]`, and `page[size]`, and
-  `GET /api/v1/operator/members/:id`, in
-  `LoyaltyEngineApi.Operator.Members.Controller`.
-- **Facade:** `Members.list_all_members/2` and `Members.fetch_any_member/1`.
+- **Actor:** an operator; a partner, only for its own count.
+- **Entry points:**
+  - `GET /api/v1/operator/members`, with `filter[email]`, `filter[partner]`,
+    `page[number]`, and `page[size]`, and `GET /api/v1/operator/members/:id`,
+    in `LoyaltyEngineApi.Operator.Members.Controller`;
+  - `GET /api/v1/activity`, the partner's `memberCount` (D50);
+  - `GET /api/v1/operator/partners` and `GET /api/v1/operator/partners/:id`,
+    each partner's `memberCount` (D49);
+  - `GET /api/v1/operator/summary`, the platform's number of members (D53).
+- **Facade:** `Members.list_all_members/2`, `Members.fetch_any_member/1`,
+  `Members.count_enrolments_by_partners/1`, and `Members.count_members/0`.
 - **Module:** `Members.UseCases.BrowseMembers`.
-- **Preconditions:** the caller is an operator; any other user answers `403`
+- **Preconditions:** browsing needs an operator; any other user answers `403`
   `operator_required`, and an API key never reaches these routes (D49).
+  Counting needs nothing: the partner's activity asks only for its own
+  count.
 
 **Main flow:**
 
@@ -343,6 +351,10 @@ An operator finds any member and sees all their enrolments, across partners.
    `Ledger.list_wallets_in_every_program/1`. The pagination links keep the
    filters.
 4. Fetching one member reads them by public id, with all their enrolments.
+5. Counting, the store counts the enrolments of each given partner in one
+   grouped query, and the use case gives `0` to a partner without any; or
+   the store counts the members, each once, however many partners enrolled
+   them.
 
 **Alternative flows and errors:**
 
@@ -352,6 +364,7 @@ An operator finds any member and sees all their enrolments, across partners.
   error, as in the audit log (D57).
 - **Unknown member,** or an id that is not a UUID: `{:error, :not_found}`,
   `404`.
+- **Unknown partners** count `0`: counting has no error.
 
 **Postconditions:**
 
@@ -373,44 +386,7 @@ An operator finds any member and sees all their enrolments, across partners.
   outside the partner's scope: `Members.list_members_by_ids/2` would keep it
   within, if the partner always enrolled the member of a wallet it moves.
 
-### MEM-6. Count members and enrolments
-
-The dashboards count the members of the platform and the customers of each
-partner.
-
-- **Actor:** a partner, for its own count; an operator, for every partner and
-  the platform.
-- **Entry points:**
-  - `GET /api/v1/activity`, the partner's `memberCount` (D50);
-  - `GET /api/v1/operator/partners` and `GET /api/v1/operator/partners/:id`,
-    each partner's `memberCount` (D49);
-  - `GET /api/v1/operator/summary`, the platform's number of members (D53).
-- **Facade:** `Members.count_enrolments_by_partners/1` and
-  `Members.count_members/0`.
-- **Module:** `Members.UseCases.BrowseMembers`.
-- **Preconditions:** none.
-
-**Main flow:**
-
-1. The store counts the enrolments of each given partner in one grouped
-   query, and the use case gives `0` to a partner without any.
-2. Or the store counts the members, each once, however many partners
-   enrolled them.
-
-**Alternative flows and errors:**
-
-- None: unknown partners count `0`.
-
-**Postconditions:**
-
-- Nothing changes.
-
-**Tables and other contexts:**
-
-- **Tables:** `members.enrolments`, `members.members`.
-- **Other contexts:** none.
-
-### MEM-7. Find the member of an email
+### MEM-6. Find the member of an email
 
 `Identity` finds the member of an email, so the person can sign in as that
 member (D67).
