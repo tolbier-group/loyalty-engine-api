@@ -33,7 +33,8 @@ defmodule LoyaltyEngine.Members do
   Returns the enrolment with its member, `{:error, {:invalid, errors}}` with
   one error code per invalid field, `{:error, :customer_reference_taken}`,
   `{:error, :already_enrolled}` when the partner already enrolled the member,
-  or `{:error, :partner_not_found}`.
+  `{:error, :partner_not_found}`, or `{:error, :wallet_exists}` when the
+  wallet of a new member already exists.
   """
   @spec enrol(partner_id(), term(), EnrolMember.opts()) ::
           {:ok, Enrolment.t()} | {:error, EnrolMember.error()}

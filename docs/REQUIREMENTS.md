@@ -619,7 +619,7 @@ with a step for each improvement that the review finds.
   database, and the draw.io diagram shows every table with its columns, so a
   migration that changes the model fails the checks until the document
   follows.
-- [ ] **11.26** Publish the printable use cases of the `Members` context
+- [x] **11.26** Publish the printable use cases of the `Members` context
   under `docs/use-cases/`, the first of a document by context: each use case
   with its actor, entry points, facade functions and use case module,
   preconditions, main and alternative flows, errors, postconditions, tables,

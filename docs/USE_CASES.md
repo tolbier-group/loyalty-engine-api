@@ -6,7 +6,8 @@ them. It describes intended behavior: only the use cases marked as implemented
 exist today. [The roadmap](REQUIREMENTS.md) holds the steps, and
 [the design decisions](DECISIONS.md) the reasoning once each step decides it.
 [The ledger walkthrough](LEDGER_WALKTHROUGH.md) follows one member through
-them, table by table.
+them, table by table. [The printable use cases](use-cases/use_cases.md)
+describe, context by context, what each facade offers its clients.
 
 ## Domain overview
 

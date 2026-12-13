@@ -142,6 +142,10 @@ Understand the project:
   then every table, column, index, and rule, sheet by sheet, with review
   comments, also as [an A4 PDF](docs/data-model/data_model.pdf).
 - [The use cases](docs/USE_CASES.md): the domain operations and their order.
+- [The printable use cases](docs/use-cases/use_cases.md): what each context's
+  facade offers, use case by use case, with its actors, entry points, flows,
+  and errors, also as [an A4 PDF](docs/use-cases/use_cases.pdf); so far
+  `Members`.
 - [The ledger walkthrough](docs/LEDGER_WALKTHROUGH.md): how each operation
   changes the tables.
 - [The imports walkthrough](docs/IMPORTS_WALKTHROUGH.md): what happens to an

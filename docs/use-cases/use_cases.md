@@ -1,0 +1,450 @@
+# Use cases by context
+
+The printable use cases of each context: what its facade offers its clients,
+who calls it and through which endpoint or context, what each use case checks,
+changes, and answers. It starts with `Members`, and later steps add the other
+contexts. Its A4 print is [`use_cases.pdf`](use_cases.pdf).
+
+[The domain's use cases](../USE_CASES.md) follow the business across
+contexts, in the roadmap's order; this document follows the code, context by
+context. [The printable data model](../data-model/data_model.md) describes the
+tables each use case touches.
+
+## How to read it
+
+Each context opens with a diagram of its actors and use cases and a summary
+table. Each use case then has:
+
+- **Actor**: who starts it. Besides people's roles, partner, operator, and
+  member, an actor can be another context, through its facade.
+- **Entry points**: the HTTP endpoints and the modules of other contexts that
+  call it.
+- **Facade** and **Module**: the facade's functions and the use case module
+  behind them, under `LoyaltyEngine`.
+- **Preconditions**, **Main flow**, **Alternative flows and errors**, and
+  **Postconditions**.
+- **Tables** and **Other contexts**: what it reads or writes, and what it asks
+  of or gives other contexts.
+
+A use case groups the facade's functions by intention: one use case can serve
+several functions. The comments are of two kinds, as in the data model:
+
+- **Review**: something that may cause problems and deserves a decision.
+- **Note**: a limitation or a detail worth knowing.
+
+The test suite checks that every module, function, and endpoint in code here
+exists, and that every public function of each documented facade and every
+use case module belongs to a use case.
+
+## Members
+
+The `Members` context owns the members, global to the platform, and the
+partners' enrolments of them (D46). A partner sees its members only through
+its enrolments, with the customer reference and name it gave, and the member's
+email. An operator sees every member with all their enrolments (D49).
+
+Its facade is `LoyaltyEngine.Members`. It depends on `Ledger`, to open wallets,
+and on `Partners`, to name the partner; neither calls it back. The stores
+implement three ports, one per client (D46): `Members.Ports.MemberEnroller`,
+`Members.Ports.MemberDirectory`, and `Members.Ports.MemberCatalog`, all in
+`Members.Adapters.Ecto.MemberStore`, and `Members.Ports.EnrolmentNotifier`, in
+`Members.Adapters.Swoosh.EnrolmentMailer`.
+
+Every partner route acts for one partner: its user's, its API key's, or the
+one an operator names in `X-Partner-Id`; any other caller answers `403`
+`partner_user_required` (D72). The partner's public id reaches the facade as
+its first argument.
+
+```mermaid
+flowchart LR
+  Partner[Partner]
+  Operator[Operator]
+  Imports[Imports]
+  Identity[Identity]
+  Readers[Transactions API, Webhooks]
+
+  subgraph Members[Members]
+    MEM1([MEM-1 Enrol a customer])
+    MEM2([MEM-2 Rename a customer])
+    MEM3([MEM-3 List the partner's members])
+    MEM4([MEM-4 Fetch a partner's member])
+    MEM5([MEM-5 Browse every member])
+    MEM6([MEM-6 Count members and enrolments])
+    MEM7([MEM-7 Find the member of an email])
+  end
+
+  Partner --> MEM1 & MEM3 & MEM4 & MEM6
+  Operator --> MEM5 & MEM6
+  Imports --> MEM1 & MEM2 & MEM4
+  Readers --> MEM4
+  Identity --> MEM7
+```
+
+| Use case | Actor | Entry points | Facade |
+| --- | --- | --- | --- |
+| MEM-1 Enrol a customer | Partner, Imports | `POST /api/v1/members`, an import's customer | `enrol/3` |
+| MEM-2 Rename a customer | Imports | An import's known customer | `rename/2` |
+| MEM-3 List the partner's members | Partner | `GET /api/v1/members` | `list_members/2` |
+| MEM-4 Fetch a partner's member | Partner, Imports, Webhooks | `GET /api/v1/members/:id`, wallets, transactions, imports, webhooks | `fetch_member/2`, `fetch_member_by_reference/2`, `list_members_by_ids/2` |
+| MEM-5 Browse every member | Operator | `GET /api/v1/operator/members` | `list_all_members/2`, `fetch_any_member/1` |
+| MEM-6 Count members and enrolments | Partner, operator | Activity, partners, summary | `count_enrolments_by_partners/1`, `count_members/0` |
+| MEM-7 Find the member of an email | Identity | Sign-in links, sign-in, email verification | `fetch_member_by_email/1` |
+
+### MEM-1. Enrol a customer
+
+A partner enrols one of its customers, with its own reference, a name, and an
+email. The customer becomes a member of the platform, or is linked to the
+member who already has that email.
+
+- **Actor:** a partner, through its systems or its staff; Imports, for each
+  customer of a partner's file that the partner has not enrolled.
+- **Entry points:** `POST /api/v1/members`, in
+  `LoyaltyEngineApi.Members.Controller`; `Imports.UseCases.ApplyCustomer`,
+  without a notice; the fake members' seed, `Release.seed_members/2` and
+  `mix loyalty_engine.seed_members`, without a notice.
+- **Facade:** `Members.enrol/3`.
+- **Module:** `Members.UseCases.EnrolMember`.
+- **Preconditions:** the partner exists.
+
+```mermaid
+sequenceDiagram
+  participant C as Partner
+  participant A as API
+  participant M as Members
+  participant L as Ledger
+  participant DB as PostgreSQL
+  participant E as Mailer
+
+  C->>A: POST /api/v1/members
+  A->>M: enrol(partner_id, attrs)
+  M->>M: validate the enrolment
+  M->>DB: begin
+  M->>DB: insert the member, or nothing on its email
+  alt a new member
+    M->>L: open_wallet(member_id)
+    L->>DB: insert the wallet
+  end
+  M->>DB: insert the enrolment
+  A->>DB: insert the audit entry
+  M->>DB: commit
+  M-->>E: notice to the customer, after the commit
+  A-->>C: 201, the member and their wallets
+```
+
+**Main flow:**
+
+1. The API parses the members document: `customerReference`, `name`, and
+   `email`. A missing attribute is required in the next step.
+2. The use case finds the partner, for its name.
+3. `Members.Enrolment.enrolment_changeset/2` trims the three values and
+   validates them: all are required, the reference and the name have at most
+   100 code points, and the email has a basic `local@domain.tld` format.
+4. In one transaction, which joins the API's audit transaction:
+   1. it links the member whose email matches, without regard to case, or
+      creates one with that email;
+   2. for a new member, it opens their wallet through `Ledger.open_wallet/1`;
+   3. it stores the enrolment, with the partner's public id, the member, the
+      reference, and the name.
+5. The API records `member_enrolled` in the audit log, with the member and
+   the reference, in the same transaction (D57).
+6. After the outermost commit, the customer gets a plain-text email naming
+   the partner and the reference.
+7. The API answers `201`, with the member's path in `Location`, the
+   enrolment, and the member's wallets.
+
+**Alternative flows and errors:**
+
+- **Invalid values:** `{:error, {:invalid, errors}}`, one code per field:
+  `required`, `too_long`, or `invalid_format`. The API answers `422` with one
+  error per attribute.
+- **Reference taken:** the partner already uses the reference for another
+  customer: `customer_reference_taken`, `422` on `customerReference` with the
+  code `taken`.
+- **Already enrolled:** the partner already enrolled the member of that email:
+  `already_enrolled`, `422` on `email` with the code `taken`.
+- **An id from the client:** a document with an `id` answers `403`
+  `client_generated_id`; the server generates member ids.
+- **No partner:** `partner_not_found`; and a new member that already has a
+  wallet: `wallet_exists`. The API answers `500` to both, since its scope
+  always names an existing partner and a new member cannot have a wallet.
+- **A failed notice** is only logged: the enrolment stays.
+- **No notice** with `notify: false`, as imports and the seed pass.
+- **The same new email at once:** two enrolments of a new email link the same
+  member: the second insert waits on the unique email index, then reads the
+  first's member and opens no wallet.
+
+**Postconditions:**
+
+- The member exists with the email of their first enrolment, in the case it
+  was given; it never changes.
+- Every member has exactly one wallet, opened with them, without accounts until
+  their first movement.
+- The partner has one enrolment of the member, and its reference names only
+  that customer.
+- Nothing is stored if any step fails: no member, wallet, enrolment, audit
+  entry, or notice.
+
+**Tables and other contexts:**
+
+- **Tables:** `members.members`, `members.enrolments`, `ledger.wallets`, and
+  `audit.entries` from the API.
+- **Other contexts:** `Partners.fetch_partner/1` for the partner's name,
+  `Ledger.open_wallet/1` for the wallet, and the shared mailer for the notice.
+  The API reads the member's wallets with
+  `Ledger.list_wallets_by_members/2` for its answer.
+
+### MEM-2. Rename a customer
+
+A partner's file changes the name it gives a customer it already enrolled.
+
+- **Actor:** Imports, for a customer row whose reference the partner already
+  uses.
+- **Entry points:** `Imports.UseCases.ApplyCustomer`, after
+  `Members.fetch_member_by_reference/2` finds the enrolment (MEM-4).
+- **Facade:** `Members.rename/2`.
+- **Module:** `Members.UseCases.RenameMember`.
+- **Preconditions:** the caller holds the partner's enrolment; the use case
+  does not check the partner again. Imports applies a name only when the
+  row's email, if any, is the member's, without regard to case; otherwise the
+  row fails with `email_mismatch`, and a blank name changes nothing.
+
+**Main flow:**
+
+1. `Members.Enrolment.name_changeset/2` trims the name and validates it with
+   the rules of an enrolment: required, at most 100 code points (D68).
+2. The store updates the enrolment's name.
+
+**Alternative flows and errors:**
+
+- **Invalid name:** `{:error, {:invalid, errors}}`, with `required` or
+  `too_long`; the import's row fails with that code.
+
+**Postconditions:**
+
+- The enrolment has the new name; the reference, the member, and their email
+  do not change.
+
+**Tables and other contexts:**
+
+- **Tables:** `members.enrolments`.
+- **Other contexts:** none.
+
+- **Note.** No endpoint renames a customer: only a partner's file does.
+
+### MEM-3. List the partner's members
+
+A partner pages through the customers it enrolled.
+
+- **Actor:** a partner.
+- **Entry points:** `GET /api/v1/members`, with `page[number]` and
+  `page[size]`.
+- **Facade:** `Members.list_members/2`.
+- **Module:** `Members.UseCases.ListMembers`.
+- **Preconditions:** none.
+
+**Main flow:**
+
+1. `Infrastructure.Page.new/1` validates the page: a number from 1 and a size
+   from 1 to the configured maximum, 20 items by default (D18).
+2. The store reads a page of the partner's enrolments, each with its member,
+   in the order of enrolment, and counts them all.
+3. The API adds each member's wallets, with the partner's accounts, through
+   `Ledger.list_wallets_by_members/2`, in one lookup, and answers `200` with
+   the page, its total, and its links.
+
+**Alternative flows and errors:**
+
+- **Invalid page:** `invalid_page`, and the API answers `400`.
+- **A partner id that is not a UUID** has no members: an empty page.
+
+**Postconditions:**
+
+- Nothing changes.
+
+**Tables and other contexts:**
+
+- **Tables:** `members.enrolments`, `members.members`.
+- **Other contexts:** the API reads the wallets from `Ledger`.
+
+### MEM-4. Fetch a partner's member
+
+A partner, or a context acting for it, reads the customers it enrolled: one by
+the member's public id, one by its own reference, or several by public ids.
+
+- **Actor:** a partner; Imports, Webhooks, and the partner's transactions,
+  acting for a partner.
+- **Entry points:**
+  - `GET /api/v1/members/:id`, the member with their wallets and accounts;
+  - `GET /api/v1/members/:member_id/wallets`, which first checks that the
+    partner enrolled the member;
+  - `GET /api/v1/transactions`, which includes the members its transactions
+    lead to, as the partner enrolled them (D50);
+  - `Imports.UseCases.ApplyCustomer` and `Imports.UseCases.ApplyOperation`,
+    by the row's customer reference;
+  - `Webhooks.UseCases.RecordMovement`, for the customer of a movement's
+    event.
+- **Facade:** `Members.fetch_member/2`, `Members.fetch_member_by_reference/2`,
+  and `Members.list_members_by_ids/2`.
+- **Module:** `Members.UseCases.FetchMember`.
+- **Preconditions:** none.
+
+**Main flow:**
+
+1. The use case casts the partner's and the members' public ids; the
+   reference is trimmed.
+2. The store reads the partner's enrolment of each member, with the member.
+   Several are returned in the order of enrolment.
+
+**Alternative flows and errors:**
+
+- **Not enrolled:** a member the partner did not enrol, an unknown one, or an
+  id that is not a UUID is `{:error, :not_found}` when fetching one, and the
+  API answers `404`, as if the member did not exist (D46).
+- **Unknown reference:** `{:error, :not_found}`; Imports then enrols the
+  customer (MEM-1), or fails an operation's row.
+- **Several:** the members the partner did not enrol, and ids that are not
+  UUIDs, are left out; none at all is an empty list.
+
+**Postconditions:**
+
+- Nothing changes.
+
+**Tables and other contexts:**
+
+- **Tables:** `members.enrolments`, `members.members`.
+- **Other contexts:** the API reads the wallets from `Ledger`.
+
+### MEM-5. Browse every member
+
+An operator finds any member and sees all their enrolments, across partners.
+
+- **Actor:** an operator.
+- **Entry points:** `GET /api/v1/operator/members`, with `filter[email]`,
+  `filter[partner]`, `page[number]`, and `page[size]`, and
+  `GET /api/v1/operator/members/:id`, in
+  `LoyaltyEngineApi.Operator.Members.Controller`.
+- **Facade:** `Members.list_all_members/2` and `Members.fetch_any_member/1`.
+- **Module:** `Members.UseCases.BrowseMembers`.
+- **Preconditions:** the caller is an operator; any other user answers `403`
+  `operator_required`, and an API key never reaches these routes (D49).
+
+**Main flow:**
+
+1. The use case validates the page, as in MEM-3.
+2. The store reads a page of the members the filter keeps, in the order of
+   creation, each with all their enrolments in the order of enrolment, and
+   counts them:
+   - `filter[email]` keeps the members whose email contains the text, in any
+     case; `%`, `_`, and `\` match themselves (D54);
+   - `filter[partner]` keeps those the partner enrolled, each still with all
+     their enrolments.
+3. The API adds the partners' names, through `Partners.list_partners_by_ids/1`,
+   and the wallets with the accounts of every program, through
+   `Ledger.list_wallets_in_every_program/1`. The pagination links keep the
+   filters.
+4. Fetching one member reads them by public id, with all their enrolments.
+
+**Alternative flows and errors:**
+
+- **Invalid page:** `invalid_page`, `400`. An empty filter, or another
+  filter or parameter, answers `400` `bad_request` (D17).
+- **A partner that is not a UUID** keeps no member: an empty page, not an
+  error, as in the audit log (D57).
+- **Unknown member,** or an id that is not a UUID: `{:error, :not_found}`,
+  `404`.
+
+**Postconditions:**
+
+- Nothing changes.
+
+**Tables and other contexts:**
+
+- **Tables:** `members.members`, `members.enrolments`.
+- **Other contexts:** the API reads the partners' names from `Partners` and
+  the wallets from `Ledger`.
+
+- **Note.** Without an index for substrings, the email filter scans the
+  members; a trigram index can serve it when the platform grows (D54).
+- **Review.** The partner-scoped `LoyaltyEngineApi.Transactions.Controller`
+  also calls `Members.fetch_any_member/1`, the operator's view, to label the
+  audit entry of an earn, a redemption, or a reversal with the member's
+  email. It reads only that member, by the public id of the wallet the
+  movement touched, and the result goes only to the audit log, but it reads
+  outside the partner's scope: `Members.list_members_by_ids/2` would keep it
+  within, if the partner always enrolled the member of a wallet it moves.
+
+### MEM-6. Count members and enrolments
+
+The dashboards count the members of the platform and the customers of each
+partner.
+
+- **Actor:** a partner, for its own count; an operator, for every partner and
+  the platform.
+- **Entry points:**
+  - `GET /api/v1/activity`, the partner's `memberCount` (D50);
+  - `GET /api/v1/operator/partners` and `GET /api/v1/operator/partners/:id`,
+    each partner's `memberCount` (D49);
+  - `GET /api/v1/operator/summary`, the platform's number of members (D53).
+- **Facade:** `Members.count_enrolments_by_partners/1` and
+  `Members.count_members/0`.
+- **Module:** `Members.UseCases.BrowseMembers`.
+- **Preconditions:** none.
+
+**Main flow:**
+
+1. The store counts the enrolments of each given partner in one grouped
+   query, and the use case gives `0` to a partner without any.
+2. Or the store counts the members, each once, however many partners
+   enrolled them.
+
+**Alternative flows and errors:**
+
+- None: unknown partners count `0`.
+
+**Postconditions:**
+
+- Nothing changes.
+
+**Tables and other contexts:**
+
+- **Tables:** `members.enrolments`, `members.members`.
+- **Other contexts:** none.
+
+### MEM-7. Find the member of an email
+
+`Identity` finds the member of an email, so the person can sign in as that
+member (D67).
+
+- **Actor:** Identity, through the bridge
+  `Bridges.MemberIdentities`, which implements its port
+  `Identity.Ports.MemberLookup`: `Members` depends on `Identity` through
+  `Partners`, so `Identity` cannot call `Members` itself.
+- **Entry points:** `Identity.UseCases.RequestSignInLink`, for
+  `POST /api/v1/sign-in-links`, which registers a user for an email that has
+  a member but no user; `Identity.UseCases.LinkMember`, when signing in,
+  `POST /api/v1/sessions`, and when verifying an email,
+  `POST /api/v1/email-verifications`.
+- **Facade:** `Members.fetch_member_by_email/1`.
+- **Module:** `Members.UseCases.FindMemberByEmail`.
+- **Preconditions:** none.
+
+**Main flow:**
+
+1. The store reads the member whose email matches, without regard to case,
+   without their enrolments.
+2. The bridge gives `Identity` only the member's public id and email.
+
+**Alternative flows and errors:**
+
+- **No member:** `{:error, :not_found}`. The answer of the sign-in link and of
+  the verification does not reveal it (D67).
+
+**Postconditions:**
+
+- Nothing changes in `Members`; `Identity` may link the user to the member.
+
+**Tables and other contexts:**
+
+- **Tables:** `members.members`.
+- **Other contexts:** `Identity`, through the bridge; the partner's reference
+  and name stay private to the partner.
