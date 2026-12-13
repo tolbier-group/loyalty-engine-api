@@ -594,7 +594,7 @@ with a step for each improvement that the review finds.
 - [x] **11.19** Stop reading the body of a webhook delivery's answer at its
   first chunk, keeping only its status, so an endpoint that answers an
   endless body cannot exhaust the API's memory. Amend D62.
-- [ ] **11.20** Pin the API reference's Scalar script to an exact version with
+- [x] **11.20** Pin the API reference's Scalar script to an exact version with
   Subresource Integrity, and send a Content Security Policy on the docs pages,
   so a compromised package or CDN cannot act with a visitor's session.
 - [ ] **11.21** Fail the quality gate on a dependency with a known advisory,
