@@ -591,6 +591,18 @@ with a step for each improvement that the review finds.
   that `ClientAddress` trusts, through Fly.io's proxy with its echo app
   `debug.fly.dev`, and record the result and how the API keys' address
   ranges depend on it. Amend D47.
+- [ ] **11.19** Read at most a few kilobytes of the body of a webhook
+  delivery's answer, keeping only its status, so an endpoint that answers
+  gigabytes cannot exhaust the API's memory. Amend D62.
+- [ ] **11.20** Pin the API reference's Scalar script to an exact version with
+  Subresource Integrity, and send a Content Security Policy on the docs pages,
+  so a compromised package or CDN cannot act with a visitor's session.
+- [ ] **11.21** Fail the quality gate on a dependency with a known advisory,
+  filter secret parameters, such as tokens and keys, from the logs, and
+  document that the sign-in throttle counts on each machine. Amend D6 and D47.
+- [ ] **11.22** Write the README for readers of the portfolio: what the
+  platform does, what is worth a look, an architecture diagram, a short video
+  or GIF of the demo, and links to a few highlighted decisions.
 
 Acceptance: every improvement that the review accepted is delivered, and the
 documentation describes the result.
