@@ -132,6 +132,24 @@ the document with `print.css` and reports the pages; when a sheet outgrows
 its pages, tighten its rules in `print.css`. Lint the document with
 `npx --yes markdownlint-cli2 'docs/data-model/*.md'`.
 
+Since step 11.25 the test suite keeps the document and the diagram in step
+with the migrations. `DataModelDocumentTest` reads the database catalog of the
+contexts' schemas after the test migrations and fails, listing each
+difference, when:
+
+- a table is missing from the document, or the document describes one the
+  database lacks;
+- a column's type, nullability, or key differs from the document's, or is
+  missing on either side;
+- a table's indexes or rules, its check constraints and triggers, differ from
+  the document's;
+- the diagram has no box for a table, a box for no table, or a column that
+  differs in type, nullability, or the kind of its key.
+
+The diagram writes a type without its length, such as `varchar`, and a key
+only as `PK`, `UK`, `FK`, or `FK, UK`. The test does not read the print, so
+regenerate it whenever the document or the diagram changes.
+
 ## Configuration
 
 The local defaults need no setup. A variable replaces its default only when it
