@@ -619,14 +619,18 @@ with a step for each improvement that the review finds.
   database, and the draw.io diagram shows every table with its columns, so a
   migration that changes the model fails the checks until the document
   follows.
-- [ ] **11.26** Publish the printable use cases of the `Members` context
+- [x] **11.26** Publish the printable use cases of the `Members` context
   under `docs/use-cases/`, the first of a document by context: each use case
   with its actor, entry points, facade functions and use case module,
   preconditions, main and alternative flows, errors, postconditions, tables,
-  and effects on other contexts, with Mermaid diagrams, printed as one A4 PDF
-  like the data model; and check in the test suite that every module and
-  function it cites exists and that every public function of the facade
-  belongs to a use case.
+  and effects on other contexts, with a Mermaid diagram of the context and a
+  sequence diagram of each use case, in a document of its own,
+  `members_use_cases.md`, listed by an index that says how to read it, and
+  printed as an A4 PDF like the data model, each use case on two pages at
+  most, with its trigger, input, output,
+  and an example request; and check in the test suite that every
+  module and function it cites exists and that every public function of the
+  facade belongs to a use case.
 - [x] **11.27** Record the audit log from the use cases instead of the
   controllers, starting with `Members`: each facade function that changes
   state takes its actor, of one shared type, a user, an API key, or a system

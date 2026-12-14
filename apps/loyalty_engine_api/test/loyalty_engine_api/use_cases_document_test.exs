@@ -1,0 +1,154 @@
+defmodule LoyaltyEngineApi.UseCasesDocumentTest do
+  # The printable use cases, docs/use-cases/, follow the code: a module,
+  # function, or endpoint that is renamed or removed, or a facade function or
+  # use case module that is added, fails here until the document follows.
+  use ExUnit.Case, async: true
+
+  @moduletag :unit
+
+  alias LoyaltyEngineApi.UseCasesDocument
+
+  setup_all do
+    %{document: UseCasesDocument.read()}
+  end
+
+  test "[BE_11_26] names only modules and functions that exist", %{document: document} do
+    missing =
+      for reference <- UseCasesDocument.references(document),
+          not exists?(reference),
+          do: reference
+
+    assert missing == []
+  end
+
+  test "[BE_11_26] names only endpoints of the router", %{document: document} do
+    routes =
+      for route <- Phoenix.Router.routes(LoyaltyEngineApi.Router),
+          do: {route.verb |> to_string() |> String.upcase(), route.path}
+
+    assert UseCasesDocument.endpoints(document) -- routes == []
+  end
+
+  test "[BE_11_26] gives every function of each facade to a use case", %{document: document} do
+    documented =
+      for {:function, module, function, arity} <- UseCasesDocument.labelled(document, "Facade"),
+          do: {UseCasesDocument.resolve(module), function, arity}
+
+    undocumented =
+      for context <- UseCasesDocument.contexts(),
+          facade = Module.concat(LoyaltyEngine, context),
+          {function, arity} <- widest(facade.__info__(:functions)),
+          {facade, function, arity} not in documented,
+          do: {facade, function, arity}
+
+    assert documented != []
+    assert undocumented == []
+  end
+
+  test "[BE_11_26] makes every use case module of each context exactly one use case",
+       %{document: document} do
+    documented =
+      for {:module, module} <- UseCasesDocument.labelled(document, "Module"),
+          do: UseCasesDocument.resolve(module)
+
+    {:ok, modules} = :application.get_key(:loyalty_engine, :modules)
+
+    undocumented =
+      for context <- UseCasesDocument.contexts(),
+          prefix = "Elixir.LoyaltyEngine.#{context}.UseCases.",
+          module <- modules,
+          String.starts_with?(Atom.to_string(module), prefix),
+          module not in documented,
+          do: module
+
+    assert undocumented == []
+    assert documented -- Enum.uniq(documented) == []
+  end
+
+  test "[BE_11_26] names the ports each use case module calls, and the adapter functions",
+       %{document: document} do
+    wrong =
+      for %{modules: [module], ports: ports} <- UseCasesDocument.use_cases(document),
+          use_case = UseCasesDocument.resolve(module),
+          {port_name, function, arity, adapter_name} = call <- ports,
+          port = UseCasesDocument.resolve(port_name),
+          adapter = UseCasesDocument.resolve(adapter_name),
+          port == nil or {function, arity} not in callbacks(port) or
+            not calls?(use_case, function) or not implements?(adapter, port, function, arity),
+          do: {module, call}
+
+    assert wrong == []
+  end
+
+  test "[BE_11_26] gives every callback of each port to a use case, whose functions its table gives",
+       %{document: document} do
+    documented =
+      for %{ports: ports} <- UseCasesDocument.use_cases(document), call <- ports, do: call
+
+    callbacks =
+      for {port, function, arity, _adapter} <- documented,
+          uniq: true,
+          do: {UseCasesDocument.resolve(port), function, arity}
+
+    {:ok, modules} = :application.get_key(:loyalty_engine, :modules)
+
+    uncalled =
+      for context <- UseCasesDocument.contexts(),
+          prefix = "Elixir.LoyaltyEngine.#{context}.Ports.",
+          port <- modules,
+          String.starts_with?(Atom.to_string(port), prefix),
+          {function, arity} <- port.behaviour_info(:callbacks),
+          {port, function, arity} not in callbacks,
+          do: {port, function, arity}
+
+    assert documented != []
+    assert uncalled == []
+
+    rows =
+      for {module, call} <- UseCasesDocument.port_rows(document),
+          do: {UseCasesDocument.resolve(module), call}
+
+    listed =
+      for %{modules: [module], ports: ports} <- UseCasesDocument.use_cases(document),
+          call <- ports,
+          do: {UseCasesDocument.resolve(module), call}
+
+    assert Enum.sort(rows) == Enum.sort(listed)
+  end
+
+  defp exists?({:module, name}), do: UseCasesDocument.resolve(name) != nil
+
+  defp exists?({:function, name, function, arity}) do
+    module = UseCasesDocument.resolve(name)
+
+    module != nil and
+      (function_exported?(module, function, arity) or {function, arity} in callbacks(module))
+  end
+
+  defp callbacks(module) do
+    if function_exported?(module, :behaviour_info, 1),
+      do: module.behaviour_info(:callbacks),
+      else: []
+  end
+
+  # The use case calls the callback through the port's configured adapter, as
+  # `member_store().function(`; its source names it so.
+  defp calls?(use_case, function) do
+    source = use_case.module_info(:compile)[:source] |> to_string() |> File.read!()
+    String.contains?(source, ").#{function}(")
+  end
+
+  defp implements?(adapter, port, function, arity) do
+    behaviours =
+      adapter.module_info(:attributes) |> Keyword.get_values(:behaviour) |> List.flatten()
+
+    port in behaviours and function_exported?(adapter, function, arity)
+  end
+
+  # A function with default arguments is documented by its widest arity.
+  defp widest(functions) do
+    functions
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Enum.map(fn {function, arities} -> {function, Enum.max(arities)} end)
+  end
+end

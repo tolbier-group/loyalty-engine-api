@@ -150,6 +150,49 @@ The diagram writes a type without its length, such as `varchar`, and a key
 only as `PK`, `UK`, `FK`, or `FK, UK`. The test does not read the print, so
 regenerate it whenever the document or the diagram changes.
 
+## Printable use cases
+
+`docs/use-cases/` holds the printable use cases, since step 11.26: one
+document per context, `<context>_use_cases.md`, so far
+`members_use_cases.md`, with its A4 print, `<context>_use_cases.pdf`; the
+index, `use_cases.md`, which lists them and says how to read them; and the
+print's style, `print.css`. Each document describes the use cases of its
+context's facade: each with its actor, entry points, facade functions and use
+case module, flows, errors, postconditions, and tables. When a facade, a use
+case module, or an endpoint they cite changes, update the document and then
+regenerate the prints:
+
+```bash
+bin/use-cases-pdf
+```
+
+It renders the Mermaid diagrams to SVG with `@mermaid-js/mermaid-cli`, through
+`npx`, which uses the same Chrome instead of downloading one, then prints with
+`pandoc` and `google-chrome`, or `CHROME` set to another Chromium binary, and
+counts the pages with `pdfinfo`. Each print starts with the index's guide to
+reading it, and each use case starts a new page and takes two pages at most:
+check the print after a change, since no test reads it. A new context's
+document, named after it, gets its print and its checks without any other
+change.
+Lint the document with
+`npx --yes markdownlint-cli2 'docs/use-cases/*.md'`.
+
+`UseCasesDocumentTest` keeps the documents in step with the code. It reads
+every inline code outside the diagrams and fails, listing each difference,
+when:
+
+- a module, such as `Members.UseCases.EnrolMember`, or a function, such as
+  `Members.enrol/4`, does not exist; a module is written as is or without its
+  `LoyaltyEngine` or `LoyaltyEngineApi` prefix;
+- an endpoint, such as `GET /api/v1/members`, is not a route of the router;
+- a public function of a documented facade, the context a document's name
+  gives, is on no use case's `**Facade:**` item, by its widest arity;
+- a module of the context's `UseCases` namespace is on no use case's
+  `**Module:**` item.
+
+The test does not read the prints, so regenerate them whenever a document
+changes.
+
 ## Configuration
 
 The local defaults need no setup. A variable replaces its default only when it
