@@ -690,9 +690,11 @@ with a step for each improvement that the review finds.
   that are not use cases, and name the port callbacks that only the
   pipeline's producer and supervisor call, reading the pending rows and
   waking the pipeline, on the same kind of item.
-- [ ] **11.36** Publish the printable use cases of the `Audit` context,
+- [x] **11.36** Publish the printable use cases of the `Audit` context,
   `audit_use_cases.md`, in the same way: recording an action with the change
-  it describes, and listing the entries.
+  it describes, for the use cases of the other contexts, and listing the
+  entries for the operator, two use cases, with the table of the 20 actions
+  the log records and their subjects.
 - [ ] **11.37** Publish the printable use cases of the `Health` context,
   `health_use_cases.md`, in the same way: checking readiness. With it, every
   context has its printable use cases, and the index no longer says that
