@@ -29,41 +29,6 @@ defmodule LoyaltyEngineApi.UseCasesDocumentTest do
     assert UseCasesDocument.endpoints(document) -- routes == []
   end
 
-  test "[BE_11_26] makes every use case module of each context exactly one use case",
-       %{document: document} do
-    documented =
-      for {:module, module} <- UseCasesDocument.labelled(document, "Module"),
-          do: UseCasesDocument.resolve(module)
-
-    {:ok, modules} = :application.get_key(:loyalty_engine, :modules)
-
-    undocumented =
-      for context <- UseCasesDocument.contexts(),
-          prefix = "Elixir.LoyaltyEngine.#{context}.UseCases.",
-          module <- modules,
-          String.starts_with?(Atom.to_string(module), prefix),
-          module not in documented,
-          do: module
-
-    assert undocumented == []
-    assert documented -- Enum.uniq(documented) == []
-  end
-
-  test "[BE_11_26] names the ports each use case module calls, and the adapter functions",
-       %{document: document} do
-    wrong =
-      for %{modules: [module], ports: ports} <- UseCasesDocument.use_cases(document),
-          use_case = UseCasesDocument.resolve(module),
-          {port_name, function, arity, adapter_name} = call <- ports,
-          port = UseCasesDocument.resolve(port_name),
-          adapter = UseCasesDocument.resolve(adapter_name),
-          port == nil or {function, arity} not in callbacks(port) or
-            not calls?(use_case, function) or not implements?(adapter, port, function, arity),
-          do: {module, call}
-
-    assert wrong == []
-  end
-
   test "[BE_11_26] gives every callback of each port to a use case, whose functions its table gives",
        %{document: document} do
     documented =
@@ -118,6 +83,46 @@ defmodule LoyaltyEngineApi.UseCasesDocumentTest do
     assert undocumented == []
   end
 
+  test "[BE_11_33] makes every use case module of each context exactly one use case, or a helper",
+       %{document: document} do
+    documented =
+      for {:module, module} <- UseCasesDocument.labelled(document, "Module"),
+          do: UseCasesDocument.resolve(module)
+
+    helpers = helpers(document)
+    {:ok, modules} = :application.get_key(:loyalty_engine, :modules)
+
+    undocumented =
+      for context <- UseCasesDocument.contexts(),
+          prefix = "Elixir.LoyaltyEngine.#{context}.UseCases.",
+          module <- modules,
+          String.starts_with?(Atom.to_string(module), prefix),
+          module not in documented and module not in helpers,
+          do: module
+
+    assert undocumented == []
+    assert documented -- Enum.uniq(documented) == []
+    assert Enum.filter(documented, &(&1 in helpers)) == []
+  end
+
+  test "[BE_11_33] names the ports each use case module or its helpers call, and the adapter functions",
+       %{document: document} do
+    helpers = helpers(document)
+
+    wrong =
+      for %{modules: [module], ports: ports} <- UseCasesDocument.use_cases(document),
+          use_case = UseCasesDocument.resolve(module),
+          {port_name, function, arity, adapter_name} = call <- ports,
+          port = UseCasesDocument.resolve(port_name),
+          adapter = UseCasesDocument.resolve(adapter_name),
+          port == nil or {function, arity} not in callbacks(port) or
+            not calls?(use_case, helpers, function) or
+            not implements?(adapter, port, function, arity),
+          do: {module, call}
+
+    assert wrong == []
+  end
+
   defp exists?({:module, name}), do: UseCasesDocument.resolve(name) != nil
 
   defp exists?({:function, name, function, arity}) do
@@ -133,12 +138,30 @@ defmodule LoyaltyEngineApi.UseCasesDocumentTest do
       else: []
   end
 
-  # The use case calls the callback through the port's configured adapter, as
-  # `member_store().function(`; its source names it so.
-  defp calls?(use_case, function) do
-    source = use_case.module_info(:compile)[:source] |> to_string() |> File.read!()
-    String.contains?(source, ").#{function}(")
+  # The modules of the contexts' use cases that are helpers of them, on a
+  # `**Not a use case:**` item, such as `Movements.NotifiedMovement`.
+  defp helpers(document) do
+    for {:module, module} <- UseCasesDocument.labelled(document, "Not a use case"),
+        helper = UseCasesDocument.resolve(module),
+        helper != nil,
+        do: helper
   end
+
+  # The use case calls the callback through the port's configured adapter, as
+  # `member_store().function(`; its source, or that of a helper it names,
+  # names it so.
+  defp calls?(use_case, helpers, function) do
+    source = source(use_case)
+
+    used =
+      for helper <- helpers,
+          String.contains?(source, inspect(helper) |> String.split(".") |> List.last()),
+          do: source(helper)
+
+    Enum.any?([source | used], &String.contains?(&1, ").#{function}("))
+  end
+
+  defp source(module), do: module.module_info(:compile)[:source] |> to_string() |> File.read!()
 
   defp implements?(adapter, port, function, arity) do
     behaviours =

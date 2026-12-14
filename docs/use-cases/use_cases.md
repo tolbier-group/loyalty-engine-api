@@ -5,7 +5,7 @@ who calls it and through which endpoint or context, what each use case checks,
 changes, and answers. Each context has its own document,
 `<context>_use_cases.md`, and its A4 print, `<context>_use_cases.pdf`, which
 starts with this page's guide to reading it. So far they describe `Members`,
-`Partners`, and `Identity`; later steps add the other contexts.
+`Partners`, `Identity`, and `Ledger`; later steps add the other contexts.
 
 [The domain's use cases](../USE_CASES.md) follow the business across
 contexts, in the roadmap's order; these documents follow the code, context by
@@ -17,6 +17,7 @@ tables each use case touches.
 | `Members` | [Members use cases](members_use_cases.md) | [`members_use_cases.pdf`](members_use_cases.pdf) |
 | `Partners` | [Partners use cases](partners_use_cases.md) | [`partners_use_cases.pdf`](partners_use_cases.pdf) |
 | `Identity` | [Identity use cases](identity_use_cases.md) | [`identity_use_cases.pdf`](identity_use_cases.pdf) |
+| `Ledger` | [Ledger use cases](ledger_use_cases.md) | [`ledger_use_cases.pdf`](ledger_use_cases.pdf) |
 
 ## How to read it
 
@@ -45,9 +46,9 @@ a summary table. Each use case then has:
 
 Each use case is one use case module of the context, with every facade function
 that module serves; its print starts a new page and takes two pages at most. A
-facade function that serves no use case, such as a constant, is on a **Not a use
-case** item of the context, with the reason. The comments are of two kinds, as
-in the data model:
+facade function that serves no use case, such as a constant, and a module of the
+use cases that only helps them are on a **Not a use case** item of the context,
+with the reason. The comments are of two kinds, as in the data model:
 
 - **Review**: something that may cause problems and deserves a decision.
 - **Note**: a limitation or a detail worth knowing.

@@ -232,8 +232,7 @@ defmodule LoyaltyEngine.Ledger do
 
   @doc """
   Summarizes the partner's activity for its dashboard (D50): the net points
-  earned, redeemed, and outstanding of each program, and the 10 latest
-  transactions, newest first.
+  earned, redeemed, and outstanding of each program.
   """
   @spec summarize_activity(partner_id()) :: SummarizeActivity.summary()
   defdelegate summarize_activity(partner_id), to: SummarizeActivity, as: :call
