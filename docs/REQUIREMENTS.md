@@ -646,11 +646,11 @@ with a step for each improvement that the review finds.
   revoking, and archiving API keys, inviting and revoking operators,
   onboarding a partner, and inviting a user, and onboard from a release as
   the system actor `release`.
-- [ ] **11.30** Record the `Webhooks` and `Imports` actions from their use
-  cases, and each member that an import enrols or renames with the import's
-  actor, and remove `AuditTrail` from the API, so no controller records the
-  log. Replace D57 with a decision that records every change from its use
-  case.
+- [x] **11.30** Record the `Webhooks` and `Imports` actions and the sign-in
+  with a demo link from their use cases, and each member that an import
+  enrols or renames with the import's actor, and remove `AuditTrail` from the
+  API, so no controller records the log. Replace D57 with a decision that
+  records every change from its use case (D74).
 
 Acceptance: every improvement that the review accepted is delivered, and the
 documentation describes the result.

@@ -2802,7 +2802,9 @@ without adding meaning.
 
 **Status.** Accepted in step 7.21. Amended in step 11.27: the use cases
 record the log, starting with `Members`, in step 11.28 `Ledger`, and in step
-11.29 `Identity` and `Partners`.
+11.29 `Identity` and `Partners`. Replaced in step 11.30 by D74 for who
+records the log; the audit context, its entries, the append-only store, and
+reading the log still apply.
 
 **Context.** Since step 7.17 an operator acts for any partner, and nothing
 recorded who did what across the platform. Transactions and API keys record
@@ -2971,7 +2973,10 @@ which program, and a key's name or a member's email may later change.
   reversed transaction of a reversal, which `Ledger` describes since step
   11.28 (D57); an enrolment's member and customer reference; an API key's or
   personal token's name; an onboarding's partner, program, and currency,
-  which `Identity` and `Partners` describe since step 11.29.
+  which `Identity` and `Partners` describe since step 11.29. Since step
+  11.30 every use case describes its own result (D74): an endpoint's URL,
+  and whether it is enabled, a redelivered event's id, and an import's
+  number of rows too.
 - The API renders the details in camelCase as the `details` attribute of
   `auditEntries`.
 
@@ -3868,3 +3873,63 @@ failures reach someone.
   new numbers.
 - The end-to-end tests that the verification guidance left optional belong to
   the web client's section 13.
+
+## D74. Record every change in the audit log from its use case
+
+**Status.** Accepted in step 11.30. It replaces D57 for who records the log,
+and gathers its amendments of steps 11.27 to 11.29; D57 still holds for the
+audit context, its entries, the append-only store, and reading the log.
+
+**Context.** D57 recorded the log from the controllers, through
+`AuditTrail`, so a change made from an import, a job, a task, or the console
+was not recorded, each new endpoint had to remember to record, and the
+controllers knew what each entry keeps. Steps 11.27 to 11.29 moved the
+recording of `Members`, `Ledger`, `Identity`, and `Partners` into their use
+cases, and the review of section 11 asked for every change to be recorded
+that way.
+
+**Decision.**
+
+- **Every use case that changes state records it.** Its `call` runs the
+  whole use case, its checks and reads too, inside `Audit.record_with(action,
+  actor, change, &entry/1)`, so the change and its entry commit together or
+  not at all, whatever calls it. `entry/1` takes the partner, the subject,
+  and the details from the result (D58), or answers `:unchanged`, which
+  records nothing.
+- **The facade takes the actor.** Each facade function that changes state
+  takes an `Audit.Actor`: a user or an API key, which `Auth` assigns in the
+  API and an import keeps from its upload, or a system actor that
+  `Audit.Actor` declares for one job or task, `seed` and `release` so far.
+  Only `Identity.sign_in/1` takes none: a sign-in with a demo link, the only
+  one recorded, acts as the operator it signs in.
+- **No controller records.** `AuditTrail` is gone. `ChangesByActorTest`
+  lists the facade functions that change state and checks that each takes
+  the actor, and fails when a module outside a `use_cases` directory calls
+  `Audit.record_with/4`.
+- **Only changes.** A rejected change records nothing: the log keeps changes
+  that happened, not attempts, which belong to the logs.
+- **Nothing irreversible inside.** Emails, HTTP calls, and webhooks wait for
+  the outermost commit, through `Transaction.after_commit/1` or a job, so a
+  change that rolls back sends nothing.
+- **The last contexts.** `Webhooks` records setting the endpoint, rotating
+  its secret, and redelivering an event, for the endpoint's or the event's
+  partner, each time; `Imports` records accepting a file, with its number of
+  rows, while the members it enrols or renames and its operations are
+  recorded through `Members` and `Ledger` as the actor of its upload, since
+  steps 11.27 and 11.28; and `Identity` records each sign-in with a demo
+  link, which the sessions controller recorded.
+
+**Reason.** The use case is the one place every caller goes through and the
+one that knows what its change did, so the log is complete whatever makes
+the change, and what an entry keeps lives with the change. Recording inside
+each store would be atomic too, but would split one use case's entry across
+its stores.
+
+**Consequences.**
+
+- Each function that changes state has an actor argument, and each context
+  that records depends on `Audit`, which depends on none of them.
+- The change's transaction holds its row locks for one more insert.
+- A test that changes state through a facade records an entry, so it stubs
+  the audit ports, through `DataCase.stub_audit_log/0` or the
+  `EntryRecorder` double, and accepting a file needs the database.

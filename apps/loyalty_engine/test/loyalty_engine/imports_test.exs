@@ -1,15 +1,23 @@
 defmodule LoyaltyEngine.ImportsTest do
-  use ExUnit.Case, async: true
+  # Accepting a file records it in the audit log, in a transaction.
+  use LoyaltyEngine.DataCase, async: true
 
-  @moduletag :unit
+  @moduletag :integration
 
   import Mox
 
+  alias LoyaltyEngine.Audit.Entry
+  alias LoyaltyEngine.Audit.EntryRecorderMock
   alias LoyaltyEngine.Imports
   alias LoyaltyEngine.Imports.Import
   alias LoyaltyEngine.Imports.ImportRecorderMock
 
   setup :verify_on_exit!
+
+  setup do
+    stub(EntryRecorderMock, :insert_entry, fn _entry -> :ok end)
+    :ok
+  end
 
   @partner "00000000-0000-4000-8000-000000000001"
   @user {:user, "4c2a1f1e-3b5d-4e6f-8a9b-0c1d2e3f4a5b", "ada@example.com"}
@@ -229,5 +237,39 @@ defmodule LoyaltyEngine.ImportsTest do
       assert read_in_little_memory(@customer <> "\n" <> line) ==
                {:error, {:invalid_line, 2, :line_too_long}}
     end
+  end
+
+  test "[BE_11_30] records the import that the actor uploads in the audit log, with its rows" do
+    id = "6b1f2e3d-4c5a-4b6c-8d7e-9f0a1b2c3d4e"
+
+    expect(ImportRecorderMock, :insert_import, fn import, _rows ->
+      {:ok, %{import | public_id: id}}
+    end)
+
+    expect(EntryRecorderMock, :insert_entry, fn %Entry{} = entry ->
+      assert %Entry{
+               action: :import_created,
+               actor_type: :user,
+               actor_label: "ada@example.com",
+               partner_id: @partner,
+               subject_type: :import,
+               subject_id: ^id,
+               details: %{total_rows: 2}
+             } = entry
+
+      :ok
+    end)
+
+    assert {:ok, %Import{public_id: ^id}} = accept([@customer, @operation])
+  end
+
+  test "[BE_11_30] a rejected file records nothing, and a failed entry fails the acceptance" do
+    expect(EntryRecorderMock, :insert_entry, 0, fn _entry -> :ok end)
+    assert accept("") == {:error, :empty_file}
+
+    expect(ImportRecorderMock, :insert_import, fn import, _rows -> {:ok, import} end)
+    expect(EntryRecorderMock, :insert_entry, fn _entry -> raise "the log is unavailable" end)
+
+    assert_raise RuntimeError, "the log is unavailable", fn -> accept(@customer) end
   end
 end

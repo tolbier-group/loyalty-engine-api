@@ -5,8 +5,10 @@ defmodule LoyaltyEngine.WebhooksTest do
   @moduletag :integration
 
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
+  import LoyaltyEngine.TestActors, only: [test_actor: 0]
 
   alias LoyaltyEngine.Audit.Adapters.Ecto.EntryStore
+  alias LoyaltyEngine.Audit.Entry
   alias LoyaltyEngine.Bridges.LedgerMembers
   alias LoyaltyEngine.Bridges.MovementWebhooks
   alias LoyaltyEngine.Bridges.PartnerWebhooks
@@ -85,7 +87,7 @@ defmodule LoyaltyEngine.WebhooksTest do
   end
 
   defp with_endpoint(%{partner: partner}) do
-    {:ok, endpoint} = Webhooks.put_endpoint(partner, %{url: @url})
+    {:ok, endpoint} = Webhooks.put_endpoint(partner, %{url: @url}, test_actor())
     %{endpoint: endpoint}
   end
 
@@ -394,17 +396,18 @@ defmodule LoyaltyEngine.WebhooksTest do
     end
 
     test "[BE_8_3] redelivers only a failed event, with a new job for the same event", ctx do
-      assert Webhooks.redeliver_event(ctx.partner, ctx.first.public_id) == {:error, :not_failed}
+      assert Webhooks.redeliver_event(ctx.partner, ctx.first.public_id, test_actor()) ==
+               {:error, :not_failed}
 
       Repo.update_all(from(e in Event, where: e.id == ^ctx.first.id), set: [status: :failed])
 
       assert {:ok, %Event{status: :pending}} =
-               Webhooks.redeliver_event(ctx.partner, ctx.first.public_id)
+               Webhooks.redeliver_event(ctx.partner, ctx.first.public_id, test_actor())
 
       assert Repo.reload!(ctx.first).status == :pending
       assert length(all_enqueued(worker: DeliveryWorker, args: %{event_id: ctx.first.id})) == 2
 
-      assert Webhooks.redeliver_event(Ecto.UUID.generate(), ctx.first.public_id) ==
+      assert Webhooks.redeliver_event(Ecto.UUID.generate(), ctx.first.public_id, test_actor()) ==
                {:error, :not_found}
     end
   end
@@ -476,7 +479,7 @@ defmodule LoyaltyEngine.WebhooksTest do
         Plug.Conn.send_resp(conn, 204, "")
       end)
 
-      {:ok, _event} = Webhooks.redeliver_event(ctx.partner, id)
+      {:ok, _event} = Webhooks.redeliver_event(ctx.partner, id, test_actor())
       assert %{success: 1} = drain()
 
       assert_received {:delivered, [^id]}
@@ -529,20 +532,22 @@ defmodule LoyaltyEngine.WebhooksTest do
   describe "the demo receiver" do
     test "[BE_8_5] switches between the demo receiver and the partner's URL, keeping the secret",
          %{partner: partner} do
-      {:ok, own} = Webhooks.put_endpoint(partner, %{url: @url})
+      {:ok, own} = Webhooks.put_endpoint(partner, %{url: @url}, test_actor())
       refute Webhooks.demo_receiver?(own)
 
-      {:ok, demo} = Webhooks.put_endpoint(partner, %{demo_receiver: true})
+      {:ok, demo} = Webhooks.put_endpoint(partner, %{demo_receiver: true}, test_actor())
       assert Webhooks.demo_receiver?(demo)
       assert demo.secret == own.secret
 
-      {:ok, back} = Webhooks.put_endpoint(partner, %{demo_receiver: false, url: @url})
+      {:ok, back} =
+        Webhooks.put_endpoint(partner, %{demo_receiver: false, url: @url}, test_actor())
+
       assert back.url == @url
     end
 
     test "[BE_8_5] rotates the secret, of the demo receiver's endpoint too", %{partner: partner} do
-      {:ok, first} = Webhooks.rotate_secret(partner)
-      {:ok, rotated} = Webhooks.rotate_secret(partner)
+      {:ok, first} = Webhooks.rotate_secret(partner, test_actor())
+      {:ok, rotated} = Webhooks.rotate_secret(partner, test_actor())
 
       assert "whsec_" <> _key = rotated.secret
       assert rotated.secret != first.secret
@@ -555,12 +560,16 @@ defmodule LoyaltyEngine.WebhooksTest do
       partner: partner
     } do
       assert {:ok, endpoint} =
-               Webhooks.put_endpoint(partner, %{url: "http://localhost:4000/hooks"})
+               Webhooks.put_endpoint(partner, %{url: "http://localhost:4000/hooks"}, test_actor())
 
       assert endpoint.url == "http://localhost:4000/hooks"
 
       assert {:error, {:invalid, %{url: :invalid_format}}} =
-               Webhooks.put_endpoint(partner, %{url: "http://localhost.evil.example/x"})
+               Webhooks.put_endpoint(
+                 partner,
+                 %{url: "http://localhost.evil.example/x"},
+                 test_actor()
+               )
     end
 
     test "[BE_8_7] a registered partner has its endpoint at the demo receiver, which no read creates",
@@ -595,7 +604,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       assert [%Event{}] = events()
 
       {:ok, _endpoint} =
-        Webhooks.put_endpoint(ctx.partner, %{enabled: false, demo_receiver: true})
+        Webhooks.put_endpoint(ctx.partner, %{enabled: false, demo_receiver: true}, test_actor())
 
       {:ok, _transaction} = earn(ctx, "order-2")
 
@@ -607,7 +616,7 @@ defmodule LoyaltyEngine.WebhooksTest do
       {:ok, created} = Webhooks.fetch_endpoint(partner)
 
       {:ok, updated} =
-        Webhooks.put_endpoint(partner, %{url: @url <> "/v2", enabled: false})
+        Webhooks.put_endpoint(partner, %{url: @url <> "/v2", enabled: false}, test_actor())
 
       assert "whsec_" <> _key = created.secret
       assert %Endpoint{url: @url <> "/v2", enabled: false} = updated
@@ -628,22 +637,29 @@ defmodule LoyaltyEngine.WebhooksTest do
     test "[BE_8_11] accepts only an https URL, for a known partner's endpoint, by field error code",
          %{partner: partner} do
       assert {:error, {:invalid, %{url: :invalid_format}}} =
-               Webhooks.put_endpoint(partner, %{url: "http://partner.example.com"})
+               Webhooks.put_endpoint(partner, %{url: "http://partner.example.com"}, test_actor())
 
-      assert {:error, {:invalid, %{url: :required}}} = Webhooks.put_endpoint(partner, %{url: ""})
+      assert {:error, {:invalid, %{url: :required}}} =
+               Webhooks.put_endpoint(partner, %{url: ""}, test_actor())
 
       assert {:error, {:invalid, %{url: :too_long}}} =
-               Webhooks.put_endpoint(partner, %{url: @url <> String.duplicate("x", 2048)})
+               Webhooks.put_endpoint(
+                 partner,
+                 %{url: @url <> String.duplicate("x", 2048)},
+                 test_actor()
+               )
 
       assert {:error, {:invalid, %{enabled: :invalid_format}}} =
-               Webhooks.put_endpoint(partner, %{url: @url, enabled: "maybe"})
-
-      assert {:error, :partner_not_found} = Webhooks.put_endpoint("42", %{url: @url})
+               Webhooks.put_endpoint(partner, %{url: @url, enabled: "maybe"}, test_actor())
 
       assert {:error, :partner_not_found} =
-               Webhooks.put_endpoint(Ecto.UUID.generate(), %{url: @url})
+               Webhooks.put_endpoint("42", %{url: @url}, test_actor())
 
-      assert {:ok, %Endpoint{url: @url}} = Webhooks.put_endpoint(partner, %{url: @url})
+      assert {:error, :partner_not_found} =
+               Webhooks.put_endpoint(Ecto.UUID.generate(), %{url: @url}, test_actor())
+
+      assert {:ok, %Endpoint{url: @url}} =
+               Webhooks.put_endpoint(partner, %{url: @url}, test_actor())
     end
 
     test "[BE_8_25] sets the share of deliveries the demo receiver fails, from 0 to 100",
@@ -651,24 +667,34 @@ defmodule LoyaltyEngine.WebhooksTest do
       demo_url = Webhooks.demo_receiver_url(partner)
 
       {:ok, failing} =
-        Webhooks.put_endpoint(partner, %{demo_receiver: true, demo_failure_rate: 30})
+        Webhooks.put_endpoint(
+          partner,
+          %{demo_receiver: true, demo_failure_rate: 30},
+          test_actor()
+        )
 
       assert failing.url == demo_url <> "?fail=503&rate=30"
       assert Webhooks.demo_receiver?(failing)
       assert Webhooks.demo_failure_rate(failing) == 30
 
       {:ok, accepting} =
-        Webhooks.put_endpoint(partner, %{demo_receiver: true, demo_failure_rate: 0})
+        Webhooks.put_endpoint(partner, %{demo_receiver: true, demo_failure_rate: 0}, test_actor())
 
       assert accepting.url == demo_url
       assert Webhooks.demo_failure_rate(accepting) == 0
 
       for rate <- [-1, 101, 2.5, "30"] do
         assert {:error, {:invalid, %{demo_failure_rate: :invalid_format}}} =
-                 Webhooks.put_endpoint(partner, %{demo_receiver: true, demo_failure_rate: rate})
+                 Webhooks.put_endpoint(
+                   partner,
+                   %{demo_receiver: true, demo_failure_rate: rate},
+                   test_actor()
+                 )
       end
 
-      {:ok, own} = Webhooks.put_endpoint(partner, %{url: @url, demo_failure_rate: 30})
+      {:ok, own} =
+        Webhooks.put_endpoint(partner, %{url: @url, demo_failure_rate: 30}, test_actor())
+
       assert own.url == @url
       assert Webhooks.demo_failure_rate(own) == 0
     end
@@ -688,13 +714,14 @@ defmodule LoyaltyEngine.WebhooksTest do
             "https://mixed.example/hooks"
           ] do
         assert {:error, {:invalid, %{url: :invalid_format}}} =
-                 Webhooks.put_endpoint(partner, %{url: url}),
+                 Webhooks.put_endpoint(partner, %{url: url}, test_actor()),
                url
       end
 
       # A name that does not resolve yet, which each delivery checks again.
       for url <- ["https://unknown.example/hooks", "https://93.184.215.14/hooks", @url] do
-        assert {:ok, %Endpoint{url: ^url}} = Webhooks.put_endpoint(partner, %{url: url})
+        assert {:ok, %Endpoint{url: ^url}} =
+                 Webhooks.put_endpoint(partner, %{url: url}, test_actor())
       end
     end
   end
@@ -740,7 +767,9 @@ defmodule LoyaltyEngine.WebhooksTest do
     end
 
     test "[BE_10_6] records nothing for a disabled endpoint", %{partner: partner} do
-      {:ok, _endpoint} = Webhooks.put_endpoint(partner, %{url: @url, enabled: false})
+      {:ok, _endpoint} =
+        Webhooks.put_endpoint(partner, %{url: @url, enabled: false}, test_actor())
+
       assert :ok = Webhooks.record_import(completed_import(partner))
       assert events() == []
     end
@@ -752,6 +781,74 @@ defmodule LoyaltyEngine.WebhooksTest do
         assert SqlConstraints.error_code("UPDATE webhooks.events SET #{change}", []) ==
                  :check_violation
       end
+    end
+  end
+
+  describe "the audit log" do
+    setup :with_endpoint
+
+    # The webhook entries of the partner, oldest first, without their ids.
+    defp webhook_entries(partner) do
+      from(e in Entry,
+        where: e.partner_id == ^partner and like(type(e.action, :string), "webhook_%"),
+        order_by: e.id,
+        select: {e.action, e.actor_label, e.subject_type, e.details}
+      )
+      |> Repo.all()
+    end
+
+    test "[BE_11_30] records setting the endpoint and rotating its secret as the actor, each time",
+         %{partner: partner} do
+      {:ok, _endpoint} =
+        Webhooks.put_endpoint(partner, %{url: @url, enabled: false}, test_actor())
+
+      {:ok, _endpoint} = Webhooks.rotate_secret(partner, test_actor())
+      {:ok, _endpoint} = Webhooks.rotate_secret(partner, test_actor())
+      {_type, _id, label} = test_actor()
+
+      assert webhook_entries(partner) == [
+               {:webhook_endpoint_set, label, :webhook_endpoint,
+                %{"url" => @url, "enabled" => true}},
+               {:webhook_endpoint_set, label, :webhook_endpoint,
+                %{"url" => @url, "enabled" => false}},
+               {:webhook_secret_rotated, label, :webhook_endpoint, %{"url" => @url}},
+               {:webhook_secret_rotated, label, :webhook_endpoint, %{"url" => @url}}
+             ]
+    end
+
+    test "[BE_11_30] records each redelivery of a failed event, with its id", ctx do
+      {:ok, _transaction} = earn(ctx)
+      [event] = events()
+      Repo.update_all(from(e in Event, where: e.id == ^event.id), set: [status: :failed])
+      {:ok, _event} = Webhooks.redeliver_event(ctx.partner, event.public_id, test_actor())
+      Repo.update_all(from(e in Event, where: e.id == ^event.id), set: [status: :failed])
+      {:ok, _event} = Webhooks.redeliver_event(ctx.partner, event.public_id, test_actor())
+      {_type, _id, label} = test_actor()
+
+      redelivered =
+        {:webhook_event_redelivered, label, :webhook_event, %{"event_id" => event.public_id}}
+
+      assert Enum.drop(webhook_entries(ctx.partner), 1) == [redelivered, redelivered]
+    end
+
+    test "[BE_11_30] a rejected change records nothing", ctx do
+      {:ok, _transaction} = earn(ctx)
+      [event] = events()
+      before = webhook_entries(ctx.partner)
+
+      assert {:error, {:invalid, _errors}} =
+               Webhooks.put_endpoint(
+                 ctx.partner,
+                 %{url: "http://partner.example.com"},
+                 test_actor()
+               )
+
+      assert {:error, :partner_not_found} = Webhooks.rotate_secret("42", test_actor())
+
+      assert Webhooks.redeliver_event(ctx.partner, event.public_id, test_actor()) ==
+               {:error, :not_failed}
+
+      assert webhook_entries(ctx.partner) == before
     end
   end
 end

@@ -11,7 +11,6 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.Controller do
 
   alias LoyaltyEngine.Identity
   alias LoyaltyEngine.Webhooks
-  alias LoyaltyEngineApi.AuditTrail
   alias LoyaltyEngineApi.JsonApi.Document
   alias LoyaltyEngineApi.JsonApi.Error
   alias LoyaltyEngineApi.JsonApi.OpenApiSchema
@@ -85,15 +84,7 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.Controller do
     with :ok <- Query.none(conn.query_params),
          :ok <- allowed(conn),
          {:ok, attributes} <- Document.attributes(params, "webhookEndpoints"),
-         {:ok, endpoint} <-
-           AuditTrail.record_with(
-             conn,
-             :webhook_endpoint_set,
-             fn -> put_endpoint(conn.assigns.partner_id, attributes) end,
-             fn endpoint ->
-               {change(:webhook_endpoint), %{url: endpoint.url, enabled: endpoint.enabled}}
-             end
-           ) do
+         {:ok, endpoint} <- put_endpoint(conn, attributes) do
       Response.send_document(conn, 200, JSON.show(endpoint))
     else
       error -> send_error(conn, error)
@@ -104,13 +95,7 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.Controller do
   def rotate_secret(conn, _params) do
     with :ok <- Query.none(conn.query_params),
          :ok <- allowed(conn),
-         {:ok, endpoint} <-
-           AuditTrail.record_with(
-             conn,
-             :webhook_secret_rotated,
-             fn -> Webhooks.rotate_secret(conn.assigns.partner_id) end,
-             fn endpoint -> {change(:webhook_endpoint), %{url: endpoint.url}} end
-           ) do
+         {:ok, endpoint} <- Webhooks.rotate_secret(conn.assigns.partner_id, conn.assigns.actor) do
       Response.send_document(conn, 200, JSON.with_secret(endpoint))
     else
       error -> send_error(conn, error)
@@ -123,14 +108,14 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.Controller do
       else: {:error, :not_allowed}
   end
 
-  defp put_endpoint(partner_id, attributes) do
+  defp put_endpoint(conn, attributes) do
     attrs =
       for {key, value} <- attributes,
           key in ["url", "enabled", "demoReceiver", "demoFailureRate"],
           into: %{},
           do: {attribute(key), value}
 
-    Webhooks.put_endpoint(partner_id, attrs)
+    Webhooks.put_endpoint(conn.assigns.partner_id, attrs, conn.assigns.actor)
   end
 
   defp attribute("url"), do: :url
@@ -139,7 +124,6 @@ defmodule LoyaltyEngineApi.WebhookEndpoint.Controller do
   defp attribute("demoFailureRate"), do: :demo_failure_rate
 
   # A partner changes its one endpoint again and again, each time recorded.
-  defp change(type), do: {type, :each_time}
 
   defp send_error(conn, {:error, {:invalid, errors}}) do
     errors =

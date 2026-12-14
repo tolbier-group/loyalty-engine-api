@@ -9,7 +9,6 @@ defmodule LoyaltyEngineApi.WebhookEvents.Controller do
   use OpenApiSpex.ControllerSpecs
 
   alias LoyaltyEngine.Webhooks
-  alias LoyaltyEngineApi.AuditTrail
   alias LoyaltyEngineApi.JsonApi.Error
   alias LoyaltyEngineApi.JsonApi.OpenApiSchema
   alias LoyaltyEngineApi.JsonApi.Query
@@ -88,13 +87,7 @@ defmodule LoyaltyEngineApi.WebhookEvents.Controller do
   def redeliver(conn, %{"id" => id}) do
     with :ok <- Query.none(conn.query_params),
          {:ok, event} <-
-           AuditTrail.record_with(
-             conn,
-             :webhook_event_redelivered,
-             fn -> Webhooks.redeliver_event(conn.assigns.partner_id, id) end,
-             # An event may fail and be redelivered again, each time recorded.
-             &{{:webhook_event, :each_time}, %{event_id: &1.public_id}}
-           ) do
+           Webhooks.redeliver_event(conn.assigns.partner_id, id, conn.assigns.actor) do
       Response.send_document(conn, 202, JSON.summary(event))
     else
       error -> send_error(conn, error)

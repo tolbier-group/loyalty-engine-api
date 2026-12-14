@@ -38,7 +38,8 @@ defmodule LoyaltyEngine.Imports do
 
   @doc """
   Accepts the rows of a partner's file, as `read_file/1` gives them, uploaded
-  by the actor, as an import with its rows pending.
+  by the actor, as an import with its rows pending, and records the actor's
+  `import_created`.
   """
   @spec accept_file(Ecto.UUID.t(), [ImportFile.row()], Actor.identified()) :: {:ok, Import.t()}
   defdelegate accept_file(partner_id, rows, actor), to: AcceptFile, as: :call

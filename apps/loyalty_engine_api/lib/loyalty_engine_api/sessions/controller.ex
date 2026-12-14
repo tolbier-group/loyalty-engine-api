@@ -9,7 +9,6 @@ defmodule LoyaltyEngineApi.Sessions.Controller do
   use LoyaltyEngineApi, :controller
   use OpenApiSpex.ControllerSpecs
 
-  alias LoyaltyEngine.Audit
   alias LoyaltyEngine.Identity
   alias LoyaltyEngineApi.Auth
   alias LoyaltyEngineApi.JsonApi.Document
@@ -85,9 +84,8 @@ defmodule LoyaltyEngineApi.Sessions.Controller do
   def create(conn, params) do
     with :ok <- Query.none(conn.query_params),
          {:ok, attributes} <- Document.attributes(params, "sessions"),
-         {:ok, %{user: user, session_token: session, via: via}} <-
-           Identity.sign_in(attributes["token"]),
-         :ok <- record_demo_sign_in(user, via) do
+         {:ok, %{user: user, session_token: session}} <-
+           Identity.sign_in(attributes["token"]) do
       conn
       |> put_resp_header("cache-control", "no-store")
       |> Auth.put_session_cookie(session)
@@ -96,22 +94,6 @@ defmodule LoyaltyEngineApi.Sessions.Controller do
       error -> send_error(conn, error)
     end
   end
-
-  # Each sign-in with a permanent demo link is audited, since anyone who holds
-  # the link signs in as its operator (D65).
-  defp record_demo_sign_in(user, :demo_link) do
-    {:ok, :ok} =
-      Audit.record_with(
-        :signed_in_with_demo_link,
-        {:user, user.public_id, user.email},
-        fn -> {:ok, :ok} end,
-        fn :ok -> {nil, {:user, :each_time}, %{email: user.email}} end
-      )
-
-    :ok
-  end
-
-  defp record_demo_sign_in(_user, _via), do: :ok
 
   @spec delete(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def delete(conn, _params) do
