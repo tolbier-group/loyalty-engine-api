@@ -16,10 +16,10 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   checks at commit that the entries sum to zero. Every operation acts for one
   partner and reaches only the programs whose `partner_id` is its public id:
   a transaction belongs to the program of its entries, since a movement and
-  its reversal stay in one program (D45). Every transaction it returns, except
-  from a movement with `load: false`, has the reversed transaction and its
-  entries loaded, each entry with its account, and each account with its
-  program and wallet, so its balance is the current one. The reconciliation reads
+  its reversal stay in one program (D45). Every transaction it returns has the
+  reversed transaction and its entries loaded, each entry with its account,
+  and each account with its program and wallet, so its balance is the current
+  one. The reconciliation reads
   the whole ledger and changes nothing (D34). A partner's activity sums its
   system and member accounts per program with one aggregate query (D50).
   """
@@ -48,16 +48,16 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
   alias LoyaltyEngine.Ledger.Wallet
 
   @impl true
-  @spec earn(Ecto.UUID.t(), MovementRequest.t(), [PointsMover.opt()]) ::
+  @spec earn(Ecto.UUID.t(), MovementRequest.t()) ::
           {:ok, Transaction.t()} | {:error, PointsMover.earn_error()}
-  def earn(partner_id, %MovementRequest{type: :earn} = request, opts \\ []),
-    do: move(partner_id, request, :issuance, opts)
+  def earn(partner_id, %MovementRequest{type: :earn} = request),
+    do: move(partner_id, request, :issuance)
 
   @impl true
-  @spec redeem(Ecto.UUID.t(), MovementRequest.t(), [PointsMover.opt()]) ::
+  @spec redeem(Ecto.UUID.t(), MovementRequest.t()) ::
           {:ok, Transaction.t()} | {:error, PointsMover.redeem_error()}
-  def redeem(partner_id, %MovementRequest{type: :redeem} = request, opts \\ []),
-    do: move(partner_id, request, :redemption, opts)
+  def redeem(partner_id, %MovementRequest{type: :redeem} = request),
+    do: move(partner_id, request, :redemption)
 
   @impl true
   @spec reverse(Ecto.UUID.t(), ReversalRequest.t()) ::
@@ -231,29 +231,21 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore do
 
   # `DoubleEntry` decides the entries and balance changes; the store finds
   # the accounts, persists them, and locks the balances.
-  defp move(partner_id, request, system_kind, opts) do
+  defp move(partner_id, request, system_kind) do
     Repo.transact(fn ->
       with {:ok, wallet_id} <- movement_wallet_id(request.wallet_id),
            {:ok, program_id, system_account_id} <-
              program_with_account(partner_id, request.currency, system_kind) do
         request
         |> record_movement(wallet_id, program_id, system_account_id)
-        |> loaded(opts)
+        |> loaded()
       end
     end)
   end
 
-  # The result with the graph of its transaction, unless it is rejected or
-  # its caller asked not to load it.
-  defp loaded(result, opts \\ [])
-
-  defp loaded({:ok, transaction}, opts) do
-    if Keyword.get(opts, :load, true),
-      do: {:ok, Repo.preload(transaction, @loaded)},
-      else: {:ok, transaction}
-  end
-
-  defp loaded({:error, _reason} = error, _opts), do: error
+  # The result with the graph of its transaction, unless it is rejected.
+  defp loaded({:ok, transaction}), do: {:ok, Repo.preload(transaction, @loaded)}
+  defp loaded({:error, _reason} = error), do: error
 
   defp record_movement(request, wallet_id, program_id, system_account_id) do
     member_account_id = open_member_account(wallet_id, program_id)

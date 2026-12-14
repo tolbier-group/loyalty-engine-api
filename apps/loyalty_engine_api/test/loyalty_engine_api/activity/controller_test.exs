@@ -41,12 +41,16 @@ defmodule LoyaltyEngineApi.Activity.ControllerTest do
 
     earn = fn amount, key ->
       {:ok, transaction} =
-        Ledger.earn_points(acme.public_id, %{
-          wallet_id: wallet_id,
-          currency: "ACME",
-          amount: amount,
-          idempotency_key: key
-        })
+        Ledger.earn_points(
+          acme.public_id,
+          %{
+            wallet_id: wallet_id,
+            currency: "ACME",
+            amount: amount,
+            idempotency_key: key
+          },
+          LoyaltyEngine.TestActors.user!()
+        )
 
       transaction
     end
@@ -55,19 +59,27 @@ defmodule LoyaltyEngineApi.Activity.ControllerTest do
     second = earn.(20, "e-2")
 
     {:ok, _redeem} =
-      Ledger.redeem_points(acme.public_id, %{
-        wallet_id: wallet_id,
-        currency: "ACME",
-        amount: 30,
-        idempotency_key: "r-1"
-      })
+      Ledger.redeem_points(
+        acme.public_id,
+        %{
+          wallet_id: wallet_id,
+          currency: "ACME",
+          amount: 30,
+          idempotency_key: "r-1"
+        },
+        LoyaltyEngine.TestActors.user!()
+      )
 
     {:ok, _reversal} =
-      Ledger.reverse_transaction(acme.public_id, %{
-        transaction_id: second.public_id,
-        reason: "refund",
-        idempotency_key: "v-1"
-      })
+      Ledger.reverse_transaction(
+        acme.public_id,
+        %{
+          transaction_id: second.public_id,
+          reason: "refund",
+          idempotency_key: "v-1"
+        },
+        LoyaltyEngine.TestActors.user!()
+      )
 
     # Another partner's activity, which Acme must not see.
     enrol_member!(%{name: "Lin", email: "lin.t21@example.com"})

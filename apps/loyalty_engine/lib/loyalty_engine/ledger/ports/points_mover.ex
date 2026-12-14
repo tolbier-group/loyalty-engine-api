@@ -31,12 +31,6 @@ defmodule LoyaltyEngine.Ledger.Ports.PointsMover do
   @typedoc "A module that implements this port."
   @type t :: module()
 
-  @typedoc """
-  An option of a movement: with `load: false`, the transaction it returns has
-  none of its links loaded, for a caller that needs only its own fields.
-  """
-  @type opt :: {:load, boolean()}
-
   @typedoc "Why an earn fails."
   @type earn_error :: :wallet_not_found | :program_not_found | :idempotency_key_reused
 
@@ -58,11 +52,11 @@ defmodule LoyaltyEngine.Ledger.Ports.PointsMover do
   returns `{:error, :program_not_found}` when the partner has none. It returns
   the transaction already earned under the key, or earns.
   """
-  @callback earn(Ecto.UUID.t(), MovementRequest.t(), [opt()]) ::
+  @callback earn(Ecto.UUID.t(), MovementRequest.t()) ::
               {:ok, Transaction.t()} | {:error, earn_error()}
 
   @doc "Redeems points, or returns the transaction already redeemed under the key."
-  @callback redeem(Ecto.UUID.t(), MovementRequest.t(), [opt()]) ::
+  @callback redeem(Ecto.UUID.t(), MovementRequest.t()) ::
               {:ok, Transaction.t()} | {:error, redeem_error()}
 
   @doc "Reverses a transaction, or returns the reversal already recorded under the key."

@@ -56,12 +56,16 @@ defmodule LoyaltyEngineApi.MemberEmails.ControllerTest do
   end
 
   defp earn(partner, wallet_id, currency, amount, key) do
-    Ledger.earn_points(partner.public_id, %{
-      wallet_id: wallet_id,
-      currency: currency,
-      amount: amount,
-      idempotency_key: key
-    })
+    Ledger.earn_points(
+      partner.public_id,
+      %{
+        wallet_id: wallet_id,
+        currency: currency,
+        amount: amount,
+        idempotency_key: key
+      },
+      LoyaltyEngine.TestActors.user!()
+    )
   end
 
   # A member's user, linked as their sign-in links them (D67), with a token.

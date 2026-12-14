@@ -15,6 +15,7 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
   alias Ecto.Adapters.SQL.Sandbox
   alias LoyaltyEngine.Audit.Adapters.Ecto.EntryStore
   alias LoyaltyEngine.Bridges.ImportWebhooks
+  alias LoyaltyEngine.Bridges.LedgerMembers
   alias LoyaltyEngine.Bridges.PartnerWebhooks
   alias LoyaltyEngine.Imports.Adapters.Ecto.ImportStore
   alias LoyaltyEngine.Imports.Import
@@ -246,6 +247,7 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
           MemberStore,
           WalletStore,
           LedgerStore,
+          LedgerMembers,
           ProgramStore,
           PartnerStore,
           PartnerWebhooks,
@@ -321,8 +323,8 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
 
   # Gives the earn of the operation at which to crash to the function.
   defp at_crash(fun) do
-    stub(PointsMoverMock, :earn, fn partner, request, opts ->
-      earn = fn -> LedgerStore.earn(partner, request, opts) end
+    stub(PointsMoverMock, :earn, fn partner, request ->
+      earn = fn -> LedgerStore.earn(partner, request) end
       if String.ends_with?(request.idempotency_key, @crash_at), do: fun.(earn), else: earn.()
     end)
   end

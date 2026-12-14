@@ -100,12 +100,16 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
     {:ok, %{entries: [wallet]}} = Ledger.list_wallets(partner, enrolment.member.public_id, %{})
 
     {:ok, transaction} =
-      Ledger.earn_points(partner, %{
-        wallet_id: wallet.public_id,
-        currency: currency,
-        amount: 100,
-        idempotency_key: key
-      })
+      Ledger.earn_points(
+        partner,
+        %{
+          wallet_id: wallet.public_id,
+          currency: currency,
+          amount: 100,
+          idempotency_key: key
+        },
+        LoyaltyEngine.TestActors.user!()
+      )
 
     transaction
   end

@@ -2801,7 +2801,7 @@ without adding meaning.
 ## D57. Keep an append-only audit log, recorded by the API
 
 **Status.** Accepted in step 7.21. Amended in step 11.27: the use cases
-record the log, starting with `Members`.
+record the log, starting with `Members`, and in step 11.28 `Ledger`.
 
 **Context.** Since step 7.17 an operator acts for any partner, and nothing
 recorded who did what across the platform. Transactions and API keys record
@@ -2891,14 +2891,31 @@ record the log, the same way for every change, whatever calls them:
   and `member_renamed`, the latter each time the name changes, with both
   names. An import records them with the actor of its upload, whose label it
   keeps since then, and `seed_members` as the system.
-- **The system.** An entry's `actor_id` is null exactly when its type is
-  `system`, which a check enforces.
 - **Step by step.** `Ledger` (step 11.28), `Identity` and `Partners` (step
   11.29), and `Webhooks` and `Imports` (step 11.30) follow, and then
   `AuditTrail` goes.
 
 The cost is an argument more in each signature that changes state, and the
 `Audit` dependency of the contexts that record, both explicit in the code.
+
+**Amendment in step 11.28.** `Ledger` records earning, redeeming, and
+reversing as `points_earned`, `points_redeemed`, and `transaction_reversed`,
+with the details the transactions controller built (D58), and the movement
+functions take an actor, no longer `nil`:
+
+- **The member through a port.** `MovementEntry` reads the member's email
+  through the ledger's `MemberLookup` port, which `Bridges.LedgerMembers`
+  implements with `Members.fetch_any_member/1`, since `Members` depends on
+  `Ledger` and a direct call would make a cycle. Keeping only the member's
+  id would have spared the port, but lost the email as it was then.
+- **Imports too.** Each operation of an import is recorded, as the actor of
+  its upload, the same as any other movement. It loads its transaction back
+  and reads the member to describe it, seven queries more per operation, so
+  the movement option `load: false` (D68) goes. Skipping the entry for
+  imports would have kept them faster, but made a second way to move points.
+- **A user that exists.** A movement records the user or key that made it
+  (D52), so a test that moves points acts as a user that
+  `TestActors.user!/0` inserts.
 
 **Consequences.**
 
@@ -2921,7 +2938,8 @@ which program, and a key's name or a member's email may later change.
   transaction and never updated, like the actor's label.
 - The controller that records the action describes its result: a movement's
   member (id and email), signed amount, currency, and program name, and the
-  reversed transaction of a reversal; an enrolment's member and customer
+  reversed transaction of a reversal, which `Ledger` describes since step
+  11.28 (D57); an enrolment's member and customer
   reference; an API key's or personal token's name; an onboarding's partner,
   program, and currency.
 - The API renders the details in camelCase as the `details` attribute of
@@ -3430,8 +3448,8 @@ and so be two members with two wallets.
 
 **Status.** Accepted in step 10.1; steps 10.2 to 10.7 implement it, and
 steps 10.9 and 10.11 amend its recovery, step 10.12 its progress, step 10.15
-the limits of a file, step 10.16 the queries of an operation, and step 11.7
-what wakes the producer.
+the limits of a file, steps 10.16 and 11.28 the queries of an operation, and
+step 11.7 what wakes the producer.
 
 **Context.** A partner that joins the platform, or that closes its tills at
 night, has thousands of customers and operations to send. One request each is
@@ -3507,6 +3525,9 @@ stopped.
   10.16 a movement with `load: false` returns its transaction without loading
   its links, which the API's answer needs and an import does not. With its
   entries inserted together, an operation takes 11 queries instead of 16.
+  Since step 11.28 the ledger records each operation in the audit log (D57),
+  which needs those links, so the option is gone and an operation takes up
+  to 18 queries.
 - **Recovery.** Postgres holds the progress and the processes hold none worth
   keeping. After a crash or a deployment the producer reads the rows still
   pending, and a row applied but not yet stored as such is applied again without

@@ -636,10 +636,11 @@ with a step for each improvement that the review finds.
   renaming a member are recorded whatever calls them. A test lists the
   facade functions that change state and checks that each takes the actor.
   Amend D57.
-- [ ] **11.28** Record the `Ledger` actions from its use cases: earning,
+- [x] **11.28** Record the `Ledger` actions from its use cases: earning,
   redeeming, and reversing, with the details that the transactions
   controller builds now, so the controller no longer fetches the member to
-  describe a movement.
+  describe a movement. A port of the ledger, bridged to `Members`, reads the
+  member's email, and an import's operations are recorded too, as its actor.
 - [ ] **11.29** Record the `Identity` and `Partners` actions from their use
   cases: creating and revoking personal tokens, creating, restricting,
   revoking, and archiving API keys, inviting and revoking operators,

@@ -10,6 +10,7 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
 
   alias LoyaltyEngine.Audit.Adapters.Ecto.EntryStore
   alias LoyaltyEngine.Bridges.ImportWebhooks
+  alias LoyaltyEngine.Bridges.LedgerMembers
   alias LoyaltyEngine.Imports.Adapters.Ecto.ImportStore
   alias LoyaltyEngine.Imports.CompletionNotifierMock
   alias LoyaltyEngine.Imports.Import
@@ -34,7 +35,15 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
   # The doubles that notify an enrolment and a movement have no stub, so a
   # notice fails its row.
   setup do
-    for adapter <- [ImportStore, MemberStore, WalletStore, LedgerStore, PartnerStore, EntryStore],
+    for adapter <- [
+          ImportStore,
+          MemberStore,
+          WalletStore,
+          LedgerStore,
+          LedgerMembers,
+          PartnerStore,
+          EntryStore
+        ],
         do: stub_with_adapter(adapter)
 
     stub(CompletionNotifierMock, :notify, fn %Import{} -> :ok end)
@@ -316,9 +325,9 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
     import = import!(partner, [operation(1, "C-1", "op-1", "earn", 100)])
     test = self()
 
-    stub(PointsMoverMock, :earn, fn partner, request, opts ->
+    stub(PointsMoverMock, :earn, fn partner, request ->
       send(test, :earned)
-      LedgerStore.earn(partner, request, opts)
+      LedgerStore.earn(partner, request)
     end)
 
     expect(RowQueueMock, :settle, fn _outcomes ->
