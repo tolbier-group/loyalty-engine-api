@@ -107,8 +107,9 @@ keys. That is why it has no arrows in the diagram.
 - **Review.** It keeps emails forever, in `actor_label` and in `details`. If
   someone asks for their data to be deleted, the trigger prevents it. Decide
   on a retention period, or store only the ids.
-- **Note.** An import leaves a single entry, `import_created`. The customers
-  and movements it creates are not audited one by one.
+- **Note.** An import records `import_created` when its file is accepted, and
+  each customer it enrols or renames and each operation it applies records
+  its own entry, as the import's actor (D74).
 - **Note.** `actor_label` takes 255 characters, but a user's email has no
   limit. With a longer one, the whole audited action would fail.
 

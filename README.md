@@ -144,7 +144,7 @@ Understand the project:
 - [The use cases](docs/USE_CASES.md): the domain operations and their order.
 - [The printable use cases](docs/use-cases/use_cases.md): what each context's
   facade offers, use case by use case, with its actors, entry points, flows,
-  and errors, one document and A4 PDF per context; so far
+  and errors, one document and A4 PDF per context:
   [`Members`](docs/use-cases/members_use_cases.md), also as
   [an A4 PDF](docs/use-cases/members_use_cases.pdf),
   [`Partners`](docs/use-cases/partners_use_cases.md), also as
@@ -156,9 +156,11 @@ Understand the project:
   [`Webhooks`](docs/use-cases/webhooks_use_cases.md), also as
   [an A4 PDF](docs/use-cases/webhooks_use_cases.pdf),
   [`Imports`](docs/use-cases/imports_use_cases.md), also as
-  [an A4 PDF](docs/use-cases/imports_use_cases.pdf), and
+  [an A4 PDF](docs/use-cases/imports_use_cases.pdf),
   [`Audit`](docs/use-cases/audit_use_cases.md), also as
-  [an A4 PDF](docs/use-cases/audit_use_cases.pdf).
+  [an A4 PDF](docs/use-cases/audit_use_cases.pdf), and
+  [`Health`](docs/use-cases/health_use_cases.md), also as
+  [an A4 PDF](docs/use-cases/health_use_cases.pdf).
 - [The ledger walkthrough](docs/LEDGER_WALKTHROUGH.md): how each operation
   changes the tables.
 - [The imports walkthrough](docs/IMPORTS_WALKTHROUGH.md): what happens to an
