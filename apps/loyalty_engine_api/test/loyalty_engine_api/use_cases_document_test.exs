@@ -29,42 +29,6 @@ defmodule LoyaltyEngineApi.UseCasesDocumentTest do
     assert UseCasesDocument.endpoints(document) -- routes == []
   end
 
-  test "[BE_11_26] gives every callback of each port to a use case, whose functions its table gives",
-       %{document: document} do
-    documented =
-      for %{ports: ports} <- UseCasesDocument.use_cases(document), call <- ports, do: call
-
-    callbacks =
-      for {port, function, arity, _adapter} <- documented,
-          uniq: true,
-          do: {UseCasesDocument.resolve(port), function, arity}
-
-    {:ok, modules} = :application.get_key(:loyalty_engine, :modules)
-
-    uncalled =
-      for context <- UseCasesDocument.contexts(),
-          prefix = "Elixir.LoyaltyEngine.#{context}.Ports.",
-          port <- modules,
-          String.starts_with?(Atom.to_string(port), prefix),
-          {function, arity} <- port.behaviour_info(:callbacks),
-          {port, function, arity} not in callbacks,
-          do: {port, function, arity}
-
-    assert documented != []
-    assert uncalled == []
-
-    rows =
-      for {module, call} <- UseCasesDocument.port_rows(document),
-          do: {UseCasesDocument.resolve(module), call}
-
-    listed =
-      for %{modules: [module], ports: ports} <- UseCasesDocument.use_cases(document),
-          call <- ports,
-          do: {UseCasesDocument.resolve(module), call}
-
-    assert Enum.sort(rows) == Enum.sort(listed)
-  end
-
   test "[BE_11_31] gives every function of each facade to a use case, or names it as none",
        %{document: document} do
     documented =
@@ -121,6 +85,51 @@ defmodule LoyaltyEngineApi.UseCasesDocumentTest do
           do: {module, call}
 
     assert wrong == []
+  end
+
+  test "[BE_11_35] gives every callback of each port to a use case, or names it as none, and its table the functions",
+       %{document: document} do
+    documented =
+      for %{ports: ports} <- UseCasesDocument.use_cases(document), call <- ports, do: call
+
+    called =
+      for {port, function, arity, _adapter} <- documented,
+          uniq: true,
+          do: {UseCasesDocument.resolve(port), function, arity}
+
+    # A callback that only a process outside the use cases calls, such as the
+    # imports pipeline's producer, is on a `**Not a use case:**` item.
+    named =
+      for {:function, port, function, arity} <-
+            UseCasesDocument.labelled(document, "Not a use case"),
+          do: {UseCasesDocument.resolve(port), function, arity}
+
+    callbacks = called ++ named
+
+    {:ok, modules} = :application.get_key(:loyalty_engine, :modules)
+
+    uncalled =
+      for context <- UseCasesDocument.contexts(),
+          prefix = "Elixir.LoyaltyEngine.#{context}.Ports.",
+          port <- modules,
+          String.starts_with?(Atom.to_string(port), prefix),
+          {function, arity} <- port.behaviour_info(:callbacks),
+          {port, function, arity} not in callbacks,
+          do: {port, function, arity}
+
+    assert documented != []
+    assert uncalled == []
+
+    rows =
+      for {module, call} <- UseCasesDocument.port_rows(document),
+          do: {UseCasesDocument.resolve(module), call}
+
+    listed =
+      for %{modules: [module], ports: ports} <- UseCasesDocument.use_cases(document),
+          call <- ports,
+          do: {UseCasesDocument.resolve(module), call}
+
+    assert Enum.sort(rows) == Enum.sort(listed)
   end
 
   defp exists?({:module, name}), do: UseCasesDocument.resolve(name) != nil
