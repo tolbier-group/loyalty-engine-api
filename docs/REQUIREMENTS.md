@@ -627,6 +627,27 @@ with a step for each improvement that the review finds.
   like the data model; and check in the test suite that every module and
   function it cites exists and that every public function of the facade
   belongs to a use case.
+- [ ] **11.27** Record the audit log from the use cases instead of the
+  controllers, starting with `Members`: each facade function that changes
+  state takes its actor, of one shared type, a user, an API key, or the
+  system for jobs and tasks, and its use case records the entry in the same
+  transaction as the change, with its partner, subject, and details, so
+  enrolling and renaming a member are recorded whatever calls them. A test
+  lists the facade functions that change state and checks that each takes
+  the actor. Amend D57.
+- [ ] **11.28** Record the `Ledger` actions from its use cases: earning,
+  redeeming, and reversing, with the details that the transactions
+  controller builds now, so the controller no longer fetches the member to
+  describe a movement.
+- [ ] **11.29** Record the `Identity` and `Partners` actions from their use
+  cases: creating and revoking personal tokens, creating, restricting,
+  revoking, and archiving API keys, inviting and revoking operators,
+  onboarding a partner, and inviting a user.
+- [ ] **11.30** Record the `Webhooks` and `Imports` actions from their use
+  cases, and each member that an import enrols or renames with the import's
+  actor, and remove `AuditTrail` from the API, so no controller records the
+  log. Replace D57 with a decision that records every change from its use
+  case.
 
 Acceptance: every improvement that the review accepted is delivered, and the
 documentation describes the result.
