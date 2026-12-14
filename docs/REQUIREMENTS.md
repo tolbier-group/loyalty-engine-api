@@ -683,10 +683,13 @@ with a step for each improvement that the review finds.
   the facade as documented functions that are not use cases, and the event's
   recording and the destination's resolution as helpers whose port calls
   count for the use cases that use them.
-- [ ] **11.35** Publish the printable use cases of the `Imports` context,
-  `imports_use_cases.md`, in the same way: accepting a file, applying and
-  settling its rows, and reviewing imports, and decide where its file limits
-  stand.
+- [x] **11.35** Publish the printable use cases of the `Imports` context,
+  `imports_use_cases.md`, in the same way: accepting a file, applying a row,
+  a customer, and an operation, settling the rows, and reviewing imports, six
+  use cases; keep the file's limits on the facade as documented functions
+  that are not use cases, and name the port callbacks that only the
+  pipeline's producer and supervisor call, reading the pending rows and
+  waking the pipeline, on the same kind of item.
 - [ ] **11.36** Publish the printable use cases of the `Audit` context,
   `audit_use_cases.md`, in the same way: recording an action with the change
   it describes, and listing the entries.

@@ -154,14 +154,14 @@ regenerate it whenever the document or the diagram changes.
 
 `docs/use-cases/` holds the printable use cases, since step 11.26: one document
 per context, `<context>_use_cases.md`, so far `members_use_cases.md`,
-`partners_use_cases.md`, `identity_use_cases.md`, `ledger_use_cases.md`, and
-`webhooks_use_cases.md`, with its A4 print, `<context>_use_cases.pdf`; the
-index, `use_cases.md`, which lists them and says how to read them; and the
-print's style, `print.css`. Each document describes the use cases of its
-context's facade: each with its actor, entry points, facade functions and use
-case module, flows, errors, postconditions, and tables. When a facade, a use
-case module, or an endpoint they cite changes, update the document and then
-regenerate the prints:
+`partners_use_cases.md`, `identity_use_cases.md`, `ledger_use_cases.md`,
+`webhooks_use_cases.md`, and `imports_use_cases.md`, with its A4 print,
+`<context>_use_cases.pdf`; the index, `use_cases.md`, which lists them and says
+how to read them; and the print's style, `print.css`. Each document describes
+the use cases of its context's facade: each with its actor, entry points, facade
+functions and use case module, flows, errors, postconditions, and tables. When a
+facade, a use case module, or an endpoint they cite changes, update the document
+and then regenerate the prints:
 
 ```bash
 bin/use-cases-pdf
@@ -192,6 +192,9 @@ when:
 - a module of the context's `UseCases` namespace is on no use case's
   `**Module:**` item, nor, as a helper of the use cases, on a
   `**Not a use case:**` item;
+- a callback of the context's ports is on no use case's `**Ports:**` item,
+  nor, when only a process outside the use cases calls it, such as the
+  imports pipeline's producer, on a `**Not a use case:**` item;
 - a use case's module, or a helper it names, does not call a port callback
   that its `**Ports:**` item lists. A port that two contexts name alike is
   written with its context, such as `Ledger.Ports.MemberLookup`.

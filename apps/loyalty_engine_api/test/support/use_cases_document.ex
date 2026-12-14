@@ -19,8 +19,10 @@ defmodule LoyaltyEngineApi.UseCasesDocument do
   item, in groups separated by `;`: a port, `in`, and the adapter functions
   that implement the callbacks it calls, such as `MemberEnroller`, in
   `Ecto.MemberStore.link_member/1`, or none, as `**Ports:** none`. A facade
-  function that serves no use case, and a module of the use cases that only
-  helps them, is on a `**Not a use case:**` item. Each context's table of
+  function that serves no use case, a module of the use cases that only
+  helps them, and a port's callback that only a process outside the use
+  cases calls, such as the imports pipeline's producer, is on a
+  `**Not a use case:**` item. Each context's table of
   ports gives a row per adapter function: its use case, the use case
   module's function, the port, and the adapter function; a blank function
   cell repeats the one above.

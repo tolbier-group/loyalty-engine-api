@@ -20,6 +20,7 @@ tables each use case touches.
 | `Identity` | [Identity use cases](identity_use_cases.md) | [`identity_use_cases.pdf`](identity_use_cases.pdf) |
 | `Ledger` | [Ledger use cases](ledger_use_cases.md) | [`ledger_use_cases.pdf`](ledger_use_cases.pdf) |
 | `Webhooks` | [Webhooks use cases](webhooks_use_cases.md) | [`webhooks_use_cases.pdf`](webhooks_use_cases.pdf) |
+| `Imports` | [Imports use cases](imports_use_cases.md) | [`imports_use_cases.pdf`](imports_use_cases.pdf) |
 
 ## How to read it
 

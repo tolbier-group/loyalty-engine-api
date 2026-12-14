@@ -152,9 +152,11 @@ Understand the project:
   [`Identity`](docs/use-cases/identity_use_cases.md), also as
   [an A4 PDF](docs/use-cases/identity_use_cases.pdf),
   [`Ledger`](docs/use-cases/ledger_use_cases.md), also as
-  [an A4 PDF](docs/use-cases/ledger_use_cases.pdf), and
+  [an A4 PDF](docs/use-cases/ledger_use_cases.pdf),
   [`Webhooks`](docs/use-cases/webhooks_use_cases.md), also as
-  [an A4 PDF](docs/use-cases/webhooks_use_cases.pdf).
+  [an A4 PDF](docs/use-cases/webhooks_use_cases.pdf), and
+  [`Imports`](docs/use-cases/imports_use_cases.md), also as
+  [an A4 PDF](docs/use-cases/imports_use_cases.pdf).
 - [The ledger walkthrough](docs/LEDGER_WALKTHROUGH.md): how each operation
   changes the tables.
 - [The imports walkthrough](docs/IMPORTS_WALKTHROUGH.md): what happens to an
