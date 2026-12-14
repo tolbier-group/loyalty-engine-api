@@ -1,0 +1,24 @@
+{
+  "documents": "docs/architecture/poster.dot",
+  "script": "bin/architecture-poster",
+  "prints": {
+    "docs/architecture/poster.pdf": {
+      "sources": [
+        "docs/architecture/poster.dot"
+      ],
+      "tools": [
+        "graphviz@2.42.4"
+      ],
+      "sha256": "b94b82bec4fb2bfa476e794ab0a9ae32a60aa49cac1a334e2828f36f4c385206"
+    },
+    "docs/architecture/poster.svg": {
+      "sources": [
+        "docs/architecture/poster.dot"
+      ],
+      "tools": [
+        "graphviz@2.42.4"
+      ],
+      "sha256": "b94b82bec4fb2bfa476e794ab0a9ae32a60aa49cac1a334e2828f36f4c385206"
+    }
+  }
+}

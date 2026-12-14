@@ -141,6 +141,9 @@ Understand the project:
 - [The printable data model](docs/data-model/data_model.md): the diagram,
   then every table, column, index, and rule, sheet by sheet, with review
   comments, also as [an A4 PDF](docs/data-model/data_model.pdf).
+- [The architecture poster](docs/architecture/poster.pdf): the whole
+  application, generated from the code, on 16 A4 pages to lay out 4 by 4,
+  also as [one SVG](docs/architecture/poster.svg).
 - [The use cases](docs/USE_CASES.md): the domain operations and their order.
 - [The printable use cases](docs/use-cases/use_cases.md): what each context's
   facade offers, use case by use case, with its actors, entry points, flows,
