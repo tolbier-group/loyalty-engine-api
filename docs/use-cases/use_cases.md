@@ -5,7 +5,8 @@ who calls it and through which endpoint or context, what each use case checks,
 changes, and answers. Each context has its own document,
 `<context>_use_cases.md`, and its A4 print, `<context>_use_cases.pdf`, which
 starts with this page's guide to reading it. So far they describe `Members`,
-`Partners`, `Identity`, and `Ledger`; later steps add the other contexts.
+`Partners`, `Identity`, `Ledger`, and `Webhooks`; later steps add the other
+contexts.
 
 [The domain's use cases](../USE_CASES.md) follow the business across
 contexts, in the roadmap's order; these documents follow the code, context by
@@ -18,6 +19,7 @@ tables each use case touches.
 | `Partners` | [Partners use cases](partners_use_cases.md) | [`partners_use_cases.pdf`](partners_use_cases.pdf) |
 | `Identity` | [Identity use cases](identity_use_cases.md) | [`identity_use_cases.pdf`](identity_use_cases.pdf) |
 | `Ledger` | [Ledger use cases](ledger_use_cases.md) | [`ledger_use_cases.pdf`](ledger_use_cases.pdf) |
+| `Webhooks` | [Webhooks use cases](webhooks_use_cases.md) | [`webhooks_use_cases.pdf`](webhooks_use_cases.pdf) |
 
 ## How to read it
 
