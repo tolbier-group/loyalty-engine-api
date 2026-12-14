@@ -14,7 +14,6 @@ defmodule LoyaltyEngineApi.Members.Controller do
 
   alias LoyaltyEngine.Ledger
   alias LoyaltyEngine.Members
-  alias LoyaltyEngineApi.AuditTrail
   alias LoyaltyEngineApi.JsonApi.Error
   alias LoyaltyEngineApi.JsonApi.OpenApiSchema
   alias LoyaltyEngineApi.JsonApi.Query
@@ -80,21 +79,7 @@ defmodule LoyaltyEngineApi.Members.Controller do
     end
   end
 
-  defp enrol(conn, attrs) do
-    AuditTrail.record_with(
-      conn,
-      :member_enrolled,
-      fn -> Members.enrol(conn.assigns.partner_id, attrs) end,
-      &{{:member, &1.member.public_id}, enrolment_details(&1)}
-    )
-  end
-
-  defp enrolment_details(enrolment) do
-    %{
-      member: %{id: enrolment.member.public_id, email: enrolment.member.email},
-      customer_reference: enrolment.customer_reference
-    }
-  end
+  defp enrol(conn, attrs), do: Members.enrol(conn.assigns.partner_id, attrs, conn.assigns.actor)
 
   @spec index(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def index(conn, _params) do

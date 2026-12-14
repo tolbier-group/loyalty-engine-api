@@ -357,6 +357,7 @@ defmodule LoyaltyEngineApi.Operator.OpenApi do
 
     actions = [
       "member_enrolled",
+      "member_renamed",
       "points_earned",
       "points_redeemed",
       "transaction_reversed",
@@ -377,7 +378,7 @@ defmodule LoyaltyEngineApi.Operator.OpenApi do
       "api_key_allowed_ips_set"
     ]
 
-    actor = reference.(["users", "apiKeys"])
+    actor = reference.(["users", "apiKeys", "system"])
 
     OpenApiSpex.schema(
       %{
@@ -390,7 +391,8 @@ defmodule LoyaltyEngineApi.Operator.OpenApi do
                 actor
                 | properties: Map.put(actor.properties, :label, %Schema{type: :string}),
                   required: actor.required ++ [:label],
-                  description: "Who acted, with their email or the key's name at the time"
+                  description:
+                    "Who acted, with their email or the key's name at the time, or a system actor, by its fixed id and name, such as `seed`"
               },
               partner: %Schema{
                 OpenApiSchema.object(%{
@@ -416,7 +418,7 @@ defmodule LoyaltyEngineApi.Operator.OpenApi do
                 type: :object,
                 additionalProperties: true,
                 description:
-                  "What the action changed, as it was then (D58): a movement's member, amount, currency, program, and reversedTransactionId; an enrolment's member and customerReference; a key's or token's name; an onboarding's partner, program, and currency; an invited user's email; a webhook endpoint's url and enabled, a redelivered event's eventId; or an import's totalRows. Empty for entries recorded before step 7.23."
+                  "What the action changed, as it was then (D58): a movement's member, amount, currency, program, and reversedTransactionId; an enrolment's member and customerReference; a renaming's member, customerReference, previousName, and name; a key's or token's name; an onboarding's partner, program, and currency; an invited user's email; a webhook endpoint's url and enabled, a redelivered event's eventId; or an import's totalRows. Empty for entries recorded before step 7.23."
               }
             })
         )

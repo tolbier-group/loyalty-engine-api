@@ -627,7 +627,7 @@ with a step for each improvement that the review finds.
   like the data model; and check in the test suite that every module and
   function it cites exists and that every public function of the facade
   belongs to a use case.
-- [ ] **11.27** Record the audit log from the use cases instead of the
+- [x] **11.27** Record the audit log from the use cases instead of the
   controllers, starting with `Members`: each facade function that changes
   state takes its actor, of one shared type, a user, an API key, or the
   system for jobs and tasks, and its use case records the entry in the same

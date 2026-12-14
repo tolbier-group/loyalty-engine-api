@@ -10,9 +10,9 @@ defmodule LoyaltyEngine.Ledger do
   programs.
   """
 
-  # Ledger depends on no other context.
+  # Ledger depends on no other context but Audit, for the type of its actor.
   use Boundary,
-    deps: [LoyaltyEngine.Infrastructure],
+    deps: [LoyaltyEngine.Audit, LoyaltyEngine.Infrastructure],
     exports: [Discrepancy, MemberMovement, Program, Transaction, Wallet, Ports.MovementNotifier]
 
   alias LoyaltyEngine.Ledger.Discrepancy
@@ -43,7 +43,7 @@ defmodule LoyaltyEngine.Ledger do
   @typedoc "A partner's public id, which scopes an operation to its programs."
   @type partner_id :: Ecto.UUID.t()
 
-  @typedoc "Who records a movement (D52); `nil` for the platform's own tasks."
+  @typedoc "Who records a movement (D52); the system or `nil` for the platform's own tasks."
   @type actor :: LoyaltyEngine.Ledger.RequestFields.actor()
 
   @typedoc "Options of an earn or a redemption."

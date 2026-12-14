@@ -6,10 +6,12 @@ defmodule LoyaltyEngineApi.Operator.AuditEntriesControllerTest do
   import Mox
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
 
+  alias LoyaltyEngine.Audit.Actor
   alias LoyaltyEngine.Audit.EntryRecorderMock
   alias LoyaltyEngine.Identity
   alias LoyaltyEngine.Identity.SignInLinkSenderMock
   alias LoyaltyEngine.Ledger
+  alias LoyaltyEngine.Members
   alias LoyaltyEngine.Partners
 
   @media_type "application/vnd.api+json"
@@ -158,7 +160,7 @@ defmodule LoyaltyEngineApi.Operator.AuditEntriesControllerTest do
       |> json_response(201)
     end
 
-    assert [earned, _key_created] = entries(conn)
+    assert [earned, _enrolled, _key_created] = entries(conn)
 
     assert %{
              "action" => "points_earned",
@@ -305,5 +307,29 @@ defmodule LoyaltyEngineApi.Operator.AuditEntriesControllerTest do
              {"points_earned", Map.put(movement, "amount", 50)},
              {"member_enrolled", %{"member" => ada, "customerReference" => "C-1"}}
            ]
+  end
+
+  test "[BE_11_27] names the seed as the actor of its members, with its fixed id",
+       %{conn: conn, acme: acme} do
+    {:ok, enrolment} =
+      Members.enrol(
+        acme.public_id,
+        %{customer_reference: "C-1", name: "Ada", email: "ada.t28@example.com"},
+        Actor.seed()
+      )
+
+    member_id = enrolment.member.public_id
+
+    assert [enrolled] = entries(conn)
+
+    assert %{
+             "action" => "member_enrolled",
+             "actor" => %{
+               "type" => "system",
+               "id" => "92869ea7-2f98-4aed-b7d7-85811bb4b1ab",
+               "label" => "seed"
+             },
+             "subject" => %{"type" => "members", "id" => ^member_id}
+           } = enrolled["attributes"]
   end
 end

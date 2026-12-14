@@ -28,6 +28,7 @@ defmodule LoyaltyEngine.Release do
       bin/loyalty_engine_api eval 'LoyaltyEngine.Release.seed_members("<partner id>", 100)'
   """
 
+  alias LoyaltyEngine.Audit.Actor
   alias LoyaltyEngine.Identity
   alias LoyaltyEngine.Infrastructure.Repo
   alias LoyaltyEngine.Members
@@ -240,7 +241,7 @@ defmodule LoyaltyEngine.Release do
   @spec enrol_fake_members(String.t(), pos_integer()) :: seed_result()
   defp enrol_fake_members(partner_id, count) do
     Enum.reduce(1..count, %{created: 0, existing: 0}, fn number, totals ->
-      case Members.enrol(partner_id, fake_member(number), notify: false) do
+      case Members.enrol(partner_id, fake_member(number), Actor.seed(), notify: false) do
         {:ok, _enrolment} ->
           Map.update!(totals, :created, &(&1 + 1))
 

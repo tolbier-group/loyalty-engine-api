@@ -2800,7 +2800,8 @@ without adding meaning.
 
 ## D57. Keep an append-only audit log, recorded by the API
 
-**Status.** Accepted in step 7.21.
+**Status.** Accepted in step 7.21. Amended in step 11.27: the use cases
+record the log, starting with `Members`.
 
 **Context.** Since step 7.17 an operator acts for any partner, and nothing
 recorded who did what across the platform. Transactions and API keys record
@@ -2828,7 +2829,8 @@ operator had no single place to read them.
   onboarding a partner, and creating or revoking an API key or a personal
   token. Sign-in and sign-out are not recorded.
 - **Actors.** A user or an API key, as transactions record (D52), with its
-  email or name at that moment as a label.
+  email or name at that moment as a label. Amended in step 11.27: or a
+  system actor, by its fixed id and name, such as `seed`.
 - **Snapshots.** An entry keeps public ids and the label, without foreign
   keys, so it outlives what it names.
 - **Append-only.** `EntryStore` only inserts, and a statement trigger
@@ -2845,12 +2847,66 @@ puts each action next to the endpoint that does it, and one transaction
 around the change keeps the log complete. Recording inside each store would
 be atomic too, but every use case and store would need the actor.
 
+**Amendment in step 11.27.** Recording from the controllers leaves out every
+change made from anywhere else, an import, a job, or a task, makes each new
+entry point remember to record, and puts the domain's knowledge of what to
+keep, such as a movement's member, in the controllers. So the use cases
+record the log, the same way for every change, whatever calls them:
+
+- **One actor type.** `Audit.Actor` is a user or an API key, by public id
+  with its email or name, or a system actor, `{:system, id, name}`. `Auth`
+  assigns it as `:actor` on every authenticated request, instead of
+  `PartnerScope`, and the ledger takes the same type (D52), ignoring the
+  label.
+- **System actors are declared one by one.** A change that no user or key
+  makes acts as a system actor that `Audit.Actor` declares for its job or
+  task, with a fixed id written in the module: only `seed/0`, for the fake
+  members of `Release.seed_members/2`, so far; the first operator's
+  bootstrap (step 11.29) and the expiry of points (section 13) will declare
+  theirs. No actor has an empty id, so an entry's `actor_id` stays required,
+  and the id points to no row, as every id of the log (D57). A test fails
+  when `Actor.seed()` is used outside `Release`. The tests act as
+  `TestActors.test_actor/0`, a user, so they take an ordinary request's
+  path.
+- **The facade takes it.** Each facade function that changes state takes
+  the actor, and its use case runs its change through `Audit.record_with/4`,
+  with the partner, subject, and details it knows. A test lists those
+  functions and checks that each takes it.
+- **The whole use case is the change.** Every use case that changes state
+  has one shape: its `call` is `Audit.record_with(action, actor, fn -> ...
+  end, &entry/1)`, and everything it does, its checks and reads too, runs in
+  that function, in the transaction. Any error rolls it back and records
+  nothing, wherever it fails, and the checks see the data the change writes.
+  `entry/1` takes the entry from the result, or answers `:unchanged` when
+  the change found nothing to change, such as a name set to the one it had,
+  which records nothing.
+- **Only changes.** The log records changes that happened, not attempts: a
+  rejected one has no subject, would break the one entry per action and
+  subject, and would let any caller grow a table that cannot be purged.
+  Denied requests belong to the logs.
+- **Nothing irreversible inside.** Emails, HTTP calls, and webhooks wait for
+  the commit, with `Transaction.after_commit/1` or a job, so a change that
+  rolls back sends nothing.
+- **Members first.** Enrolling and renaming a member record `member_enrolled`
+  and `member_renamed`, the latter each time the name changes, with both
+  names. An import records them with the actor of its upload, whose label it
+  keeps since then, and `seed_members` as the system.
+- **The system.** An entry's `actor_id` is null exactly when its type is
+  `system`, which a check enforces.
+- **Step by step.** `Ledger` (step 11.28), `Identity` and `Partners` (step
+  11.29), and `Webhooks` and `Imports` (step 11.30) follow, and then
+  `AuditTrail` goes.
+
+The cost is an argument more in each signature that changes state, and the
+`Audit` dependency of the contexts that record, both explicit in the code.
+
 **Consequences.**
 
 - The change's own transaction joins the audit log's, so its row locks are
   held for one more insert.
 - A change made outside the API, such as a Mix task or the remote console,
-  is not recorded.
+  is not recorded. Amended in step 11.27: a change through a facade that
+  records it is, whatever calls it.
 - `ConnCase` stubs the audit ports with `EntryStore` for every API test.
 
 ## D58. Record each audit entry's details as a snapshot

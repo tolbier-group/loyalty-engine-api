@@ -4,13 +4,14 @@ defmodule LoyaltyEngine.Imports.UseCases.AcceptFile do
   (D68).
   """
 
+  alias LoyaltyEngine.Audit.Actor
   alias LoyaltyEngine.Imports.Import
   alias LoyaltyEngine.Imports.ImportFile
   alias LoyaltyEngine.Imports.Ports.ImportRecorder
   alias LoyaltyEngine.Infrastructure.Config
 
   @doc "Stores the import through the `import_recorder` configured for `LoyaltyEngine.Imports`."
-  @spec call(Ecto.UUID.t(), [ImportFile.row()], Import.actor()) :: {:ok, Import.t()}
+  @spec call(Ecto.UUID.t(), [ImportFile.row()], Actor.identified()) :: {:ok, Import.t()}
   def call(partner_id, rows, actor) do
     partner_id
     |> Import.new(actor, length(rows))

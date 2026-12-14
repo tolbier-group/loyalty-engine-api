@@ -49,7 +49,10 @@ defmodule LoyaltyEngineApi.ConnCase do
   """
   def enrol_member!(attrs, partner_id \\ LoyaltyEngine.Partners.demo_partner_id()) do
     attrs = Map.put_new(attrs, :customer_reference, "C-" <> attrs.email)
-    {:ok, enrolment} = LoyaltyEngine.Members.enrol(partner_id, attrs)
+
+    {:ok, enrolment} =
+      LoyaltyEngine.Members.enrol(partner_id, attrs, LoyaltyEngine.TestActors.test_actor())
+
     member_id = enrolment.member.public_id
 
     %{^member_id => [wallet]} =

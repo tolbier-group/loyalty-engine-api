@@ -6,6 +6,7 @@ defmodule Mix.Tasks.LoyaltyEngine.SeedMembersTest do
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
   import LoyaltyEngine.SqlConstraints, only: [insert_partner!: 1]
 
+  alias LoyaltyEngine.Audit.Adapters.Ecto.EntryStore
   alias LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore
   alias LoyaltyEngine.Members
   alias LoyaltyEngine.Members.Adapters.Ecto.MemberStore
@@ -15,6 +16,7 @@ defmodule Mix.Tasks.LoyaltyEngine.SeedMembersTest do
 
   setup do
     stub_with_adapter(MemberStore)
+    stub_with_adapter(EntryStore)
     stub_with_adapter(WalletStore)
     stub_with_adapter(PartnerStore)
     Mix.shell(Mix.Shell.Process)

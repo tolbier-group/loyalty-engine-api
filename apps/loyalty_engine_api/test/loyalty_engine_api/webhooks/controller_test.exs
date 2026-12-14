@@ -91,7 +91,11 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
 
   defp earn(%{partner: partner, currency: currency}, key) do
     {:ok, enrolment} =
-      Members.enrol(partner, %{customer_reference: key, name: "Ada", email: "#{key}@example.com"})
+      Members.enrol(
+        partner,
+        %{customer_reference: key, name: "Ada", email: "#{key}@example.com"},
+        LoyaltyEngine.TestActors.test_actor()
+      )
 
     {:ok, %{entries: [wallet]}} = Ledger.list_wallets(partner, enrolment.member.public_id, %{})
 
@@ -256,7 +260,10 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
       %{user: user} = user_token!("importer.t38@demo.example", partner_id: partner)
       file = ~s({"record":"customer","customerReference":"C-1"})
       {:ok, rows} = Imports.read_file(file)
-      {:ok, import} = Imports.accept_file(partner, rows, {:user, user.public_id})
+
+      {:ok, import} =
+        Imports.accept_file(partner, rows, {:user, user.public_id, "ada@example.com"})
+
       :ok = Webhooks.record_import(import)
 
       assert %{"data" => [%{"attributes" => attributes, "id" => id} | _older]} =

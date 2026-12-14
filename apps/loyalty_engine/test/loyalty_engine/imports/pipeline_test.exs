@@ -8,6 +8,7 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
   import Mox
 
+  alias LoyaltyEngine.Audit.Adapters.Ecto.EntryStore
   alias LoyaltyEngine.Bridges.ImportWebhooks
   alias LoyaltyEngine.Imports.Adapters.Ecto.ImportStore
   alias LoyaltyEngine.Imports.CompletionNotifierMock
@@ -33,7 +34,7 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
   # The doubles that notify an enrolment and a movement have no stub, so a
   # notice fails its row.
   setup do
-    for adapter <- [ImportStore, MemberStore, WalletStore, LedgerStore, PartnerStore],
+    for adapter <- [ImportStore, MemberStore, WalletStore, LedgerStore, PartnerStore, EntryStore],
         do: stub_with_adapter(adapter)
 
     stub(CompletionNotifierMock, :notify, fn %Import{} -> :ok end)
@@ -68,14 +69,19 @@ defmodule LoyaltyEngine.Imports.PipelineTest do
 
   defp enrol!(partner, reference, email) do
     attrs = %{customer_reference: reference, name: "Ada", email: email}
-    {:ok, _enrolment} = Members.enrol(partner, attrs, notify: false)
+
+    {:ok, _enrolment} =
+      Members.enrol(partner, attrs, LoyaltyEngine.TestActors.test_actor(), notify: false)
   end
 
   defp import!(partner, rows) do
     user = SqlConstraints.insert_user!("importer#{System.unique_integer([:positive])}@x.example")
 
     {:ok, import} =
-      ImportStore.insert_import(Import.new(partner, {:user, user}, length(rows)), rows)
+      ImportStore.insert_import(
+        Import.new(partner, {:user, user, "ada@example.com"}, length(rows)),
+        rows
+      )
 
     import
   end
