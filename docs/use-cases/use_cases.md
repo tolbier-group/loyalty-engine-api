@@ -307,10 +307,9 @@ A partner's file changes the name it gives a customer it already enrolled.
   string, trimmed, of at most 100 code points; and the actor.
 - **Output:** `{:ok, enrolment}` with the new name, or `{:error, {:invalid,
   errors}}`; the import counts the row as applied or failed.
-- **Preconditions:** the caller holds the partner's enrolment; the use case
-  does not check the partner again. Imports applies a name only when the
-  row's email, if any, is the member's, without regard to case; otherwise the
-  row fails with `email_mismatch`, and a blank name changes nothing.
+- **Preconditions:** the caller holds the partner's enrolment, which is not
+  checked again. Imports renames only when the row's email, if any, is the
+  member's, in any case, or fails with `email_mismatch`.
 
 ```mermaid
 sequenceDiagram
@@ -322,39 +321,30 @@ sequenceDiagram
   M->>DB: select the enrolment
   M-->>I: the enrolment
   I->>M: rename(enrolment, name, actor)
-  M->>DB: begin
   M->>M: validate the name
-  M->>DB: update the enrolment's name
-  M->>DB: insert the audit entry
-  M->>DB: commit
+  M->>DB: update the name and insert the audit entry
   M-->>I: the renamed enrolment
 ```
 
 **Main flow:**
 
-1. In one transaction, through `Audit.record_with/4`, which joins the
-   import's row transaction:
-   1. `Members.Enrolment.name_changeset/2` trims the name and validates it
-      with the rules of an enrolment: required, at most 100 code points
-      (D68);
-   2. the store updates the enrolment's name;
-   3. the use case records the actor's `member_renamed`, for the partner and
-      the member, with the reference and both names, once for each renaming
-      (D74).
+1. `Members.Enrolment.name_changeset/2` trims and validates the name with
+   the rules of an enrolment (D68).
+2. The store updates the name, and the use case records the actor's
+   `member_renamed` with the reference and both names, through
+   `Audit.record_with/4`, in the import's row transaction (D74).
 
 **Alternative flows and errors:**
 
 - **Invalid name:** `{:error, {:invalid, errors}}`, with `required` or
   `too_long`; the import's row fails with that code, and nothing is
   recorded.
-- **The same name:** changes nothing and records nothing.
+- **The same name** or a blank one in the file changes and records nothing.
 
 **Postconditions:**
 
-- The enrolment has the new name; the reference, the member, and their email
-  do not change.
-- The audit log has one `member_renamed` entry more, committed with the new
-  name.
+- The enrolment has the new name, committed with one `member_renamed` entry
+  more; the reference, the member, and their email do not change.
 
 **Tables and other contexts:**
 
@@ -373,12 +363,11 @@ A partner pages through the customers it enrolled.
 - **Ports:** `MemberDirectory`, in `Ecto.MemberStore.list_enrolments/2`.
 - **Trigger:** the partner's systems or its back office list its customers.
 - **Input:** the partner's public id and the page: `page[number]`, from 1,
-  and `page[size]`, from 1 to 100, 20 by default; `PAGE_DEFAULT_SIZE` and
-  `PAGE_MAX_SIZE` configure both (D18).
+  and `page[size]`, from 1 to 100, 20 by default, as `PAGE_DEFAULT_SIZE` and
+  `PAGE_MAX_SIZE` configure (D18).
 - **Output:** a listing of `entries`, `Members.Enrolment` with their member,
-  `total`, and `page`. The API answers `200` with the `members` resources, as
-  in MEM-1, their wallets and accounts in `included`, the `first`, `prev`,
-  `next`, and `last` links, and `meta.total`.
+  `total`, and `page`. The API answers `200` with the `members` of MEM-1,
+  their wallets in `included`, the page links, and `meta.total`.
 - **Preconditions:** none.
 
 ```mermaid
@@ -391,9 +380,7 @@ sequenceDiagram
 
   C->>A: GET /api/v1/members
   A->>M: list_members(partner_id, page)
-  M->>M: validate the page
-  M->>DB: select a page of enrolments, with members
-  M->>DB: count the enrolments
+  M->>DB: select a page of enrolments, with members, and count them
   M-->>A: the page and its total
   A->>L: list_wallets_by_members(partner_id, member_ids)
   L->>DB: select the wallets and accounts
@@ -402,8 +389,7 @@ sequenceDiagram
 
 **Main flow:**
 
-1. `Infrastructure.Page.new/1` validates the page: a number from 1 and a size
-   from 1 to the configured maximum, 20 items by default (D18).
+1. `Infrastructure.Page.new/1` validates the page (D18).
 2. The store reads a page of the partner's enrolments, each with its member,
    in the order of enrolment, and counts them all.
 3. The API adds each member's wallets, with the partner's accounts, through
@@ -420,23 +406,17 @@ sequenceDiagram
 - Nothing changes.
 
 **Example:** `GET /api/v1/members` with `page[number]=2` and
-`page[size]=20`, of 45 members, answers:
+`page[size]=20`, of 45 members, answers, with the resources of MEM-1
+shortened:
 
 ```json
-{
-  "data": [{"type": "members", "id": "8b0e5a1c-…", "attributes": {}}],
-  "included": [{"type": "wallets", "id": "3f1c9d72-…"}],
-  "links": {
-    "first": "/api/v1/members?page[number]=1&page[size]=20",
-    "prev": "/api/v1/members?page[number]=1&page[size]=20",
-    "next": "/api/v1/members?page[number]=3&page[size]=20",
-    "last": "/api/v1/members?page[number]=3&page[size]=20"
-  },
-  "meta": {"total": 45}
-}
+{"data": [{"type": "members", "id": "8b0e5a1c-…", "attributes": {}}],
+ "included": [{"type": "wallets", "id": "3f1c9d72-…"}],
+ "links": {"first": "/api/v1/members?page[number]=1&page[size]=20",
+   "prev": "…?page[number]=1&page[size]=20", "next": "…?page[number]=3&page[size]=20",
+   "last": "…?page[number]=3&page[size]=20"},
+ "meta": {"total": 45}}
 ```
-
-Each resource is the one of MEM-1, shortened here.
 
 **Tables and other contexts:**
 
