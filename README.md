@@ -150,9 +150,11 @@ Understand the project:
   [`Partners`](docs/use-cases/partners_use_cases.md), also as
   [an A4 PDF](docs/use-cases/partners_use_cases.pdf),
   [`Identity`](docs/use-cases/identity_use_cases.md), also as
-  [an A4 PDF](docs/use-cases/identity_use_cases.pdf), and
+  [an A4 PDF](docs/use-cases/identity_use_cases.pdf),
   [`Ledger`](docs/use-cases/ledger_use_cases.md), also as
-  [an A4 PDF](docs/use-cases/ledger_use_cases.pdf).
+  [an A4 PDF](docs/use-cases/ledger_use_cases.pdf), and
+  [`Webhooks`](docs/use-cases/webhooks_use_cases.md), also as
+  [an A4 PDF](docs/use-cases/webhooks_use_cases.pdf).
 - [The ledger walkthrough](docs/LEDGER_WALKTHROUGH.md): how each operation
   changes the tables.
 - [The imports walkthrough](docs/IMPORTS_WALKTHROUGH.md): what happens to an

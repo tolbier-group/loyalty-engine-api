@@ -675,10 +675,14 @@ with a step for each improvement that the review finds.
   keep the maximum amount on the facade as a documented setting that is not a
   use case, and the movements' helper modules as helpers whose port calls
   count for the use cases that use them.
-- [ ] **11.34** Publish the printable use cases of the `Webhooks` context,
-  `webhooks_use_cases.md`, in the same way: endpoints, events and their
-  delivery, and the recording of movements and imports, and decide where its
-  delivery policy and demo receiver settings stand.
+- [x] **11.34** Publish the printable use cases of the `Webhooks` context,
+  `webhooks_use_cases.md`, in the same way: the endpoint, the recording of
+  movements and imports, the delivery, and the review of the events, five use
+  cases; keep the demo receiver's functions on the endpoint's use case, whose
+  module they delegate to, the delivery policy and the check of a delivery on
+  the facade as documented functions that are not use cases, and the event's
+  recording and the destination's resolution as helpers whose port calls
+  count for the use cases that use them.
 - [ ] **11.35** Publish the printable use cases of the `Imports` context,
   `imports_use_cases.md`, in the same way: accepting a file, applying and
   settling its rows, and reviewing imports, and decide where its file limits
