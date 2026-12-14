@@ -655,6 +655,35 @@ with a step for each improvement that the review finds.
   enrols or renames with the import's actor, and remove `AuditTrail` from the
   API, so no controller records the log. Replace D57 with a decision that
   records every change from its use case (D74).
+- [ ] **11.31** Publish the printable use cases of the `Partners` context,
+  `partners_use_cases.md`, as 11.26 did for `Members`: each use case module
+  with its facade functions, diagrams, trigger, input, output, flows, errors,
+  tables, effects on other contexts, and example, printed as an A4 PDF, each
+  use case on two pages at most, listed by the index and checked by the test
+  suite like `Members`.
+- [ ] **11.32** Publish the printable use cases of the `Identity` context,
+  `identity_use_cases.md`, in the same way, and decide where the facade's
+  settings, such as the session and token validities and the roles, stand,
+  since every public function of a documented facade belongs to a use case.
+- [ ] **11.33** Publish the printable use cases of the `Ledger` context,
+  `ledger_use_cases.md`, in the same way: programs, wallets, movements,
+  transactions, activity, overview, and reconciliation, and decide where its
+  settings, such as the maximum amount, stand.
+- [ ] **11.34** Publish the printable use cases of the `Webhooks` context,
+  `webhooks_use_cases.md`, in the same way: endpoints, events and their
+  delivery, and the recording of movements and imports, and decide where its
+  delivery policy and demo receiver settings stand.
+- [ ] **11.35** Publish the printable use cases of the `Imports` context,
+  `imports_use_cases.md`, in the same way: accepting a file, applying and
+  settling its rows, and reviewing imports, and decide where its file limits
+  stand.
+- [ ] **11.36** Publish the printable use cases of the `Audit` context,
+  `audit_use_cases.md`, in the same way: recording an action with the change
+  it describes, and listing the entries.
+- [ ] **11.37** Publish the printable use cases of the `Health` context,
+  `health_use_cases.md`, in the same way: checking readiness. With it, every
+  context has its printable use cases, and the index no longer says that
+  later steps add them.
 
 Acceptance: every improvement that the review accepted is delivered, and the
 documentation describes the result.
