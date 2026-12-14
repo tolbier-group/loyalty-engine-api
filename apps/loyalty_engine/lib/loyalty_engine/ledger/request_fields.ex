@@ -5,11 +5,13 @@ defmodule LoyaltyEngine.Ledger.RequestFields do
   and the encoding of a request fingerprint (D28, D30).
   """
 
+  alias LoyaltyEngine.Audit.Actor
+
   @typedoc """
-  Who acts (D52): a user or an API key by public id, or `nil` for the
-  platform's own tasks.
+  Who acts (D52): a user or an API key, or the system or `nil` for the
+  platform's own tasks, which a request records as no one.
   """
-  @type actor :: {:user, Ecto.UUID.t()} | {:api_key, Ecto.UUID.t()} | nil
+  @type actor :: Actor.t() | nil
 
   @typedoc "Why a field is invalid."
   @type error_code :: :required | :invalid_format | :not_positive | :too_large | :too_long
@@ -91,12 +93,13 @@ defmodule LoyaltyEngine.Ledger.RequestFields do
   """
   @spec put_actor({:ok, request} | {:error, term()}, actor()) :: {:ok, request} | {:error, term()}
         when request: struct()
-  def put_actor({:ok, request}, {:user, user_id}),
+  def put_actor({:ok, request}, {:user, user_id, _label}),
     do: {:ok, %{request | acted_by_user_id: user_id}}
 
-  def put_actor({:ok, request}, {:api_key, api_key_id}),
+  def put_actor({:ok, request}, {:api_key, api_key_id, _label}),
     do: {:ok, %{request | acted_by_api_key_id: api_key_id}}
 
+  def put_actor(result, {:system, _id, _name}), do: result
   def put_actor(result, nil), do: result
   def put_actor({:error, _reason} = error, _actor), do: error
 end

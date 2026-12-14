@@ -1,8 +1,8 @@
 defmodule LoyaltyEngineApi.AuditTrail do
   @moduledoc """
   Makes a controller's change and records it in the audit log (D57), in one
-  transaction: who did it, the API key or the user of the request, with
-  their name or email, for which partner, on which subject, and with which
+  transaction: who did it, the request's actor as `LoyaltyEngineApi.Auth`
+  assigns it, for which partner, on which subject, and with which
   details as they were then (D58).
   """
 
@@ -33,14 +33,11 @@ defmodule LoyaltyEngineApi.AuditTrail do
         ) :: {:ok, result} | {:error, reason}
         when result: term(), reason: term()
   def record_with(conn, action, change, describe, partner_of \\ nil) do
-    Audit.record_with(action, actor(conn.assigns), change, fn result ->
+    Audit.record_with(action, conn.assigns.actor, change, fn result ->
       {subject, details} = describe.(result)
       {partner(conn.assigns, partner_of, result), subject, details}
     end)
   end
-
-  defp actor(%{current_api_key: %{public_id: id, name: name}}), do: {:api_key, id, name}
-  defp actor(%{current_user: %{public_id: id, email: email}}), do: {:user, id, email}
 
   defp partner(assigns, nil, _result),
     do: Map.get_lazy(assigns, :partner_id, fn -> assigns.current_user.partner_id end)

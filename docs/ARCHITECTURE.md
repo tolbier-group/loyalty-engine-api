@@ -139,16 +139,17 @@ Each boundary exports its root module. The domain also exports the `Health`,
 `Members`, and `Infrastructure`; `Bridges` on `Identity`, `Imports`, `Ledger`,
 `Members`, `Partners`, and `Webhooks`, whose facades it bridges, and nothing
 depends on it but the configuration, so neither `Ledger` nor `Imports` depends
-on `Webhooks` (D62); `Members` depends on `Ledger`, `Partners`, and
+on `Webhooks` (D62); `Members` depends on `Audit`, `Ledger`, `Partners`, and
 `Infrastructure`, `Partners` on `Identity`, `Ledger`, and `Infrastructure` to
-onboard a partner (D51), `Imports` on `Members`, `Ledger`, and `Infrastructure`,
-`Ledger`, `Identity`, `Audit`, and `Health` only on `Infrastructure`, `Settings`
+onboard a partner (D51), `Imports` on `Audit`, `Members`, `Ledger`, and
+`Infrastructure`, `Ledger` on `Audit`, for the type of its actor, and on
+`Infrastructure`, `Identity`, `Audit`, and `Health` only on `Infrastructure`, `Settings`
 on `Identity`, `Imports`, `Infrastructure`, `Ledger`, and `Webhooks`, whose
 limits it gathers (D71), `Identity` exports its `User` and `UserToken` entities,
 `Ledger` its `Program`, `Wallet`, `Transaction`, `Discrepancy`, and its
 `Ports.MovementNotifier`, `Webhooks` its `Endpoint`, `Event`, `Attempt`,
 `Signature`, and `DeliveryPolicy`, `Members` its `Member` and `Enrolment`,
-`Partners` its `Partner`, `Audit` its `Entry`, `Imports` its `Import`,
+`Partners` its `Partner`, `Audit` its `Actor` and `Entry`, `Imports` its `Import`,
 `PipelineSupervisor`, and its `Ports.CompletionNotifier`, and `Infrastructure`
 exports `Repo`, `Config`, `Mailer`, `Outage`, `Page`, `PublicId`, `Transaction`,
 and `EncryptedBinary`. The domain boundary checks the API application
@@ -541,9 +542,12 @@ Since step 7.6 every ledger operation acts for one partner (D45). The
 members, wallets, programs, and transactions routes run the
 `partner_scoped` pipeline: `Auth` with `api_keys: true`, which requires
 credentials since step 7.9 (D48), then `PartnerScope`, which assigns
-`:partner_id` and `:actor`, the user or API key that acts. Each controller
-passes the partner as the first argument of the `Ledger` facade, and the
-actor to the movements, which record it (D52). The webhook events' routes
+`:partner_id`. Since step 11.27 `Auth` assigns `:actor` on every
+authenticated route: the user with their email, or the API key with its
+name, as `Audit.Actor` types it. Each controller passes the partner as the
+first argument of the `Ledger` facade, and the actor to the movements, which
+record it (D52), and to every facade function that records its own audit
+entry (D57). The webhook events' routes
 run it too, since step 8.3. The API key routes, and since step 8.3 the
 webhook endpoint's, run `partner_users_scoped`, the same plugs without API
 keys.
@@ -1006,19 +1010,21 @@ partner by its public id, as `Ledger` refers to members (D19), so neither
 creates a partner and its first program in one transaction.
 
 Since step 7.21 the API keeps an audit log of every action that changes state
-(D57). A controller makes its change through
+(D57). Since step 11.27 the use cases record it, context by context, starting
+with `Members`; the controllers of the other contexts still do, as follows,
+until steps 11.28 to 11.30 move them. A controller makes its change through
 `LoyaltyEngineApi.AuditTrail.record_with/5`, which calls
 `Audit.record_with/4`: in one transaction it runs the change and, when it
-returns `{:ok, result}`, records the action with the actor of the request,
-the API key or the user, with the key's name or the user's email at that
-moment, the partner, and the subject taken from the result. A rejected change
-records nothing, and a failed entry rolls the change back. The partner is the
-one `PartnerScope` chose, or else the user's own; onboarding names the new
-partner, and an operator's personal token has none. `EntryStore` only
-inserts: the unique index on the action, subject, and partner makes a retried
-request, which answers its original transaction again, record nothing new, and
-a statement trigger rejects every update, delete, or truncate of
-`audit.entries`. Operators read it with `GET /api/v1/operator/audit-entries`.
+returns `{:ok, result}`, records the action with the request's actor, which
+`Auth` assigns: the API key or the user, with the key's name or the user's
+email at that moment, the partner, and the subject taken from the result. A
+rejected change records nothing, and a failed entry rolls the change back.
+The partner is the one `PartnerScope` chose, or else the user's own;
+onboarding names the new partner, and an operator's personal token has none.
+`EntryStore` only inserts: the unique index on the action, subject, and
+partner makes a retried request, which answers its original transaction
+again, record nothing new, and a statement trigger rejects every update,
+delete, or truncate of `audit.entries`. Operators read it with `GET /api/v1/operator/audit-entries`.
 Sign-in and sign-out are not recorded.
 
 Since step 7.23 each entry also keeps its details as they were then, in a
@@ -1031,6 +1037,45 @@ member through `Members.fetch_any_member/1`, and revoking a personal token
 reads it first to keep its name. `AuditEntries.JSON` renders the details in
 camelCase.
 
+Since step 11.27 a facade function that changes state takes the actor,
+`Audit.Actor`, and its use case records the entry itself, through
+`Audit.record_with/4`, in the transaction of the change, with the partner,
+the subject, and the details it knows (D57). `Members.enrol/4` records
+`member_enrolled` and `Members.rename/3` `member_renamed`, with both names,
+each time it changes the name, so an enrolment is recorded whatever calls it:
+the API with the request's actor, an import with the actor of its upload,
+whose label it keeps, or the `seed_members` task as `Actor.seed()`. A system
+actor, `{:system, id, name}`, is declared one by one in `Audit.Actor`, with
+a fixed id, for the job or task that acts without a user or key; only
+`Release` acts as the seed, which a test checks. The tests act as
+`TestActors.test_actor/0`, a user.
+`ChangesByActorTest` lists the facade functions that change state and fails
+when one does not take the actor.
+
+Each of those use cases has one shape: its `call` runs the whole use case,
+its checks and reads too, as the change that `Audit.record_with/4` wraps, and
+an `entry/1` takes the entry from the result. Any error rolls the change back
+and records nothing, wherever it fails; an `entry/1` that answers
+`:unchanged`, as renaming to the same name does, records nothing either. The
+log records changes, not attempts (D57).
+
+```mermaid
+sequenceDiagram
+  participant E as Entry point: controller, import, or task
+  participant M as Members facade
+  participant U as EnrolMember
+  participant L as Audit, Transaction, EntryStore
+  E->>M: enrol(partner_id, attrs, actor)
+  M->>U: call(partner_id, attrs, actor)
+  U->>L: record_with(:member_enrolled, actor, change, entry_of)
+  L->>L: BEGIN
+  L->>U: change: find the partner, check, link the member, open the wallet, enrol
+  U-->>L: {:ok, enrolment}
+  L->>L: INSERT entry ... ON CONFLICT DO NOTHING
+  L->>L: COMMIT, then the enrolment notice
+  L-->>E: {:ok, enrolment}
+```
+
 The transaction may wrap others: `Infrastructure.Transaction.run/1` joins the
 transaction already open, and `after_commit/1` defers a job until the
 outermost one commits, or discards it on a rollback. Enrolling, onboarding,
@@ -1040,7 +1085,8 @@ transaction rolls back.
 
 | Action | Recorded by | Subject |
 | --- | --- | --- |
-| `member_enrolled` | `POST /members` | the member |
+| `member_enrolled` | `Members.enrol/4`, since step 11.27, from `POST /members`, an import, or a task | the member |
+| `member_renamed` | `Members.rename/3`, since step 11.27, from an import | a new id per renaming, with the member, the customer reference, and both names in the details |
 | `points_earned`, `points_redeemed` | `POST /wallets/:id/earn`, `/redeem` | the transaction |
 | `transaction_reversed` | `POST /transactions/:id/reversal` | the reversal |
 | `partner_onboarded` | `POST /operator/partners` | the new partner |

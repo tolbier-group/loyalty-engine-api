@@ -3,13 +3,17 @@ defmodule LoyaltyEngine.Members.UseCases.EnrolMember do
   Use case that enrols a partner's customer (D46). It validates the data with
   `Enrolment.enrolment_changeset/2` and, in one transaction, links the global
   member with the customer's email, opens the wallet of a new member through
-  the `Ledger` facade, and stores the enrolment. After the commit of the
-  outermost transaction it tells the customer, unless `notify: false`; a
-  failed notice is only logged (D57).
+  the `Ledger` facade, stores the enrolment, and records the actor's
+  `member_enrolled` in the audit log (D57); the whole use case, its checks
+  too, runs as the audited change. After the commit of the outermost
+  transaction it tells the customer, unless `notify: false`; a failed notice
+  is only logged.
   """
 
   require Logger
 
+  alias LoyaltyEngine.Audit
+  alias LoyaltyEngine.Audit.Actor
   alias LoyaltyEngine.Infrastructure.Config
   alias LoyaltyEngine.Infrastructure.PublicId
   alias LoyaltyEngine.Infrastructure.Transaction
@@ -34,10 +38,24 @@ defmodule LoyaltyEngine.Members.UseCases.EnrolMember do
   `LoyaltyEngine.Members`, and notifies them through its
   `enrolment_notifier`. Returns the enrolment with its member.
   """
-  @spec call(term(), term(), opts()) :: {:ok, Enrolment.t()} | {:error, error()}
-  def call(partner_id, attrs, opts \\ []) do
+  @spec call(term(), term(), Actor.t(), opts()) :: {:ok, Enrolment.t()} | {:error, error()}
+  def call(partner_id, attrs, actor, opts \\ []) do
+    notify? = Keyword.get(opts, :notify, true)
+
+    Audit.record_with(
+      :member_enrolled,
+      actor,
+      fn -> enrol(partner_id, attrs, notify?) end,
+      &entry/1
+    )
+  end
+
+  defp enrol(partner_id, attrs, notify?) do
     with {:ok, partner} <- fetch_partner(partner_id),
-         do: enrol(partner, attrs, Keyword.get(opts, :notify, true))
+         {:ok, changeset} <- enrolment_changeset(partner, attrs),
+         {:ok, enrolment} <- link_and_enrol(changeset) do
+      {:ok, notify_after_commit(enrolment, partner.name, notify?)}
+    end
   end
 
   defp fetch_partner(partner_id) do
@@ -49,19 +67,22 @@ defmodule LoyaltyEngine.Members.UseCases.EnrolMember do
     end
   end
 
-  defp enrol(partner, attrs, notify?) do
+  defp enrolment_changeset(partner, attrs) do
     changeset = Enrolment.enrolment_changeset(partner.public_id, attrs)
 
-    if changeset.valid? do
-      Transaction.run(fn -> enrol_and_notify(changeset, partner.name, notify?) end)
-    else
-      {:error, {:invalid, Enrolment.error_codes(changeset)}}
-    end
+    if changeset.valid?,
+      do: {:ok, changeset},
+      else: {:error, {:invalid, Enrolment.error_codes(changeset)}}
   end
 
-  defp enrol_and_notify(changeset, partner_name, notify?) do
-    with {:ok, enrolment} <- link_and_enrol(changeset),
-         do: {:ok, notify_after_commit(enrolment, partner_name, notify?)}
+  # The audit entry: the partner, the member enrolled, and the customer (D58).
+  defp entry(%Enrolment{member: member} = enrolment) do
+    details = %{
+      member: %{id: member.public_id, email: member.email},
+      customer_reference: enrolment.customer_reference
+    }
+
+    {enrolment.partner_id, {:member, member.public_id}, details}
   end
 
   defp link_and_enrol(changeset) do

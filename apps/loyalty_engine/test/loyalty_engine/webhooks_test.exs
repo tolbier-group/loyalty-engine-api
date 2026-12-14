@@ -6,6 +6,7 @@ defmodule LoyaltyEngine.WebhooksTest do
 
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
 
+  alias LoyaltyEngine.Audit.Adapters.Ecto.EntryStore
   alias LoyaltyEngine.Bridges.MovementWebhooks
   alias LoyaltyEngine.Bridges.PartnerWebhooks
   alias LoyaltyEngine.Imports.Adapters.Ecto.ImportStore
@@ -37,6 +38,7 @@ defmodule LoyaltyEngine.WebhooksTest do
 
   setup do
     for adapter <- [
+          EntryStore,
           MemberStore,
           PartnerStore,
           EnrolmentMailer,
@@ -59,11 +61,15 @@ defmodule LoyaltyEngine.WebhooksTest do
     {:ok, _program} = Ledger.create_program(partner, %{name: "Hooks Points", currency: currency})
 
     {:ok, enrolment} =
-      Members.enrol(partner, %{
-        customer_reference: "C-1",
-        name: "Ada",
-        email: "ada.t20@example.com"
-      })
+      Members.enrol(
+        partner,
+        %{
+          customer_reference: "C-1",
+          name: "Ada",
+          email: "ada.t20@example.com"
+        },
+        LoyaltyEngine.TestActors.test_actor()
+      )
 
     {:ok, %{entries: [wallet]}} = Ledger.list_wallets(partner, enrolment.member.public_id, %{})
 
@@ -682,7 +688,10 @@ defmodule LoyaltyEngine.WebhooksTest do
         SqlConstraints.insert_user!("importer#{System.unique_integer([:positive])}@x.example")
 
       row = %{line: 1, record: :customer, customer_reference: "C-1", data: %{}}
-      {:ok, import} = ImportStore.insert_import(Import.new(partner, {:user, user}, 1), [row])
+
+      {:ok, import} =
+        ImportStore.insert_import(Import.new(partner, {:user, user, "ada@example.com"}, 1), [row])
+
       %{import | status: :completed, applied_rows: 1}
     end
 

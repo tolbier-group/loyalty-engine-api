@@ -7,9 +7,15 @@ defmodule LoyaltyEngine.Imports do
   """
 
   use Boundary,
-    deps: [LoyaltyEngine.Infrastructure, LoyaltyEngine.Ledger, LoyaltyEngine.Members],
+    deps: [
+      LoyaltyEngine.Audit,
+      LoyaltyEngine.Infrastructure,
+      LoyaltyEngine.Ledger,
+      LoyaltyEngine.Members
+    ],
     exports: [Import, PipelineSupervisor, Ports.CompletionNotifier]
 
+  alias LoyaltyEngine.Audit.Actor
   alias LoyaltyEngine.Imports.Import
   alias LoyaltyEngine.Imports.ImportFile
   alias LoyaltyEngine.Imports.Ports.ImportHistory
@@ -34,7 +40,7 @@ defmodule LoyaltyEngine.Imports do
   Accepts the rows of a partner's file, as `read_file/1` gives them, uploaded
   by the actor, as an import with its rows pending.
   """
-  @spec accept_file(Ecto.UUID.t(), [ImportFile.row()], Import.actor()) :: {:ok, Import.t()}
+  @spec accept_file(Ecto.UUID.t(), [ImportFile.row()], Actor.identified()) :: {:ok, Import.t()}
   defdelegate accept_file(partner_id, rows, actor), to: AcceptFile, as: :call
 
   @doc """

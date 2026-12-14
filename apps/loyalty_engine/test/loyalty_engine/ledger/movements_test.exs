@@ -189,8 +189,8 @@ defmodule LoyaltyEngine.Ledger.MovementsTest do
         {:ok, %Transaction{}}
       end)
 
-      assert {:ok, _earn} = Ledger.earn_points(@partner, attrs, {:user, @user})
-      assert {:ok, _redeem} = Ledger.redeem_points(@partner, attrs, {:api_key, @key})
+      assert {:ok, _earn} = Ledger.earn_points(@partner, attrs, {:user, @user, "ada@example.com"})
+      assert {:ok, _redeem} = Ledger.redeem_points(@partner, attrs, {:api_key, @key, "Till"})
     end
 
     test "[BE_7_17] a reversal records the API key that reversed it" do
@@ -208,7 +208,8 @@ defmodule LoyaltyEngine.Ledger.MovementsTest do
         {:ok, %Transaction{}}
       end)
 
-      assert {:ok, _reversal} = Ledger.reverse_transaction(@partner, attrs, {:api_key, @key})
+      assert {:ok, _reversal} =
+               Ledger.reverse_transaction(@partner, attrs, {:api_key, @key, "Till"})
     end
   end
 

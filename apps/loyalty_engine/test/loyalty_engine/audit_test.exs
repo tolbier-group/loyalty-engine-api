@@ -92,4 +92,15 @@ defmodule LoyaltyEngine.AuditTest do
     assert {:ok, _} = Ecto.UUID.cast(first)
     assert first != second
   end
+
+  test "[BE_11_27] records nothing for a change that changed nothing, and returns its result" do
+    expect(EntryRecorderMock, :insert_entry, 0, fn _entry -> :ok end)
+
+    assert Audit.record_with(
+             :member_renamed,
+             {:system, "92869ea7-2f98-4aed-b7d7-85811bb4b1ab", "seed"},
+             fn -> {:ok, :same_name} end,
+             fn :same_name -> :unchanged end
+           ) == {:ok, :same_name}
+  end
 end

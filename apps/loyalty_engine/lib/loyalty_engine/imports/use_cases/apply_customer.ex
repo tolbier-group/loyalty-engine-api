@@ -2,9 +2,10 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyCustomer do
   @moduledoc """
   Use case that applies a customer of an import through the `Members` facade
   (D68): it enrols an unknown one, without a notice, and changes only the name
-  of a known one. Applying it again changes nothing.
+  of a known one, as the import's actor. Applying it again changes nothing.
   """
 
+  alias LoyaltyEngine.Imports.Import
   alias LoyaltyEngine.Imports.Outcome
   alias LoyaltyEngine.Imports.Row
   alias LoyaltyEngine.Members
@@ -15,7 +16,9 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyCustomer do
 
   @doc "Applies the row's customer. Raises on an error that is not the customer's."
   @spec call(Row.t()) :: Outcome.t()
-  def call(%Row{record: :customer, import: %{partner_id: partner_id}} = row) do
+  def call(%Row{record: :customer, import: %Import{partner_id: partner_id} = import} = row) do
+    actor = Import.actor(import)
+
     attrs = %{
       customer_reference: row.customer_reference,
       name: given(row.data["name"]),
@@ -23,8 +26,8 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyCustomer do
     }
 
     case Members.fetch_member_by_reference(partner_id, row.customer_reference) do
-      {:ok, enrolment} -> update(enrolment, attrs)
-      {:error, :not_found} -> enrol(partner_id, attrs)
+      {:ok, enrolment} -> update(enrolment, attrs, actor)
+      {:error, :not_found} -> enrol(partner_id, attrs, actor)
     end
   end
 
@@ -38,13 +41,14 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyCustomer do
     end
   end
 
-  defp enrol(partner_id, attrs), do: outcome(Members.enrol(partner_id, attrs, notify: false))
+  defp enrol(partner_id, attrs, actor),
+    do: outcome(Members.enrol(partner_id, attrs, actor, notify: false))
 
-  defp update(enrolment, %{name: name, email: email}) do
+  defp update(enrolment, %{name: name, email: email}, actor) do
     cond do
       not same_email?(enrolment, email) -> {:failed, "email_mismatch"}
       is_nil(name) -> :applied
-      true -> outcome(Members.rename(enrolment, name))
+      true -> outcome(Members.rename(enrolment, name, actor))
     end
   end
 

@@ -1,17 +1,15 @@
 defmodule LoyaltyEngine.Imports.Import do
   @moduledoc """
   A file of a partner's customers and operations (D68), uploaded by a user or
-  an API key. It is `processing` until none of its rows is pending, and then
+  an API key, whose email or name it keeps as it was then. It is `processing` until none of its rows is pending, and then
   `completed`. It keeps its progress: how many rows are applied and how many
   failed, which `RowQueue` counts as they settle.
   """
 
   use Ecto.Schema
 
+  alias LoyaltyEngine.Audit.Actor
   alias LoyaltyEngine.Imports.Row
-
-  @typedoc "Who uploads a file: a user or an API key, by public id (D52)."
-  @type actor :: {:user, Ecto.UUID.t()} | {:api_key, Ecto.UUID.t()}
 
   @type status :: :processing | :completed
 
@@ -25,6 +23,7 @@ defmodule LoyaltyEngine.Imports.Import do
           failed_rows: non_neg_integer(),
           acted_by_user_id: Ecto.UUID.t() | nil,
           acted_by_api_key_id: Ecto.UUID.t() | nil,
+          actor_label: String.t() | nil,
           rows: [Row.t()] | Ecto.Association.NotLoaded.t(),
           inserted_at: DateTime.t() | nil,
           updated_at: DateTime.t() | nil
@@ -40,6 +39,7 @@ defmodule LoyaltyEngine.Imports.Import do
     field :failed_rows, :integer, default: 0
     field :acted_by_user_id, Ecto.UUID
     field :acted_by_api_key_id, Ecto.UUID
+    field :actor_label, :string
 
     has_many :rows, Row
 
@@ -47,7 +47,7 @@ defmodule LoyaltyEngine.Imports.Import do
   end
 
   @doc "A partner's import of a number of rows, uploaded by the actor."
-  @spec new(Ecto.UUID.t(), actor(), pos_integer()) :: t()
+  @spec new(Ecto.UUID.t(), Actor.identified(), pos_integer()) :: t()
   def new(partner_id, actor, total_rows),
     do: put_actor(%__MODULE__{partner_id: partner_id, total_rows: total_rows}, actor)
 
@@ -59,11 +59,16 @@ defmodule LoyaltyEngine.Imports.Import do
   def count_rows(%__MODULE__{} = import, :pending),
     do: import.total_rows - import.applied_rows - import.failed_rows
 
-  @doc "Who uploaded the import."
-  @spec actor(t()) :: actor()
-  def actor(%__MODULE__{acted_by_user_id: nil, acted_by_api_key_id: id}), do: {:api_key, id}
-  def actor(%__MODULE__{acted_by_user_id: id}), do: {:user, id}
+  @doc "Who uploaded the import, with their email or name as it was then."
+  @spec actor(t()) :: Actor.identified()
+  def actor(%__MODULE__{acted_by_user_id: nil, acted_by_api_key_id: id, actor_label: label}),
+    do: {:api_key, id, label}
 
-  defp put_actor(import, {:user, id}), do: %{import | acted_by_user_id: id}
-  defp put_actor(import, {:api_key, id}), do: %{import | acted_by_api_key_id: id}
+  def actor(%__MODULE__{acted_by_user_id: id, actor_label: label}), do: {:user, id, label}
+
+  defp put_actor(import, {:user, id, label}),
+    do: %{import | acted_by_user_id: id, actor_label: label}
+
+  defp put_actor(import, {:api_key, id, label}),
+    do: %{import | acted_by_api_key_id: id, actor_label: label}
 end

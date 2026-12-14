@@ -12,7 +12,7 @@ defmodule LoyaltyEngine.ImportsTest do
   setup :verify_on_exit!
 
   @partner "00000000-0000-4000-8000-000000000001"
-  @user {:user, "4c2a1f1e-3b5d-4e6f-8a9b-0c1d2e3f4a5b"}
+  @user {:user, "4c2a1f1e-3b5d-4e6f-8a9b-0c1d2e3f4a5b", "ada@example.com"}
 
   @customer ~s({"record":"customer","customerReference":"C-1","name":"Ada","email":"ada.t10@example.com"})
   @operation ~s({"record":"operation","customerReference":"C-1","operationId":"op-1","type":"earn","currency":"PRM","amount":50,"externalReference":"order-7"})
@@ -89,7 +89,7 @@ defmodule LoyaltyEngine.ImportsTest do
       {:ok, import}
     end)
 
-    assert {:ok, _import} = accept(@customer, {:api_key, key})
+    assert {:ok, _import} = accept(@customer, {:api_key, key, "Till"})
   end
 
   test "[BE_10_2] reads Windows lines and a byte order mark, and skips blank lines, which count" do
