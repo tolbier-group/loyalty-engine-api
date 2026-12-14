@@ -4,8 +4,8 @@ The printable use cases of each context: what its facade offers its clients,
 who calls it and through which endpoint or context, what each use case checks,
 changes, and answers. Each context has its own document,
 `<context>_use_cases.md`, and its A4 print, `<context>_use_cases.pdf`, which
-starts with this page's guide to reading it. So far they describe `Members`
-and `Partners`; later steps add the other contexts.
+starts with this page's guide to reading it. So far they describe `Members`,
+`Partners`, and `Identity`; later steps add the other contexts.
 
 [The domain's use cases](../USE_CASES.md) follow the business across
 contexts, in the roadmap's order; these documents follow the code, context by
@@ -16,6 +16,7 @@ tables each use case touches.
 | --- | --- | --- |
 | `Members` | [Members use cases](members_use_cases.md) | [`members_use_cases.pdf`](members_use_cases.pdf) |
 | `Partners` | [Partners use cases](partners_use_cases.md) | [`partners_use_cases.pdf`](partners_use_cases.pdf) |
+| `Identity` | [Identity use cases](identity_use_cases.md) | [`identity_use_cases.pdf`](identity_use_cases.pdf) |
 
 ## How to read it
 

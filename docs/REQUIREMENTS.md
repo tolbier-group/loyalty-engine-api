@@ -662,10 +662,13 @@ with a step for each improvement that the review finds.
   use case on two pages at most, listed by the index and checked by the test
   suite like `Members`; `demo_partner_id/0`, which serves no use case, is
   named as such, and the test accepts it.
-- [ ] **11.32** Publish the printable use cases of the `Identity` context,
-  `identity_use_cases.md`, in the same way, and decide where the facade's
-  settings, such as the session and token validities and the roles, stand,
-  since every public function of a documented facade belongs to a use case.
+- [x] **11.32** Publish the printable use cases of the `Identity` context,
+  `identity_use_cases.md`, in the same way: fourteen use cases, one per use
+  case module, `LinkMember` among them, which only other use cases call. The
+  session's and the personal tokens' settings belong to the use cases whose
+  modules serve them, and the rules of a user or a key that read a struct or
+  a constant, such as the roles, are named as no use case. The context's
+  diagram may take most of its printed page.
 - [ ] **11.33** Publish the printable use cases of the `Ledger` context,
   `ledger_use_cases.md`, in the same way: programs, wallets, movements,
   transactions, activity, overview, and reconciliation, and decide where its
