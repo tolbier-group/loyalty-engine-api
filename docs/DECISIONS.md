@@ -3933,3 +3933,53 @@ its stores.
 - A test that changes state through a facade records an entry, so it stubs
   the audit ports, through `DataCase.stub_audit_log/0` or the
   `EntryRecorder` double, and accepting a file needs the database.
+
+## D75. Draw the whole application with Graphviz on a tiled poster
+
+**Status.** Accepted in step 11.39.
+
+**Context.** The review of section 11 asked for one picture of the whole
+application, from its endpoints and OTP services through its facades, use cases,
+ports, and adapters to its tables and external services, printed on 16 A4
+portrait pages to lay out 4 by 4 on a board, and kept in step with the code. The
+graph has about 190 nodes and 270 edges, in one band per context and one column
+per layer. Mermaid, which draws the other documents' diagrams, lays out a graph
+of that size poorly and cannot hold columns across bands.
+
+**Decision.**
+
+- **Generated, not drawn.** `LoyaltyEngineApi.ArchitectureGraph` builds the
+  graph in Graphviz's DOT language from the router, the applications'
+  supervision trees, the use cases documents, which their coherence test keeps
+  in step with the code, and the references in the modules' sources. The DOT is
+  committed as `docs/architecture/poster.dot`, and `ArchitectureGraphTest` fails
+  when the code would generate another one; it needs no Graphviz, so it runs in
+  CI.
+- **Laid out by Graphviz's `dot`.** Clusters make the bands and ranks the
+  columns (`rankdir=LR`, `newrank=true`). A call between two use cases of one
+  context, which would run along a column, is written in the caller's label
+  instead, and a call back to another context's facade does not constrain the
+  layout.
+- **Tiled by Chrome.** `bin/architecture-poster` prints one HTML page per tile
+  through headless Chrome, as the other prints are made, each A4 page showing
+  its part of the SVG with a 10 mm margin, 4 mm of overlap past its inner edges,
+  crop marks, and its position, A1 to D4. It needs no other tool, such as
+  mutool, and fails when the smallest text would print under 7 pt.
+- **Tied to its graph.** `docs/architecture/prints.json` records the poster's
+  PDF and SVG with `poster.dot` and the Graphviz version as their sources, as
+  step 11.38 records the other prints, so a graph that changes without its
+  poster fails `PrintsTest`. The poster carries the start of the graph's
+  SHA-256, not a commit, which would change it at every commit.
+
+**Reason.** Graphviz is the standard renderer for layered graphs of this size
+and is easy to install; generating the DOT from the code makes the poster as
+trustworthy as the tests that check its sources, and committing the DOT lets CI
+check the poster without rendering it.
+
+**Consequences.**
+
+- Regenerating the poster needs mix, Graphviz, pdfinfo, and Chrome.
+- The layout is Graphviz's: the bands' order and the edges' routes may move when
+  the graph changes.
+- The drawing area is 760 × 1108 mm, the 16 pages less their margins, so a
+  poster that outgrows it at 7 pt must lose detail, not size.

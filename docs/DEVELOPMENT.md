@@ -213,8 +213,9 @@ when:
 ## Prints and their sources
 
 Since step 11.38 each folder of prints keeps a `prints.json`, which its
-script writes after printing: `docs/use-cases/prints.json` and
-`docs/data-model/prints.json`. For each print it lists its sources, the
+script writes after printing: `docs/use-cases/prints.json`,
+`docs/data-model/prints.json`, and, since step 11.39,
+`docs/architecture/prints.json`. For each print it lists its sources, the
 documents, the index, the diagram, and the style it is made from, the pinned
 tools that change it, such as mermaid-cli, and the SHA-256 fingerprint of
 both, which `bin/lib/prints.py` computes. `PrintsTest` computes the same
@@ -222,12 +223,41 @@ fingerprint from the files and fails, naming the script to run, when a
 source changed after its print, when a document of the folder has no print,
 or when a print or a source is missing. It needs none of the printing tools,
 so it runs in CI. When a test of a document fails, update the document, then
-run its script, `bin/use-cases-pdf` or `bin/data-model-pdf`, and commit the
-prints with their `prints.json`.
+run its script, `bin/use-cases-pdf`, `bin/data-model-pdf`, or
+`bin/architecture-poster`, and commit the prints with their `prints.json`.
 
 A print made again from the same sources is not the same file: Chrome
 writes the time of the print into it, and its bytes vary slightly. Commit a
 print only when its text or its pages changed, and `prints.json` in any case.
+
+## Architecture poster
+
+`docs/architecture/` holds the poster of the whole application, since step
+11.39 (D75): `poster.dot`, its Graphviz graph, `poster.svg`, the graph laid
+out, and `poster.pdf`, its print on 16 A4 portrait pages to lay out 4 by 4,
+columns A to D from left to right and rows 1 to 4 from top to bottom. Each
+page keeps a 10 mm margin, shows 4 mm of its neighbours past its inner
+edges, and marks its part's corners: trim along the marks and butt the
+pages together.
+
+`LoyaltyEngineApi.ArchitectureGraph`, in the API's test support, builds the
+graph from the router, the applications' supervision trees, the use cases
+documents, and the references in the modules' sources.
+`ArchitectureGraphTest` fails when `poster.dot` is not the graph the code
+gives, and `PrintsTest` when the PDF or the SVG is older than `poster.dot`.
+After a change to a route, a supervised process, a use case, a port, an
+adapter, or a schema, regenerate the poster:
+
+```bash
+bin/architecture-poster
+```
+
+It writes `poster.dot` through `mix run` in the test environment, lays it
+out with Graphviz's `dot`, prints the pages with `google-chrome`, or
+`CHROME` set to another Chromium binary, and counts them with `pdfinfo`. It
+fails when the poster's smallest text would print under 7 pt: then give the
+graph less detail. Graphviz is a package of most systems, such as
+`sudo apt install graphviz`.
 
 ## Configuration
 

@@ -20,6 +20,17 @@ since step 7.6 the partner's programs. Since step 7.6 every ledger operation
 acts for one partner (D45), and since step 7.7 partners enrol their customers
 and reach only those members (D46).
 
+### The whole application on one poster
+
+[`architecture/poster.pdf`](architecture/poster.pdf), since step 11.39, draws
+the whole application on 16 A4 portrait pages, to lay out 4 by 4: one band
+per context, and one for the platform's processes, and one column per layer,
+from the endpoints and the supervised OTP services through the facades, the
+use cases, the ports, and the adapters to the tables and the external
+services; [`poster.svg`](architecture/poster.svg) holds it whole, for the
+screen. `bin/architecture-poster` generates it from the code (D75), and the
+test suite fails when it falls behind.
+
 ### Applications
 
 | Application | Contents today |

@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""Regenerates the architecture poster, docs/architecture/poster.pdf (D75).
+
+It writes docs/architecture/poster.dot from the code and the use cases
+documents, through LoyaltyEngineApi.ArchitectureGraph in the test
+environment; lays it out with Graphviz's dot as poster.svg; and prints it
+through headless Chrome on 16 A4 portrait pages, to lay out 4 by 4 on a
+board: columns A to D from left to right, rows 1 to 4 from top to bottom.
+Each page keeps a 10 mm margin that any printer prints within, shows 4 mm of
+its neighbours' content past each inner edge, and marks the corners of its
+part with crop marks; trim along them and butt the pages together.
+
+It then records the prints' source, poster.dot, in
+docs/architecture/prints.json, which the test suite checks
+(bin/lib/prints.py); ArchitectureGraphTest checks poster.dot against the
+code.
+
+Usage: bin/architecture-poster. Needs mix, dot (Graphviz), pdfinfo
+(poppler-utils), and google-chrome, or CHROME set to another Chromium
+binary.
+"""
+import hashlib
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import prints  # noqa: E402
+
+DIR = prints.ROOT / "docs" / "architecture"
+CHROME = os.environ.get("CHROME", "google-chrome")
+COLUMNS, ROWS = "ABCD", 4
+PAGE_W, PAGE_H = 210, 297  # mm, A4 portrait
+MARGIN, OVERLAP = 10, 4  # mm
+CELL_W, CELL_H = PAGE_W - 2 * MARGIN, PAGE_H - 2 * MARGIN
+SMALLEST_FONT = 8  # pt, the smallest text of ArchitectureGraph
+READABLE = 7  # pt, the smallest text the print must keep
+PT = 25.4 / 72  # mm per point
+
+
+def write_dot():
+    """poster.dot, from the code, through mix in the test environment."""
+    dot = DIR / "poster.dot"
+    expression = f'File.write!({str(dot)!r}, LoyaltyEngineApi.ArchitectureGraph.dot())'
+    subprocess.run(["mix", "run", "--no-start", "-e", expression.replace("'", '"')],
+                   cwd=prints.ROOT / "apps" / "loyalty_engine_api", check=True,
+                   env=dict(os.environ, MIX_ENV="test"), stdout=subprocess.DEVNULL)
+    return dot
+
+
+def graphviz():
+    """The pinned name of the installed Graphviz, such as graphviz@2.42.4."""
+    found = subprocess.run(["dot", "-V"], capture_output=True, text=True, check=True)
+    return "graphviz@" + re.search(r"version (\S+)", found.stderr)[1]
+
+
+def layout(dot):
+    svg = DIR / "poster.svg"
+    subprocess.run(["dot", "-Tsvg", str(dot), "-o", str(svg)], check=True)
+    size = re.search(r'<svg width="([\d.]+)pt" height="([\d.]+)pt"', svg.read_text())
+    return svg, float(size[1]) * PT, float(size[2]) * PT
+
+
+def tiles(svg, width, height, mark):
+    """The HTML of the 16 pages, each showing its part of the scaled poster."""
+    area_w, area_h = len(COLUMNS) * CELL_W, ROWS * CELL_H
+    scale = min(area_w / width, area_h / height)
+    left, top = (area_w - width * scale) / 2, (area_h - height * scale) / 2
+    pages = []
+    for row in range(ROWS):
+        for column, letter in enumerate(COLUMNS):
+            # The overlap past the inner edges only.
+            west = OVERLAP if column > 0 else 0
+            north = OVERLAP if row > 0 else 0
+            east = OVERLAP if column < len(COLUMNS) - 1 else 0
+            south = OVERLAP if row < ROWS - 1 else 0
+            image = (f'<img src="{svg.as_uri()}" style="left:{left - column * CELL_W + west}mm;'
+                     f'top:{top - row * CELL_H + north}mm;width:{width * scale}mm">')
+            window = (f'<div class="window" style="left:{MARGIN - west}mm;top:{MARGIN - north}mm;'
+                      f'width:{CELL_W + west + east}mm;height:{CELL_H + north + south}mm">'
+                      f"{image}</div>")
+            label = (f'<div class="label"><b>{letter}{row + 1}</b> of A1–D4 · columns A–D left '
+                     f"to right, rows 1–4 top to bottom · graph {mark}</div>")
+            pages.append(f'<div class="page">{window}{crop_marks()}{label}</div>')
+
+    css = f"""
+      @page {{ size: A4 portrait; margin: 0; }}
+      body {{ margin: 0; }}
+      .page {{ position: relative; width: {PAGE_W}mm; height: {PAGE_H}mm; overflow: hidden;
+               break-after: page; }}
+      .window {{ position: absolute; overflow: hidden; }}
+      .window img {{ position: absolute; }}
+      .mark {{ position: absolute; background: #000; }}
+      .label {{ position: absolute; right: {MARGIN + 1}mm; bottom: {MARGIN + 1}mm;
+                font: 7pt "Liberation Sans", sans-serif; background: rgba(255,255,255,.85);
+                padding: 0.6mm 1.2mm; border: 0.2mm solid #94a3b8; }}
+    """
+    return (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+            f"<title>Loyalty Engine API poster</title><style>{css}</style></head>"
+            f"<body>{''.join(pages)}</body></html>"), scale
+
+
+def crop_marks():
+    """Short lines in the margin, outside the overlap, along the part's edges."""
+    reach = MARGIN - OVERLAP - 1  # mm from the page's edge to the overlap
+    marks = []
+    for x in (MARGIN, MARGIN + CELL_W):
+        for y, h in ((1, reach - 1), (PAGE_H - reach, reach - 1)):
+            marks.append(f"left:{x - 0.1}mm;top:{y}mm;width:0.2mm;height:{h}mm")
+    for y in (MARGIN, MARGIN + CELL_H):
+        for x, w in ((1, reach - 1), (PAGE_W - reach, reach - 1)):
+            marks.append(f"left:{x}mm;top:{y - 0.1}mm;width:{w}mm;height:0.2mm")
+    return "".join(f'<div class="mark" style="{style}"></div>' for style in marks)
+
+
+def print_pdf(html, pdf):
+    with tempfile.TemporaryDirectory() as tmp:
+        source = Path(tmp) / "poster.html"
+        source.write_text(html)
+        subprocess.run([CHROME, "--headless", "--disable-gpu", "--no-pdf-header-footer",
+                        "--allow-file-access-from-files", f"--print-to-pdf={pdf}",
+                        source.as_uri()],
+                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def pages(pdf):
+    info = subprocess.run(["pdfinfo", pdf], capture_output=True, text=True, check=True).stdout
+    return int(re.search(r"^Pages:\s+(\d+)", info, re.M)[1])
+
+
+def main():
+    dot = write_dot()
+    svg, width, height = layout(dot)
+    mark = hashlib.sha256(dot.read_bytes()).hexdigest()[:12]
+    html, scale = tiles(svg, width, height, mark)
+    smallest = SMALLEST_FONT * scale
+    if smallest < READABLE:
+        sys.exit(f"the poster's smallest text would print at {smallest:.1f} pt, under "
+                 f"{READABLE} pt: give ArchitectureGraph less detail")
+
+    pdf = DIR / "poster.pdf"
+    print_pdf(html, pdf)
+    print(f"poster.pdf: {pages(pdf)} pages, scale {scale:.2f}, smallest text {smallest:.1f} pt")
+
+    folder = DIR.relative_to(prints.ROOT)
+    sources = [str(dot.relative_to(prints.ROOT))]
+    prints.record(folder, "bin/architecture-poster", f"{folder}/poster.dot", {
+        f"{folder}/poster.pdf": (sources, [graphviz()]),
+        f"{folder}/poster.svg": (sources, [graphviz()]),
+    })
+
+
+if __name__ == "__main__":
+    main()

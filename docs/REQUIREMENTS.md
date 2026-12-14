@@ -709,13 +709,15 @@ with a step for each improvement that the review finds.
   each error code a use case cites is in its modules' and facade's types or
   source, or the API's, and that each audit action it cites is an action of
   `Audit`, with every action its module records cited.
-- [ ] **11.39** Print the whole application as one poster of 16 A4 portrait
+- [x] **11.39** Print the whole application as one poster of 16 A4 portrait
   pages, laid out 4 by 4 on a board, an A0 sheet in all: generate from the code,
-  not by hand, a diagram of every endpoint, OTP service, facade, use case, port,
-  adapter, and external resource, tables, mailer, and HTTP receivers, in
-  English, one band per context and one column per layer, and tile it with each
-  page's position and crop marks; the test suite fails when the poster falls
-  behind its sources, as the prints of step 11.38 do.
+  not by hand, a Graphviz diagram of every endpoint, OTP service, facade, use
+  case, port, adapter, and external resource, tables, mailer, and HTTP
+  receivers, in English, one band per context and one column per layer, and
+  tile it through Chrome with each page's position, overlap, and crop marks,
+  its smallest text at 7 pt or more (D75); the test suite fails when the
+  committed graph is not the one the code gives, or the poster falls behind
+  its graph, as the prints of step 11.38 do.
 
 Acceptance: every improvement that the review accepted is delivered, and the
 documentation describes the result.

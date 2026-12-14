@@ -72,6 +72,11 @@ defmodule LoyaltyEngineApi.UseCasesDocument do
   @spec read() :: String.t()
   def read, do: Enum.map_join(@paths, "\n\n", &(&1 |> File.read!() |> without_diagrams()))
 
+  @doc "Each context with its document, without its diagrams, in the order of `contexts/0`."
+  @spec documents() :: [{String.t(), String.t()}]
+  def documents,
+    do: Enum.zip(@contexts, Enum.map(@paths, &(&1 |> File.read!() |> without_diagrams())))
+
   @doc "The contexts with a document, after the names of their files."
   @spec contexts() :: [String.t()]
   def contexts, do: @contexts
