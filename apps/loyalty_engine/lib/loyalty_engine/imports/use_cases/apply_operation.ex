@@ -14,8 +14,8 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyOperation do
   alias LoyaltyEngine.Ledger.Transaction
   alias LoyaltyEngine.Members
 
-  # An import notifies no movement, and needs only the id of its transaction.
-  @opts [notify: false, load: false]
+  # An import notifies no movement.
+  @opts [notify: false]
 
   # The fields of a movement, in the order their errors are reported.
   @fields [:currency, :amount, :external_reference]

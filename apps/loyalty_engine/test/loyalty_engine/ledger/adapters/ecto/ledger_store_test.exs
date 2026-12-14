@@ -583,29 +583,4 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       assert LedgerStore.list_partner_transactions(other, page) == {:ok, %{entries: [], total: 0}}
     end
   end
-
-  describe "a movement that is not loaded back" do
-    test "[BE_10_16] is recorded as any other", ctx do
-      assert {:ok, %Transaction{entries: %Ecto.Association.NotLoaded{}} = earn} =
-               LedgerStore.earn(@partner, request(ctx), load: false)
-
-      assert {:ok, %Transaction{entries: %Ecto.Association.NotLoaded{}}} =
-               LedgerStore.redeem(@partner, redeem_request(ctx, %{}), load: false)
-
-      assert member_balance(ctx.wallet_id) == [[70]]
-
-      assert {:ok, %Transaction{entries: [%Entry{amount: -100}, %Entry{amount: 100}]}} =
-               LedgerStore.fetch_transaction(@partner, earn.public_id)
-    end
-
-    test "[BE_10_16] gives its first transaction when repeated", ctx do
-      {:ok, %Transaction{id: id}} = LedgerStore.earn(@partner, request(ctx), load: false)
-
-      assert {:ok, %Transaction{id: ^id, entries: %Ecto.Association.NotLoaded{}}} =
-               LedgerStore.earn(@partner, request(ctx), load: false)
-
-      assert {:ok, %Transaction{id: ^id, entries: [_, _]}} =
-               LedgerStore.earn(@partner, request(ctx))
-    end
-  end
 end

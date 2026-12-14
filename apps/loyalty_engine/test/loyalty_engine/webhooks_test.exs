@@ -7,6 +7,7 @@ defmodule LoyaltyEngine.WebhooksTest do
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
 
   alias LoyaltyEngine.Audit.Adapters.Ecto.EntryStore
+  alias LoyaltyEngine.Bridges.LedgerMembers
   alias LoyaltyEngine.Bridges.MovementWebhooks
   alias LoyaltyEngine.Bridges.PartnerWebhooks
   alias LoyaltyEngine.Imports.Adapters.Ecto.ImportStore
@@ -44,6 +45,7 @@ defmodule LoyaltyEngine.WebhooksTest do
           EnrolmentMailer,
           WalletStore,
           LedgerStore,
+          LedgerMembers,
           ProgramStore,
           MovementWebhooks,
           PartnerWebhooks,
@@ -74,6 +76,7 @@ defmodule LoyaltyEngine.WebhooksTest do
     {:ok, %{entries: [wallet]}} = Ledger.list_wallets(partner, enrolment.member.public_id, %{})
 
     %{
+      actor: LoyaltyEngine.TestActors.user!(),
       partner: partner,
       currency: currency,
       wallet: wallet.public_id,
@@ -87,12 +90,16 @@ defmodule LoyaltyEngine.WebhooksTest do
   end
 
   defp earn(ctx, key \\ "order-1", amount \\ 100) do
-    Ledger.earn_points(ctx.partner, %{
-      wallet_id: ctx.wallet,
-      currency: ctx.currency,
-      amount: amount,
-      idempotency_key: key
-    })
+    Ledger.earn_points(
+      ctx.partner,
+      %{
+        wallet_id: ctx.wallet,
+        currency: ctx.currency,
+        amount: amount,
+        idempotency_key: key
+      },
+      ctx.actor
+    )
   end
 
   defp public_address, do: FakeAddressResolver.public_address() |> :inet.ntoa() |> to_string()
@@ -121,19 +128,27 @@ defmodule LoyaltyEngine.WebhooksTest do
       {:ok, _earn} = earn(ctx)
 
       {:ok, redemption} =
-        Ledger.redeem_points(ctx.partner, %{
-          wallet_id: ctx.wallet,
-          currency: ctx.currency,
-          amount: 30,
-          idempotency_key: "discount-1"
-        })
+        Ledger.redeem_points(
+          ctx.partner,
+          %{
+            wallet_id: ctx.wallet,
+            currency: ctx.currency,
+            amount: 30,
+            idempotency_key: "discount-1"
+          },
+          ctx.actor
+        )
 
       {:ok, _reversal} =
-        Ledger.reverse_transaction(ctx.partner, %{
-          transaction_id: redemption.public_id,
-          reason: "refund",
-          idempotency_key: "undo-1"
-        })
+        Ledger.reverse_transaction(
+          ctx.partner,
+          %{
+            transaction_id: redemption.public_id,
+            reason: "refund",
+            idempotency_key: "undo-1"
+          },
+          ctx.actor
+        )
 
       assert Enum.map(events(), & &1.type) ==
                [:"transaction.earned", :"transaction.redeemed", :"transaction.reversed"]
@@ -167,12 +182,16 @@ defmodule LoyaltyEngine.WebhooksTest do
 
     test "[BE_8_2] a rejected movement records and enqueues nothing", ctx do
       assert {:error, :insufficient_balance} =
-               Ledger.redeem_points(ctx.partner, %{
-                 wallet_id: ctx.wallet,
-                 currency: ctx.currency,
-                 amount: 30,
-                 idempotency_key: "discount-1"
-               })
+               Ledger.redeem_points(
+                 ctx.partner,
+                 %{
+                   wallet_id: ctx.wallet,
+                   currency: ctx.currency,
+                   amount: 30,
+                   idempotency_key: "discount-1"
+                 },
+                 ctx.actor
+               )
 
       assert events() == []
       refute_enqueued(worker: DeliveryWorker)

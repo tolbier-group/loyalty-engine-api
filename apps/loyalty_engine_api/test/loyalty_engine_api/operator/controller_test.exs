@@ -45,12 +45,16 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
     enrol_member!(Map.put(attrs, :customer_reference, "D-1"))
 
     {:ok, _earned} =
-      Ledger.earn_points(acme.public_id, %{
-        wallet_id: wallet_id,
-        currency: "ACME",
-        amount: 30,
-        idempotency_key: "operator-test"
-      })
+      Ledger.earn_points(
+        acme.public_id,
+        %{
+          wallet_id: wallet_id,
+          currency: "ACME",
+          amount: 30,
+          idempotency_key: "operator-test"
+        },
+        LoyaltyEngine.TestActors.user!()
+      )
 
     %{acme: acme, member_id: member_id}
   end

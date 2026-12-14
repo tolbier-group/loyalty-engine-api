@@ -97,7 +97,7 @@ The wallet has no accounts yet: Ada has no points in any program.
 
 ## Step 2. Earn 100 points
 
-Implemented in the domain since step 6.8, as `Ledger.earn_points/1`. The
+Implemented in the domain since step 6.8, as `Ledger.earn_points/4`. The
 partner awards Ada 100 DEMO for a purchase, with the idempotency key
 `order-42`.
 
@@ -109,7 +109,9 @@ partner awards Ada 100 DEMO for a purchase, with the idempotency key
 4. Insert two entries: −100 from `issuance`, +100 into Ada's account. They sum
    to zero.
 5. Add 100 to the balance of Ada's account.
-6. Commit. The database checks at commit that the entries sum to zero.
+6. Since step 11.28, record `points_earned` in the audit log, with whoever
+   awarded the points, Ada's email, and the amount (D57, D58).
+7. Commit. The database checks at commit that the entries sum to zero.
 
 `accounts`, with the new row
 
@@ -166,7 +168,7 @@ answer would be `422 idempotency_key_reused`.
 
 ## Step 4. Redeem 30 points
 
-Implemented in the domain since step 6.9, as `Ledger.redeem_points/1`. Ada
+Implemented in the domain since step 6.9, as `Ledger.redeem_points/4`. Ada
 spends 30 DEMO on a discount.
 
 1. Insert the transaction and two entries: −30 from Ada's account, +30 into
@@ -221,7 +223,7 @@ sequenceDiagram
 
 ## Step 6. Reverse the redemption
 
-Implemented in the domain since step 6.10, as `Ledger.reverse_transaction/1`.
+Implemented in the domain since step 6.10, as `Ledger.reverse_transaction/3`.
 The discount was not delivered, so the partner reverses transaction 2 with the
 reason `reward_not_delivered`, one of the codes of the `reversal_reasons`
 catalog.

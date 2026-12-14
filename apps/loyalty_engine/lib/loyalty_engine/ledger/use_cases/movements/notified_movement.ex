@@ -9,14 +9,10 @@ defmodule LoyaltyEngine.Ledger.UseCases.Movements.NotifiedMovement do
   alias LoyaltyEngine.Infrastructure.Config
   alias LoyaltyEngine.Infrastructure.Transaction, as: DatabaseTransaction
   alias LoyaltyEngine.Ledger.Ports.MovementNotifier
-  alias LoyaltyEngine.Ledger.Ports.PointsMover
   alias LoyaltyEngine.Ledger.Transaction
 
-  @typedoc """
-  Options of a movement: whether to notify it, and whether to load the
-  transaction back, as a notification needs; both `true` by default.
-  """
-  @type opts :: [{:notify, boolean()} | PointsMover.opt()]
+  @typedoc "Options of a movement: whether to notify it, `true` by default."
+  @type opts :: [{:notify, boolean()}]
 
   @doc "Moves through `move` and notifies the partner's movement it returns."
   @spec run(Ecto.UUID.t(), (-> {:ok, Transaction.t()} | {:error, reason}), opts()) ::

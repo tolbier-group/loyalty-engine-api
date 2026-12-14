@@ -8,10 +8,10 @@ defmodule LoyaltyEngine.Ledger.RequestFields do
   alias LoyaltyEngine.Audit.Actor
 
   @typedoc """
-  Who acts (D52): a user or an API key, or the system or `nil` for the
-  platform's own tasks, which a request records as no one.
+  Who acts (D52): a user or an API key, or a system actor, which a request
+  records as no one.
   """
-  @type actor :: Actor.t() | nil
+  @type actor :: Actor.t()
 
   @typedoc "Why a field is invalid."
   @type error_code :: :required | :invalid_format | :not_positive | :too_large | :too_long
@@ -100,6 +100,5 @@ defmodule LoyaltyEngine.Ledger.RequestFields do
     do: {:ok, %{request | acted_by_api_key_id: api_key_id}}
 
   def put_actor(result, {:system, _id, _name}), do: result
-  def put_actor(result, nil), do: result
   def put_actor({:error, _reason} = error, _actor), do: error
 end

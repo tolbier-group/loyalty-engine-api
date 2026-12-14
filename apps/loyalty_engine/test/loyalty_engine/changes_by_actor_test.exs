@@ -9,7 +9,10 @@ defmodule LoyaltyEngine.ChangesByActorTest do
 
   @changes [
     {LoyaltyEngine.Members, :enrol, 4},
-    {LoyaltyEngine.Members, :rename, 3}
+    {LoyaltyEngine.Members, :rename, 3},
+    {LoyaltyEngine.Ledger, :earn_points, 4},
+    {LoyaltyEngine.Ledger, :redeem_points, 4},
+    {LoyaltyEngine.Ledger, :reverse_transaction, 3}
   ]
 
   test "[BE_11_27] each facade function that changes state takes the actor" do

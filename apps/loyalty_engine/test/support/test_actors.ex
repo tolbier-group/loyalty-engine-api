@@ -10,4 +10,13 @@ defmodule LoyaltyEngine.TestActors do
 
   @doc "A user, by a fixed public id, with its email."
   def test_actor, do: {:user, "bc56ceff-65c0-453e-9426-c6d4a5b27ae8", "test@example.com"}
+
+  @doc """
+  A user of its own, inserted, for a change that records who made it, such as
+  a movement, whose user must exist (D52).
+  """
+  def user! do
+    email = "actor.#{System.unique_integer([:positive])}@example.com"
+    {:user, LoyaltyEngine.SqlConstraints.insert_user!(email), email}
+  end
 end

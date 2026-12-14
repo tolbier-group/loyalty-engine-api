@@ -464,15 +464,18 @@ sequenceDiagram
     M-->>R: Ada
     R->>L: fetch_wallet_id(Ada)
     L-->>R: the id of Ada's wallet
-    R->>L: earn_points(Acme, 100 ACME, actor, notify: false, load: false)
+    R->>L: earn_points(Acme, 100 ACME, actor, notify: false)
     L->>DB: BEGIN
     L->>DB: INSERT the transaction, unless its key has one
     alt the key is new
       L->>DB: INSERT its entries and UPDATE the balance
+      L->>DB: SELECT the transaction's entries and the member's email
+      L->>DB: INSERT the audit entry, points_earned
       L->>DB: COMMIT
       L-->>R: the new transaction
       Note over R: applied, with the transaction
     else the key has the same operation
+      L->>DB: INSERT the audit entry, which is already there
       L->>DB: COMMIT, with nothing changed
       L-->>R: the first transaction
       Note over R: applied, with the first transaction
@@ -484,16 +487,16 @@ sequenceDiagram
   end
 ```
 
-Four things differ from a movement made through the API:
+Three things differ from a movement made through the API:
 
 - **The idempotency key** is `import:<partner>:<operationId>`, such as
   `import:Acme:op-1`, so the partner's own id identifies an operation in every
   file it uploads.
-- **The actor** is whoever uploaded the file.
+- **The actor** is whoever uploaded the file. Since step 11.28 the ledger
+  records each operation in the audit log as them, as it records any other
+  movement, which takes a new operation up to 18 queries.
 - **No webhook** is sent: a file could cause thousands. The import sends one
   when it ends.
-- **The transaction is not loaded back**, with `load: false`: the row keeps
-  only its id. A new operation so takes 11 queries.
 
 A redemption of more points than the customer has fails with
 `insufficient_balance`, as it does through the API.

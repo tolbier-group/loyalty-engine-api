@@ -46,11 +46,15 @@ defmodule LoyaltyEngineApi.MemberWallets.ControllerTest do
     {:ok, _lin} = move(:earn_points, acme, lin_wallet, "ACME", 99, "e-3")
 
     {:ok, _reversal} =
-      Ledger.reverse_transaction(acme.public_id, %{
-        transaction_id: redeemed.public_id,
-        reason: "refund",
-        idempotency_key: "v-1"
-      })
+      Ledger.reverse_transaction(
+        acme.public_id,
+        %{
+          transaction_id: redeemed.public_id,
+          reason: "refund",
+          idempotency_key: "v-1"
+        },
+        LoyaltyEngine.TestActors.user!()
+      )
 
     user = member_user!(ada_id)
 
@@ -74,7 +78,8 @@ defmodule LoyaltyEngineApi.MemberWallets.ControllerTest do
   defp move(fun, partner, wallet_id, currency, amount, key) do
     apply(Ledger, fun, [
       partner.public_id,
-      %{wallet_id: wallet_id, currency: currency, amount: amount, idempotency_key: key}
+      %{wallet_id: wallet_id, currency: currency, amount: amount, idempotency_key: key},
+      LoyaltyEngine.TestActors.user!()
     ])
   end
 

@@ -10,6 +10,7 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
 
   alias LoyaltyEngine.Audit.Adapters.Ecto.EntryStore
   alias LoyaltyEngine.Audit.Entry
+  alias LoyaltyEngine.Bridges.LedgerMembers
   alias LoyaltyEngine.Imports.Import
   alias LoyaltyEngine.Imports.Row
   alias LoyaltyEngine.Imports.UseCases.ApplyRow
@@ -32,7 +33,14 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
   # The doubles that notify an enrolment and a movement have no stub, so a
   # notice fails its row.
   setup do
-    for adapter <- [MemberStore, WalletStore, LedgerStore, PartnerStore, EntryStore],
+    for adapter <- [
+          MemberStore,
+          WalletStore,
+          LedgerStore,
+          LedgerMembers,
+          PartnerStore,
+          EntryStore
+        ],
         do: stub_with_adapter(adapter)
 
     :ok
@@ -145,21 +153,24 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
     assert capture_log(fn -> assert ada() == :applied end) =~ "connection refused"
   end
 
-  describe "an operation" do
-    setup do
-      :applied = ada()
+  # A customer to move the points of, and the user who imports the operation.
+  defp with_operation(_context) do
+    :applied = ada()
 
-      %{
-        user: SqlConstraints.insert_user!("importer.t09@example.com"),
-        data: %{
-          "operation_id" => "op-1",
-          "type" => "earn",
-          "currency" => "DEMO",
-          "amount" => 100,
-          "external_reference" => "order-7"
-        }
+    %{
+      user: SqlConstraints.insert_user!("importer.t09@example.com"),
+      data: %{
+        "operation_id" => "op-1",
+        "type" => "earn",
+        "currency" => "DEMO",
+        "amount" => 100,
+        "external_reference" => "order-7"
       }
-    end
+    }
+  end
+
+  describe "an operation" do
+    setup :with_operation
 
     defp apply_operation(context, changes \\ %{}, reference \\ "C-1", actor \\ nil) do
       ApplyRow.call(%Row{
@@ -236,25 +247,6 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
         assert apply_operation(context, changes) == {:failed, reason}
       end
     end
-
-    test "[BE_10_16] makes at most 11 queries, and reads nothing once it is recorded", context do
-      sources = QueryLog.sources(fn -> {:applied, _id} = apply_operation(context) end)
-
-      # Those before the transaction that moves the points.
-      assert Enum.take_while(sources, & &1) == ["enrolments", "wallets"]
-      assert length(sources) <= 11
-
-      # The last ones: the entries together, the balance, and the commit.
-      assert Enum.take(sources, -4) == ["transactions", "entries", "accounts", nil]
-    end
-
-    test "[BE_10_16] applied again loads nothing of its first transaction", context do
-      {:applied, id} = apply_operation(context)
-
-      sources = QueryLog.sources(fn -> assert apply_operation(context) == {:applied, id} end)
-
-      assert Enum.take(sources, -3) == ["transactions", "transactions", nil]
-    end
   end
 
   test "[BE_11_27] records the customers it enrols and renames as the import's actor" do
@@ -278,5 +270,36 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
              {:member_enrolled, :user, "0b6f8a8e-2c1d-4f5e-9a7b-3c4d5e6f7a8b", member_id},
              {:member_renamed, :user, "0b6f8a8e-2c1d-4f5e-9a7b-3c4d5e6f7a8b", member_id}
            ]
+  end
+
+  describe "the audit entry of an operation" do
+    setup :with_operation
+
+    test "[BE_11_28] records the movement as the import's actor, once when applied again",
+         context do
+      {:applied, id} = apply_operation(context)
+      assert apply_operation(context) == {:applied, id}
+
+      entries =
+        Repo.all(
+          from e in Entry,
+            where: e.action == :points_earned and e.partner_id == ^Partners.demo_partner_id(),
+            select: {e.actor_type, e.actor_id, e.actor_label, e.subject_id, e.details["amount"]}
+        )
+
+      assert entries == [{:user, context.user, "ada@example.com", id, 100}]
+    end
+
+    test "[BE_11_28] makes at most 18 queries, its audit entry the last before the commit",
+         context do
+      sources = QueryLog.sources(fn -> {:applied, _id} = apply_operation(context) end)
+
+      # Those before the transaction that moves the points.
+      assert Enum.take_while(sources, & &1) == ["enrolments", "wallets"]
+      assert length(sources) <= 18
+
+      # The last ones: the member of the entry, the entry, and the commit.
+      assert Enum.take(sources, -4) == ["members", "enrolments", "entries", nil]
+    end
   end
 end
