@@ -29,22 +29,6 @@ defmodule LoyaltyEngineApi.UseCasesDocumentTest do
     assert UseCasesDocument.endpoints(document) -- routes == []
   end
 
-  test "[BE_11_26] gives every function of each facade to a use case", %{document: document} do
-    documented =
-      for {:function, module, function, arity} <- UseCasesDocument.labelled(document, "Facade"),
-          do: {UseCasesDocument.resolve(module), function, arity}
-
-    undocumented =
-      for context <- UseCasesDocument.contexts(),
-          facade = Module.concat(LoyaltyEngine, context),
-          {function, arity} <- widest(facade.__info__(:functions)),
-          {facade, function, arity} not in documented,
-          do: {facade, function, arity}
-
-    assert documented != []
-    assert undocumented == []
-  end
-
   test "[BE_11_26] makes every use case module of each context exactly one use case",
        %{document: document} do
     documented =
@@ -114,6 +98,24 @@ defmodule LoyaltyEngineApi.UseCasesDocumentTest do
           do: {UseCasesDocument.resolve(module), call}
 
     assert Enum.sort(rows) == Enum.sort(listed)
+  end
+
+  test "[BE_11_31] gives every function of each facade to a use case, or names it as none",
+       %{document: document} do
+    documented =
+      for label <- ["Facade", "Not a use case"],
+          {:function, module, function, arity} <- UseCasesDocument.labelled(document, label),
+          do: {UseCasesDocument.resolve(module), function, arity}
+
+    undocumented =
+      for context <- UseCasesDocument.contexts(),
+          facade = Module.concat(LoyaltyEngine, context),
+          {function, arity} <- widest(facade.__info__(:functions)),
+          {facade, function, arity} not in documented,
+          do: {facade, function, arity}
+
+    assert documented != []
+    assert undocumented == []
   end
 
   defp exists?({:module, name}), do: UseCasesDocument.resolve(name) != nil

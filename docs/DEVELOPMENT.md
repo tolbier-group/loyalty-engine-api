@@ -152,9 +152,9 @@ regenerate it whenever the document or the diagram changes.
 
 ## Printable use cases
 
-`docs/use-cases/` holds the printable use cases, since step 11.26: one
-document per context, `<context>_use_cases.md`, so far
-`members_use_cases.md`, with its A4 print, `<context>_use_cases.pdf`; the
+`docs/use-cases/` holds the printable use cases, since step 11.26: one document
+per context, `<context>_use_cases.md`, so far `members_use_cases.md` and
+`partners_use_cases.md`, with its A4 print, `<context>_use_cases.pdf`; the
 index, `use_cases.md`, which lists them and says how to read them; and the
 print's style, `print.css`. Each document describes the use cases of its
 context's facade: each with its actor, entry points, facade functions and use
@@ -186,7 +186,8 @@ when:
   `LoyaltyEngine` or `LoyaltyEngineApi` prefix;
 - an endpoint, such as `GET /api/v1/members`, is not a route of the router;
 - a public function of a documented facade, the context a document's name
-  gives, is on no use case's `**Facade:**` item, by its widest arity;
+  gives, is on no use case's `**Facade:**` item, by its widest arity, nor on
+  a `**Not a use case:**` item;
 - a module of the context's `UseCases` namespace is on no use case's
   `**Module:**` item.
 

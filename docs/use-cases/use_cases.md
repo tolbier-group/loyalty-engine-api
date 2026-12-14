@@ -4,8 +4,8 @@ The printable use cases of each context: what its facade offers its clients,
 who calls it and through which endpoint or context, what each use case checks,
 changes, and answers. Each context has its own document,
 `<context>_use_cases.md`, and its A4 print, `<context>_use_cases.pdf`, which
-starts with this page's guide to reading it. So far they describe `Members`;
-later steps add the other contexts.
+starts with this page's guide to reading it. So far they describe `Members`
+and `Partners`; later steps add the other contexts.
 
 [The domain's use cases](../USE_CASES.md) follow the business across
 contexts, in the roadmap's order; these documents follow the code, context by
@@ -15,6 +15,7 @@ tables each use case touches.
 | Context | Document | Print |
 | --- | --- | --- |
 | `Members` | [Members use cases](members_use_cases.md) | [`members_use_cases.pdf`](members_use_cases.pdf) |
+| `Partners` | [Partners use cases](partners_use_cases.md) | [`partners_use_cases.pdf`](partners_use_cases.pdf) |
 
 ## How to read it
 
@@ -29,20 +30,23 @@ a summary table. Each use case then has:
 - **Facade** and **Module**: the facade's functions and the use case module
   behind them, under `LoyaltyEngine`.
 - **Ports**: the context's ports that the use case calls, each with the
-  adapter functions that implement the callbacks it calls.
+  adapter functions that implement the callbacks it calls, or none when it
+  goes only through other use cases and facades.
 - **Trigger**, **Input**, and **Output**: what starts it, what it takes, with
   its rules, and what it gives back, from the facade and from the API.
 - **Preconditions**, then a sequence diagram of its main flow, from the actor
   to the database.
 - **Main flow**, **Alternative flows and errors**, and
   **Postconditions**.
-- **Example**: a request or an answer of the members endpoints.
+- **Example**: a request or an answer of the context's endpoints.
 - **Tables** and **Other contexts**: what it reads or writes, and what it asks
   of or gives other contexts.
 
-Each use case is one use case module of the context, with every facade
-function that module serves; its print starts a new page and takes two pages
-at most. The comments are of two kinds, as in the data model:
+Each use case is one use case module of the context, with every facade function
+that module serves; its print starts a new page and takes two pages at most. A
+facade function that serves no use case, such as a constant, is on a **Not a use
+case** item of the context, with the reason. The comments are of two kinds, as
+in the data model:
 
 - **Review**: something that may cause problems and deserves a decision.
 - **Note**: a limitation or a detail worth knowing.

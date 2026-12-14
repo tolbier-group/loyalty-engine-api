@@ -655,12 +655,13 @@ with a step for each improvement that the review finds.
   enrols or renames with the import's actor, and remove `AuditTrail` from the
   API, so no controller records the log. Replace D57 with a decision that
   records every change from its use case (D74).
-- [ ] **11.31** Publish the printable use cases of the `Partners` context,
+- [x] **11.31** Publish the printable use cases of the `Partners` context,
   `partners_use_cases.md`, as 11.26 did for `Members`: each use case module
   with its facade functions, diagrams, trigger, input, output, flows, errors,
   tables, effects on other contexts, and example, printed as an A4 PDF, each
   use case on two pages at most, listed by the index and checked by the test
-  suite like `Members`.
+  suite like `Members`; `demo_partner_id/0`, which serves no use case, is
+  named as such, and the test accepts it.
 - [ ] **11.32** Publish the printable use cases of the `Identity` context,
   `identity_use_cases.md`, in the same way, and decide where the facade's
   settings, such as the session and token validities and the roles, stand,
