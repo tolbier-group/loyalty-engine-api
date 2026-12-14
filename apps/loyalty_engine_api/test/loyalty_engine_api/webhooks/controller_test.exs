@@ -60,7 +60,14 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
 
   defp user_token!(email, attrs) do
     {:ok, user} = Identity.register_user(Map.new([{:email, email} | attrs]))
-    {:ok, %{secret: secret}} = Identity.create_personal_token(user, %{name: "tests"})
+
+    {:ok, %{secret: secret}} =
+      Identity.create_personal_token(
+        user,
+        %{name: "tests"},
+        LoyaltyEngine.TestActors.test_actor()
+      )
+
     %{user: user, token: secret}
   end
 
@@ -91,17 +98,25 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
 
   defp earn(%{partner: partner, currency: currency}, key) do
     {:ok, enrolment} =
-      Members.enrol(partner, %{customer_reference: key, name: "Ada", email: "#{key}@example.com"})
+      Members.enrol(
+        partner,
+        %{customer_reference: key, name: "Ada", email: "#{key}@example.com"},
+        LoyaltyEngine.TestActors.test_actor()
+      )
 
     {:ok, %{entries: [wallet]}} = Ledger.list_wallets(partner, enrolment.member.public_id, %{})
 
     {:ok, transaction} =
-      Ledger.earn_points(partner, %{
-        wallet_id: wallet.public_id,
-        currency: currency,
-        amount: 100,
-        idempotency_key: key
-      })
+      Ledger.earn_points(
+        partner,
+        %{
+          wallet_id: wallet.public_id,
+          currency: currency,
+          amount: 100,
+          idempotency_key: key
+        },
+        LoyaltyEngine.TestActors.user!()
+      )
 
     transaction
   end
@@ -256,7 +271,10 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
       %{user: user} = user_token!("importer.t38@demo.example", partner_id: partner)
       file = ~s({"record":"customer","customerReference":"C-1"})
       {:ok, rows} = Imports.read_file(file)
-      {:ok, import} = Imports.accept_file(partner, rows, {:user, user.public_id})
+
+      {:ok, import} =
+        Imports.accept_file(partner, rows, {:user, user.public_id, "ada@example.com"})
+
       :ok = Webhooks.record_import(import)
 
       assert %{"data" => [%{"attributes" => attributes, "id" => id} | _older]} =
@@ -350,8 +368,10 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
              |> Jason.encode!()
              |> String.contains?(secret)
 
+      # The oldest entry is the setup's token (D57).
       assert audit_actions(partner) ==
-               List.duplicate(:webhook_endpoint_set, 3) ++ [:webhook_secret_rotated]
+               List.duplicate(:webhook_endpoint_set, 3) ++
+                 [:webhook_secret_rotated, :personal_token_created]
     end
 
     test "[BE_8_25] sets the share of deliveries the demo receiver fails, from 0 to 100",

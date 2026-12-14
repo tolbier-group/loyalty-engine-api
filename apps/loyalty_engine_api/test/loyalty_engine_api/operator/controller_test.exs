@@ -45,12 +45,16 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
     enrol_member!(Map.put(attrs, :customer_reference, "D-1"))
 
     {:ok, _earned} =
-      Ledger.earn_points(acme.public_id, %{
-        wallet_id: wallet_id,
-        currency: "ACME",
-        amount: 30,
-        idempotency_key: "operator-test"
-      })
+      Ledger.earn_points(
+        acme.public_id,
+        %{
+          wallet_id: wallet_id,
+          currency: "ACME",
+          amount: 30,
+          idempotency_key: "operator-test"
+        },
+        LoyaltyEngine.TestActors.user!()
+      )
 
     %{acme: acme, member_id: member_id}
   end
@@ -59,8 +63,20 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
     {:ok, user} =
       Identity.register_user(%{email: "grace.t29@acme.com", partner_id: acme.public_id})
 
-    {:ok, %{secret: secret}} = Identity.create_personal_token(user, %{name: "tests"})
-    {:ok, %{secret: key}} = Identity.create_api_key(user, user.partner_id, %{name: "tests"})
+    {:ok, %{secret: secret}} =
+      Identity.create_personal_token(
+        user,
+        %{name: "tests"},
+        LoyaltyEngine.TestActors.test_actor()
+      )
+
+    {:ok, %{secret: key}} =
+      Identity.create_api_key(
+        user,
+        user.partner_id,
+        %{name: "tests"},
+        LoyaltyEngine.TestActors.test_actor()
+      )
 
     %{
       user_conn: put_req_header(conn, "authorization", "Bearer " <> secret),

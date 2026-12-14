@@ -25,7 +25,7 @@ and reach only those members (D46).
 | Application | Contents today |
 | --- | --- |
 | `loyalty_engine` | `Infrastructure.Repo`, `Config`, `Page`, `PublicId`, `Transaction`, and `EncryptedBinary`, the `Members`, `Ledger`, `Identity`, `Partners`, `Audit`, `Webhooks`, and `Imports` contexts, and the `Health` capability, each with its ports and adapters, and the `loyalty_engine.create_user`, `loyalty_engine.create_partner`, and `loyalty_engine.seed_members` Mix tasks |
-| `loyalty_engine_api` | Endpoint, `/api` router scopes, the health, members, wallets, programs, transactions, sessions, and users controllers, the `Auth` and `PartnerScope` plugs, `AuditTrail`, the sign-in rate limit, and the shared JSON:API code |
+| `loyalty_engine_api` | Endpoint, `/api` router scopes, the health, members, wallets, programs, transactions, sessions, and users controllers, the `Auth` and `PartnerScope` plugs, the sign-in rate limit, and the shared JSON:API code |
 
 `loyalty_engine_api` depends on `loyalty_engine`. The domain application does
 not depend on Phoenix or on the API application. It does declare
@@ -135,36 +135,39 @@ Each boundary exports its root module. The domain also exports the `Health`,
 `Settings` facades, so the API may use them, but not internal modules such as
 `Repo`, ports, or adapters. Inside the domain, `Members`, `Ledger`, `Identity`,
 `Partners`, `Audit`, `Webhooks`, `Imports`, `Bridges`, `Health`, and
-`Infrastructure` are boundaries too: `Webhooks` depends on `Imports`, `Ledger`,
-`Members`, and `Infrastructure`; `Bridges` on `Identity`, `Imports`, `Ledger`,
+`Infrastructure` are boundaries too: `Webhooks` depends on `Audit`, `Imports`,
+`Ledger`, `Members`, and `Infrastructure`; `Bridges` on `Identity`, `Imports`, `Ledger`,
 `Members`, `Partners`, and `Webhooks`, whose facades it bridges, and nothing
 depends on it but the configuration, so neither `Ledger` nor `Imports` depends
-on `Webhooks` (D62); `Members` depends on `Ledger`, `Partners`, and
-`Infrastructure`, `Partners` on `Identity`, `Ledger`, and `Infrastructure` to
-onboard a partner (D51), `Imports` on `Members`, `Ledger`, and `Infrastructure`,
-`Ledger`, `Identity`, `Audit`, and `Health` only on `Infrastructure`, `Settings`
-on `Identity`, `Imports`, `Infrastructure`, `Ledger`, and `Webhooks`, whose
-limits it gathers (D71), `Identity` exports its `User` and `UserToken` entities,
+on `Webhooks` (D62); `Members` depends on `Audit`, `Ledger`, `Partners`, and
+`Infrastructure`, `Partners` on `Audit`, `Identity`, `Ledger`, and
+`Infrastructure` to onboard a partner (D51) and record its changes, `Imports` on
+`Audit`, `Members`, `Ledger`, and `Infrastructure`, `Ledger` on `Audit`, which
+records its movements, and on `Infrastructure`, `Identity` on `Audit` and
+`Infrastructure`, `Audit` and `Health` only on `Infrastructure`, `Settings` on
+`Identity`, `Imports`, `Infrastructure`, `Ledger`, and `Webhooks`, whose limits
+it gathers (D71), `Identity` exports its `User` and `UserToken` entities,
 `Ledger` its `Program`, `Wallet`, `Transaction`, `Discrepancy`, and its
-`Ports.MovementNotifier`, `Webhooks` its `Endpoint`, `Event`, `Attempt`,
-`Signature`, and `DeliveryPolicy`, `Members` its `Member` and `Enrolment`,
-`Partners` its `Partner`, `Audit` its `Entry`, `Imports` its `Import`,
-`PipelineSupervisor`, and its `Ports.CompletionNotifier`, and `Infrastructure`
-exports `Repo`, `Config`, `Mailer`, `Outage`, `Page`, `PublicId`, `Transaction`,
-and `EncryptedBinary`. The domain boundary checks the API application
-explicitly, so a domain reference to an API module is a `Boundary` violation.
-Violations are compiler warnings, which fail the build only with
-`--warnings-as-errors`. In that mode, a domain reference to the API also fails
-earlier, because Elixir cannot find the module from the domain application.
-`DataCase` is a top-level boundary without checks, compiled only for tests. Both
-test helpers enable the manual sandbox through it, so they do not name `Repo`.
-`ConnCase` also makes the audit log's doubles use its real store through
-`DataCase.stub_audit_log/0`, since every successful write of the API records an
-entry (D57), and the movements' notifier use the real webhooks adapters through
-`DataCase.stub_webhooks/0`, so every partner registered in a test gets its
-endpoint and every movement of the API notifies as in production (D62). The demo
-partner's endpoint comes from the migrations, as every existing partner's, so no
-test creates it; tests that change an endpoint register a partner of their own.
+`Ports.MovementNotifier` and `Ports.MemberLookup`, `Webhooks` its `Endpoint`,
+`Event`, `Attempt`, `Signature`, and `DeliveryPolicy`, `Members` its `Member`
+and `Enrolment`, `Partners` its `Partner`, `Audit` its `Actor` and `Entry`,
+`Imports` its `Import`, `PipelineSupervisor`, and its
+`Ports.CompletionNotifier`, and `Infrastructure` exports `Repo`, `Config`,
+`Mailer`, `Outage`, `Page`, `PublicId`, `Transaction`, and `EncryptedBinary`.
+The domain boundary checks the API application explicitly, so a domain reference
+to an API module is a `Boundary` violation. Violations are compiler warnings,
+which fail the build only with `--warnings-as-errors`. In that mode, a domain
+reference to the API also fails earlier, because Elixir cannot find the module
+from the domain application. `DataCase` is a top-level boundary without checks,
+compiled only for tests. Both test helpers enable the manual sandbox through it,
+so they do not name `Repo`. `ConnCase` also makes the audit log's doubles use
+its real store through `DataCase.stub_audit_log/0`, since every successful write
+of the API records an entry (D74), and the movements' notifier use the real
+webhooks adapters through `DataCase.stub_webhooks/0`, so every partner
+registered in a test gets its endpoint and every movement of the API notifies as
+in production (D62). The demo partner's endpoint comes from the migrations, as
+every existing partner's, so no test creates it; tests that change an endpoint
+register a partner of their own.
 
 ### HTTP behavior
 
@@ -541,9 +544,12 @@ Since step 7.6 every ledger operation acts for one partner (D45). The
 members, wallets, programs, and transactions routes run the
 `partner_scoped` pipeline: `Auth` with `api_keys: true`, which requires
 credentials since step 7.9 (D48), then `PartnerScope`, which assigns
-`:partner_id` and `:actor`, the user or API key that acts. Each controller
-passes the partner as the first argument of the `Ledger` facade, and the
-actor to the movements, which record it (D52). The webhook events' routes
+`:partner_id`. Since step 11.27 `Auth` assigns `:actor` on every
+authenticated route: the user with their email, or the API key with its
+name, as `Audit.Actor` types it. Each controller passes the partner as the
+first argument of the `Ledger` facade, and the actor to the movements, which
+record it (D52), and to every facade function that records its own audit
+entry (D74). The webhook events' routes
 run it too, since step 8.3. The API key routes, and since step 8.3 the
 webhook endpoint's, run `partner_users_scoped`, the same plugs without API
 keys.
@@ -652,7 +658,7 @@ sequenceDiagram
   `Partners.list_partners_by_ids/1` names each program's partner. A chosen
   partner's activity is `GET /api/v1/activity` with `X-Partner-Id` (D52,
   D53).
-- **Onboarding.** `Partners.onboard/2` runs `OnboardPartner`: in one
+- **Onboarding.** `Partners.onboard/3` runs `OnboardPartner`: in one
   transaction it registers the partner, creates its first program through
   `Ledger.create_program/2`, and, given `userEmail`, registers the partner
   user through `Identity.register_user/1`; after the outermost commit it calls
@@ -810,6 +816,8 @@ apps/loyalty_engine/lib/loyalty_engine/
         earn_points.ex
         redeem_points.ex
         reverse_transaction.ex
+        notified_movement.ex  # a movement and its notification (D62)
+        movement_entry.ex     # a movement's audit entry (D57, D58)
       transactions/
         fetch_transaction.ex
         list_transactions.ex  # history of a wallet, newest first
@@ -828,7 +836,8 @@ apps/loyalty_engine/lib/loyalty_engine/
                               # wallet_directory, points_mover,
                               # transaction_history, program_creator,
                               # program_directory, activity_summarizer, ledger_overview,
-                              # ledger_reconciler
+                              # ledger_reconciler, movement_notifier,
+                              # member_lookup
     adapters/ecto/            # WalletStore: wallet_opener and
                               # wallet_directory; LedgerStore:
                               # points_mover, transaction_history,
@@ -840,7 +849,7 @@ apps/loyalty_engine/lib/loyalty_engine/
   partners.ex                 # facade: register/1, fetch_partner/1,
                               # demo_partner_id/0 (D45, D72); for the operator
                               # (D49): list_partners/1,
-                              # list_partners_by_ids/1, onboard/2 (D51),
+                              # list_partners_by_ids/1, onboard/3 (D51),
                               # count_partners/0 (D53)
   partners/
     partner.ex                # entity, Ecto schema, and create_changeset
@@ -907,6 +916,8 @@ apps/loyalty_engine/lib/loyalty_engine/
                               # Webhooks.record_import/1 (D68)
     movement_webhooks.ex      # the ledger's movement_notifier, through
                               # Webhooks.record_movement/2 (D62)
+    ledger_members.ex         # the ledger's member_lookup, through
+                              # Members.fetch_any_member/1 (D57)
   infrastructure/encrypted_binary.ex # Ecto type encrypted with
                                      # AES-256-GCM by :crypto (D62)
   infrastructure/page.ex      # validated page of a collection (D18)
@@ -961,9 +972,9 @@ flowchart LR
   Insert -->|key exists| Replay[same fingerprint: original transaction; otherwise idempotency_key_reused]
 ```
 
-| `earn_points/2` and `redeem_points/2` result | Meaning |
+| `earn_points/4` and `redeem_points/4` result | Meaning |
 | --- | --- |
-| `{:ok, transaction}` | The movement was recorded, or had already been recorded under the same key and request; the transaction has its entries, unless `load: false` was given |
+| `{:ok, transaction}` | The movement was recorded, with its audit entry, or had already been recorded under the same key and request; the transaction has its entries |
 | `{:error, {:invalid, errors}}` | One error code per invalid field; nothing is read or stored |
 | `{:error, :wallet_not_found}` | No wallet has that public id; nothing is stored |
 | `{:error, :program_not_found}` | No program of the partner has that currency; nothing is stored |
@@ -1005,31 +1016,96 @@ partner by its public id, as `Ledger` refers to members (D19), so neither
 `Ledger` nor `Identity` depends on `Partners`; `Release.register_partner/2`
 creates a partner and its first program in one transaction.
 
-Since step 7.21 the API keeps an audit log of every action that changes state
-(D57). A controller makes its change through
-`LoyaltyEngineApi.AuditTrail.record_with/5`, which calls
-`Audit.record_with/4`: in one transaction it runs the change and, when it
-returns `{:ok, result}`, records the action with the actor of the request,
-the API key or the user, with the key's name or the user's email at that
-moment, the partner, and the subject taken from the result. A rejected change
-records nothing, and a failed entry rolls the change back. The partner is the
-one `PartnerScope` chose, or else the user's own; onboarding names the new
-partner, and an operator's personal token has none. `EntryStore` only
-inserts: the unique index on the action, subject, and partner makes a retried
-request, which answers its original transaction again, record nothing new, and
-a statement trigger rejects every update, delete, or truncate of
-`audit.entries`. Operators read it with `GET /api/v1/operator/audit-entries`.
-Sign-in and sign-out are not recorded.
+Since step 7.21 the platform keeps an audit log of every action that changes
+state (D57), and since step 11.30 the use case that makes each change records
+it (D74), whatever calls it: the API, an import, a task, or the console. No
+controller records it. `Audit.record_with/4` runs the change in one
+transaction and, when it returns `{:ok, result}`, records the action with the
+actor, a user or an API key with the user's email or the key's name at that
+moment, or a system actor, and the partner, the subject, and the details that
+the use case takes from the result. A rejected change records nothing, and a
+failed entry rolls the change back. `EntryStore` only inserts: the unique
+index on the action, subject, and partner makes a retried request, which
+answers its original transaction again, record nothing new, and a statement
+trigger rejects every update, delete, or truncate of `audit.entries`.
+Operators read it with `GET /api/v1/operator/audit-entries`. Sign-in and
+sign-out are not recorded, except a sign-in with a demo link.
 
 Since step 7.23 each entry also keeps its details as they were then, in a
-`details` JSON map written with the entry (D58). The controller's `describe`
+`details` JSON map written with the entry (D58). The use case's `entry`
 function returns the subject and the details from the result: a movement's
 member, signed amount, currency, program, and reversed transaction; an
-enrolment's member and customer reference; a key's or token's name; an
-onboarding's partner and program. The transactions controller reads the
-member through `Members.fetch_any_member/1`, and revoking a personal token
-reads it first to keep its name. `AuditEntries.JSON` renders the details in
+enrolment's member and customer reference; a key's or token's name, and a
+key's address ranges; an onboarding's partner and program; an endpoint's
+URL, and whether it is enabled; a redelivered event's id; and an import's
+number of rows. Revoking a personal token deletes it and returns the deleted row,
+to keep its name. Since step 11.28 the ledger's `MovementEntry` takes a
+movement's details instead of the transactions controller: it reads the
+member's email through the ledger's `MemberLookup` port, which
+`Bridges.LedgerMembers` implements with `Members.fetch_any_member/1`, since
+`Members` depends on `Ledger`. `AuditEntries.JSON` renders the details in
 camelCase.
+
+Since step 11.27 a facade function that changes state takes the actor,
+`Audit.Actor`, and its use case records the entry itself, through
+`Audit.record_with/4`, in the transaction of the change, with the partner,
+the subject, and the details it knows (D57). `Members.enrol/4` records
+`member_enrolled` and `Members.rename/3` `member_renamed`, with both names,
+each time it changes the name, so an enrolment is recorded whatever calls it:
+the API with the request's actor, an import with the actor of its upload,
+whose label it keeps, or the `seed_members` task as `Actor.seed()`. Since
+step 11.28 `Ledger.earn_points/4`, `redeem_points/4`, and
+`reverse_transaction/3` record `points_earned`, `points_redeemed`, and
+`transaction_reversed` the same way, so a movement is recorded whatever
+makes it: the API, or an import, each operation as the actor of its upload.
+Since step 11.29 `Identity` records the personal tokens it creates and
+revokes, the API keys it creates, limits, revokes, and archives, and the
+operators it invites and revokes, and `Partners.onboard/3` and
+`invite_user/4` record `partner_onboarded` and `user_invited`, each with the
+partner it knows: a token's user's, if any, a key's, the invited user's, the
+new partner, and none for an operator. These functions take both the user,
+whose role allows the change, and the actor. A system actor,
+`{:system, id, name}`, is declared one by one in `Audit.Actor`, with a fixed
+id, for the job or task that acts without a user or key: `Release` acts as
+`Actor.seed()` when it seeds fake members and as `Actor.release()` when it
+onboards a partner from the console, such as the platform's first one, and
+a test checks that nothing else does. Since step 11.30
+`Webhooks.put_endpoint/3`, `rotate_secret/2`, and `redeliver_event/3` record
+`webhook_endpoint_set`, `webhook_secret_rotated`, and
+`webhook_event_redelivered` for the endpoint's or the event's partner, each
+time, `Imports.accept_file/3` records `import_created` with its number of
+rows, and `Identity.sign_in/1` records `signed_in_with_demo_link` as the demo
+link's operator: the only change whose actor is the user it signs in, so it
+takes no actor. The tests act as
+`TestActors.test_actor/0`, a user, or, when the change records its user, as
+a movement does, as one that `TestActors.user!/0` inserts.
+`ChangesByActorTest` lists the facade functions that change state and fails
+when one does not take the actor, and when a module outside the use cases
+calls `Audit.record_with/4`.
+
+Each of those use cases has one shape: its `call` runs the whole use case,
+its checks and reads too, as the change that `Audit.record_with/4` wraps, and
+an `entry/1` takes the entry from the result. Any error rolls the change back
+and records nothing, wherever it fails; an `entry/1` that answers
+`:unchanged`, as renaming to the same name does, records nothing either. The
+log records changes, not attempts (D74).
+
+```mermaid
+sequenceDiagram
+  participant E as Entry point: controller, import, task, or console
+  participant M as Members facade
+  participant U as EnrolMember
+  participant L as Audit, Transaction, EntryStore
+  E->>M: enrol(partner_id, attrs, actor)
+  M->>U: call(partner_id, attrs, actor)
+  U->>L: record_with(:member_enrolled, actor, change, entry_of)
+  L->>L: BEGIN
+  L->>U: change: find the partner, check, link the member, open the wallet, enrol
+  U-->>L: {:ok, enrolment}
+  L->>L: INSERT entry ... ON CONFLICT DO NOTHING
+  L->>L: COMMIT, then the enrolment notice
+  L-->>E: {:ok, enrolment}
+```
 
 The transaction may wrap others: `Infrastructure.Transaction.run/1` joins the
 transaction already open, and `after_commit/1` defers a job until the
@@ -1040,36 +1116,19 @@ transaction rolls back.
 
 | Action | Recorded by | Subject |
 | --- | --- | --- |
-| `member_enrolled` | `POST /members` | the member |
-| `points_earned`, `points_redeemed` | `POST /wallets/:id/earn`, `/redeem` | the transaction |
-| `transaction_reversed` | `POST /transactions/:id/reversal` | the reversal |
-| `partner_onboarded` | `POST /operator/partners` | the new partner |
-| `api_key_created`, `api_key_allowed_ips_set`, `api_key_revoked`, `api_key_archived` | `POST /api-keys`, `PATCH /api-keys/:id`, `DELETE /api-keys/:id`, `POST /api-keys/:id/archival` | the API key |
-| `personal_token_created`, `personal_token_revoked` | `POST /me/tokens`, `DELETE /me/tokens/:id` | the personal token |
-| `user_invited` | `POST /users` | the invited user |
-| `operator_invited`, `operator_revoked` | `POST /operator/operators`, `DELETE /operator/operators/:id` | a new id per change, with the user's id and email in the details (D64) |
-| `signed_in_with_demo_link` | `POST /sessions` with a demo link's token | a new id per sign-in, with the operator's email in the details (D65) |
-| `webhook_endpoint_set`, `webhook_secret_rotated` | `PUT /webhook-endpoint`, `POST /webhook-endpoint/secret-rotation` | a new id per change |
-| `webhook_event_redelivered` | `POST /webhook-events/:id/redelivery` | a new id per redelivery |
-
-```mermaid
-sequenceDiagram
-  participant C as Client
-  participant T as Controller
-  participant D as Domain facade
-  participant A as AuditTrail
-  participant L as Audit, Transaction, EntryStore
-  C->>T: a write, such as POST /wallets/:id/earn
-  T->>A: record_with(conn, :points_earned, change, subject_of)
-  A->>L: record_with(action, {type, id, label}, change, entry_of)
-  L->>L: BEGIN
-  L->>D: change: earn_points(partner_id, attrs, actor)
-  D-->>L: {:ok, transaction}
-  L->>L: INSERT entry ... ON CONFLICT DO NOTHING
-  L->>L: COMMIT, then the deferred jobs
-  L-->>T: {:ok, transaction}
-  T-->>C: 201
-```
+| `member_enrolled` | `Members.enrol/4`, since step 11.27, from `POST /members`, an import, or a task | the member |
+| `member_renamed` | `Members.rename/3`, since step 11.27, from an import | a new id per renaming, with the member, the customer reference, and both names in the details |
+| `points_earned`, `points_redeemed` | `Ledger.earn_points/4`, `redeem_points/4`, since step 11.28, from `POST /wallets/:id/earn`, `/redeem`, or an import | the transaction |
+| `transaction_reversed` | `Ledger.reverse_transaction/3`, since step 11.28, from `POST /transactions/:id/reversal` | the reversal |
+| `partner_onboarded` | `Partners.onboard/3`, since step 11.29, from `POST /operator/partners` or `Release.register_partner/2` | the new partner |
+| `api_key_created`, `api_key_allowed_ips_set`, `api_key_revoked`, `api_key_archived` | `Identity.create_api_key/4`, `set_api_key_allowed_ips/5`, `revoke_api_key/4`, `archive_api_key/4`, since step 11.29, from `POST /api-keys`, `PATCH /api-keys/:id`, `DELETE /api-keys/:id`, `POST /api-keys/:id/archival` | the API key |
+| `personal_token_created`, `personal_token_revoked` | `Identity.create_personal_token/3`, `revoke_personal_token/3`, since step 11.29, from `POST /me/tokens`, `DELETE /me/tokens/:id` | the personal token |
+| `user_invited` | `Partners.invite_user/4`, since step 11.29, from `POST /users` | the invited user |
+| `operator_invited`, `operator_revoked` | `Identity.invite_operator/3`, `revoke_operator/3`, since step 11.29, from `POST /operator/operators`, `DELETE /operator/operators/:id` | a new id per change, with the user's id and email in the details (D64) |
+| `signed_in_with_demo_link` | `Identity.sign_in/1`, since step 11.30, from `POST /sessions` with a demo link's token | a new id per sign-in, with the operator's email in the details (D65) |
+| `webhook_endpoint_set`, `webhook_secret_rotated` | `Webhooks.put_endpoint/3`, `rotate_secret/2`, since step 11.30, from `PUT /webhook-endpoint`, `POST /webhook-endpoint/secret-rotation` | a new id per change |
+| `webhook_event_redelivered` | `Webhooks.redeliver_event/3`, since step 11.30, from `POST /webhook-events/:id/redelivery` | a new id per redelivery |
+| `import_created` | `Imports.accept_file/3`, since step 11.30, from `POST /imports` | the import |
 
 Reconciling the ledger, since step 6.12, goes through `Ledger.reconcile/0` and
 the `LedgerReconciler` port of `LedgerStore` (D34). Two read-only queries find
@@ -1234,15 +1293,15 @@ of sign-in links counts it.
 
 Since step 7.14 a partner user invites a colleague with `POST /api/v1/users`
 (D59), on the same `partner_users_scoped` routes as the keys, so an API key
-answers `403` `api_key_not_allowed`. `Partners.invite_user/3` checks that the
+answers `403` `api_key_not_allowed`. `Partners.invite_user/4` checks that the
 inviter is a user of the partner, or an operator acting for it (D52), or
 answers `:not_allowed`, which the API renders as `403`
 `partner_user_required`; in one transaction it registers the colleague as a
 user of the partner through `Identity.register_user/1`, and
 `Transaction.after_commit/1` emails the invitation through
-`Identity.invite_user/2`, as onboarding does. The controller records
-`user_invited` with the invited user's email as its details, and a taken or
-invalid email answers `422` on `/data/attributes/email`.
+`Identity.invite_user/2`, as onboarding does. Since step 11.29 the use case
+records `user_invited` with the invited user's email as its details, and a
+taken or invalid email answers `422` on `/data/attributes/email`.
 
 Since step 7.24 `GET /api/v1/users` lists the partner's users, oldest first,
 to the same callers: `Identity.list_partner_users/2` applies the same rule
@@ -1268,7 +1327,7 @@ sequenceDiagram
   participant Id as Identity.ManageOperators
   participant Store as UserStore
   Op->>API: DELETE /operator/operators/:id
-  API->>Id: revoke_operator(current_user, id)
+  API->>Id: revoke_operator(current_user, id, actor)
   Id->>Store: lock_operators([revoker, revoked]) FOR UPDATE
   alt revoker no longer an operator
     Id-->>API: not_allowed, 403
@@ -1276,7 +1335,7 @@ sequenceDiagram
     Id-->>API: self, 409
   else
     Id->>Store: revoke_operator: operator false, delete tokens
-    API->>API: AuditTrail records operator_revoked
+    Id->>Id: record operator_revoked in the same transaction
     API-->>Op: 204
   end
 ```
@@ -1289,8 +1348,9 @@ hash of a new `demo_link` token in place of theirs through the
 emailed link's with the token in its fragment, so the web client's sign-in
 page uses it unchanged. `SignIn` tries the token as a sign-in link, then as
 an invitation, then, while `demo_links_enabled` is on, as an operator's demo
-link, which it does not use up, and says which it was in `via`. The sessions
-controller records `signed_in_with_demo_link` for the last. Revoking the
+link, which it does not use up, and says which it was in `via`. Since step
+11.30 it records `signed_in_with_demo_link` for the last itself, as the
+operator, in the transaction of the new session. Revoking the
 operator deletes the link with their other tokens.
 
 ```mermaid
@@ -1526,10 +1586,10 @@ after each failed one, the answer's time limit, and the signature's
 tolerance, which `DeliveryWorker`, `WebhookClient`, and `Signature` apply and
 `GET /api/v1/settings` publishes (D71).
 
-`Webhooks.put_endpoint/2` creates a partner's `https` endpoint, enabled unless
+`Webhooks.put_endpoint/3` creates a partner's `https` endpoint, enabled unless
 it says otherwise, with a new `whsec_` secret of 32 random bytes, and returns
 the secret once; on an endpoint that exists it changes the URL and whether it is
-enabled and keeps the secret. `Webhooks.rotate_secret/1` replaces the secret and
+enabled and keeps the secret. `Webhooks.rotate_secret/2` replaces the secret and
 returns the new one once. `EndpointStore` keeps one endpoint per partner, the
 secret encrypted through the `EncryptedBinary` Ecto type: AES-256-GCM with OTP's
 `:crypto`, a fresh 12-byte IV per value, and its authentication tag, stored as a
@@ -1580,17 +1640,17 @@ operations, since step 10.4, and completes the import when no row is pending.
 `Imports.read_file/1`: `ImportFile` knows the lines and their order, and
 `ImportRecord` the fields of each. It reads a line at a time and stops at the
 first that is not valid, so blank lines, or lines over the limit, take no
-memory. Only then it calls `Imports.accept_file/3` through the audit trail,
-which records `import_created`, so a file that is rejected opens no transaction.
-The `AcceptFile` use case stores the rows through the `ImportRecorder` port,
-which `ImportStore` implements.
+memory. Only then it calls `Imports.accept_file/3`, so a file that is
+rejected opens no transaction. The `AcceptFile` use case stores the rows
+through the `ImportRecorder` port, which `ImportStore` implements, and since
+step 11.30 records `import_created` itself, in the same transaction.
 
 ```mermaid
 sequenceDiagram
   participant C as Client
   participant I as Imports.Controller
-  participant A as AuditTrail
   participant U as Imports, AcceptFile
+  participant A as Audit
   participant F as ImportFile, ImportRecord
   participant DB as PostgreSQL
   C->>I: POST /api/v1/imports, JSON Lines
@@ -1601,9 +1661,10 @@ sequenceDiagram
     I-->>C: 422, naming the line
   else every line is valid
     F-->>I: rows
-    I->>A: record_with(import_created)
+    I->>U: accept_file(partner, rows, actor)
+    U->>A: record_with(:import_created, actor, change, entry_of)
     A->>DB: begin
-    A->>U: accept_file(partner, rows, actor)
+    A->>U: change
     U->>DB: insert the import and its rows, pending
     A->>DB: insert the audit entry, commit
     I-->>C: 202 with the import
@@ -1695,12 +1756,13 @@ one, with `Members.rename/2`; a missing or blank name or email changes nothing.
 
 `ApplyOperation` finds the customer's wallet through `Members` and `Ledger`, and
 calls `Ledger.earn_points/4` or `Ledger.redeem_points/4` as the actor that
-uploaded the file, with `notify: false`, so it records no webhook event, and
-`load: false`, since it needs only the id of the transaction: loading it back
-would take three queries more, with the customer's account locked. The
-idempotency key is `import:<partner id>:<operationId>`: an operation applied or
-uploaded again answers its first transaction and moves no points. The row keeps
-the public id of its transaction.
+uploaded the file, with `notify: false`, so it records no webhook event.
+Since step 11.28 the ledger records each operation in the audit log, so it
+loads the transaction back and reads the member's email to describe it: an
+operation takes up to 18 queries, seven more than before. The idempotency
+key is `import:<partner id>:<operationId>`: an operation applied or uploaded
+again answers its first transaction and moves no points. The row keeps the
+public id of its transaction.
 
 A row fails with one of these reasons. Those of a customer:
 

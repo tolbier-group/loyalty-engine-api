@@ -4,15 +4,23 @@ defmodule LoyaltyEngine.Members do
   partners' enrolments of them (D46). Every operation of a partner acts for
   it, which sees its members only through its enrolments; the operator's
   views read every member with all their enrolments (D49). Enrolling a new
-  member also opens their wallet in the `Ledger` context.
+  member also opens their wallet in the `Ledger` context. Each function that
+  changes state takes its actor and records the change in the audit log
+  (D57).
   """
 
-  # Members opens wallets through the Ledger facade and reads the partner's
-  # name from Partners; neither calls back.
+  # Members opens wallets through the Ledger facade, reads the partner's name
+  # from Partners, and records its changes in Audit; none calls back.
   use Boundary,
-    deps: [LoyaltyEngine.Infrastructure, LoyaltyEngine.Ledger, LoyaltyEngine.Partners],
+    deps: [
+      LoyaltyEngine.Audit,
+      LoyaltyEngine.Infrastructure,
+      LoyaltyEngine.Ledger,
+      LoyaltyEngine.Partners
+    ],
     exports: [Member, Enrolment]
 
+  alias LoyaltyEngine.Audit.Actor
   alias LoyaltyEngine.Members.Enrolment
   alias LoyaltyEngine.Members.Member
   alias LoyaltyEngine.Members.UseCases.BrowseMembers
@@ -27,8 +35,9 @@ defmodule LoyaltyEngine.Members do
 
   @doc """
   Enrols a partner's customer, linked to the global member with the same
-  email, which is created with their wallet when there is none. The customer
-  gets a notice by email unless `notify: false`.
+  email, which is created with their wallet when there is none, and records
+  the actor's `member_enrolled`. The customer gets a notice by email unless
+  `notify: false`.
 
   Returns the enrolment with its member, `{:error, {:invalid, errors}}` with
   one error code per invalid field, `{:error, :customer_reference_taken}`,
@@ -36,9 +45,9 @@ defmodule LoyaltyEngine.Members do
   `{:error, :partner_not_found}`, or `{:error, :wallet_exists}` when the
   wallet of a new member already exists.
   """
-  @spec enrol(partner_id(), term(), EnrolMember.opts()) ::
+  @spec enrol(partner_id(), term(), Actor.t(), EnrolMember.opts()) ::
           {:ok, Enrolment.t()} | {:error, EnrolMember.error()}
-  defdelegate enrol(partner_id, attrs, opts \\ []), to: EnrolMember, as: :call
+  defdelegate enrol(partner_id, attrs, actor, opts \\ []), to: EnrolMember, as: :call
 
   @doc """
   Lists the partner's enrolments one page at a time, in a stable order by
@@ -67,12 +76,14 @@ defmodule LoyaltyEngine.Members do
     as: :by_reference
 
   @doc """
-  Changes the name the partner gives its customer, or returns
-  `{:error, {:invalid, errors}}` with the error code of the name.
+  Changes the name the partner gives its customer, an enrolment with its
+  member, and records the actor's `member_renamed`, or returns
+  `{:error, {:invalid, errors}}` with the error code of the name. The same
+  name changes and records nothing.
   """
-  @spec rename(Enrolment.t(), term()) ::
+  @spec rename(Enrolment.t(), term(), Actor.t()) ::
           {:ok, Enrolment.t()} | {:error, {:invalid, Enrolment.errors()}}
-  defdelegate rename(enrolment, name), to: RenameMember, as: :call
+  defdelegate rename(enrolment, name, actor), to: RenameMember, as: :call
 
   @doc """
   Lists the partner's enrolments of the members with the public ids, in the

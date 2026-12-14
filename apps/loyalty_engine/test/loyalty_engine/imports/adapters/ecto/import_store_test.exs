@@ -13,9 +13,8 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
   @partner "00000000-0000-4000-8000-000000000001"
 
   defp new_import(total_rows) do
-    actor =
-      {:user,
-       SqlConstraints.insert_user!("importer#{System.unique_integer([:positive])}@example.com")}
+    email = "importer#{System.unique_integer([:positive])}@example.com"
+    actor = {:user, SqlConstraints.insert_user!(email), email}
 
     Import.new(@partner, actor, total_rows)
   end
@@ -53,8 +52,9 @@ defmodule LoyaltyEngine.Imports.Adapters.Ecto.ImportStoreTest do
 
   test "[BE_10_2] the database rejects an import without an actor and a failed row without a reason" do
     assert SqlConstraints.error_code(
-             "INSERT INTO imports.imports (public_id, partner_id, total_rows, inserted_at, updated_at) " <>
-               "VALUES (gen_random_uuid(), $1, 1, now(), now())",
+             "INSERT INTO imports.imports " <>
+               "(public_id, partner_id, total_rows, actor_label, inserted_at, updated_at) " <>
+               "VALUES (gen_random_uuid(), $1, 1, 'nobody', now(), now())",
              [Ecto.UUID.dump!(@partner)]
            ) == :check_violation
 

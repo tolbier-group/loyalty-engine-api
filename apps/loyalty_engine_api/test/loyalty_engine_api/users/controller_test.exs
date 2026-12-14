@@ -123,7 +123,13 @@ defmodule LoyaltyEngineApi.Users.ControllerTest do
 
     test "[BE_7_5] a bearer token manages tokens without a CSRF token" do
       {:ok, user} = Identity.register_user(%{email: "grace.t36@example.com"})
-      {:ok, %{secret: secret}} = Identity.create_personal_token(user, %{name: "CLI"})
+
+      {:ok, %{secret: secret}} =
+        Identity.create_personal_token(
+          user,
+          %{name: "CLI"},
+          LoyaltyEngine.TestActors.test_actor()
+        )
 
       created = create_token(with_bearer(secret), "httpyac")
 
@@ -136,7 +142,13 @@ defmodule LoyaltyEngineApi.Users.ControllerTest do
     test "[BE_7_5] revokes a token of the user, and answers 404 for any other",
          %{session: session} do
       {:ok, grace} = Identity.register_user(%{email: "grace.t36@example.com"})
-      {:ok, %{token: other}} = Identity.create_personal_token(grace, %{name: "CLI"})
+
+      {:ok, %{token: other}} =
+        Identity.create_personal_token(
+          grace,
+          %{name: "CLI"},
+          LoyaltyEngine.TestActors.test_actor()
+        )
 
       conn =
         session |> with_cookie() |> put_req_header("x-csrf-token", csrf(with_cookie(session)))
@@ -217,7 +229,11 @@ defmodule LoyaltyEngineApi.Users.ControllerTest do
       {:ok, user} = Identity.register_user(%{email: "grace.t36@example.com"})
 
       {:ok, %{token: token, secret: secret}} =
-        Identity.create_personal_token(user, %{name: "CLI"})
+        Identity.create_personal_token(
+          user,
+          %{name: "CLI"},
+          LoyaltyEngine.TestActors.test_actor()
+        )
 
       Repo.query!(
         "UPDATE identity.users_tokens SET expires_at = now() WHERE public_id = $1",

@@ -1,8 +1,8 @@
 defmodule LoyaltyEngineApi.PartnerScope do
   @moduledoc """
-  Assigns `:partner_id`, the partner whose programs a request reaches (D45),
-  and `:actor`, who acts, which the ledger records (D52). It runs after
-  `LoyaltyEngineApi.Auth`, which requires credentials since step 7.9 (D48).
+  Assigns `:partner_id`, the partner whose programs a request reaches (D45).
+  It runs after `LoyaltyEngineApi.Auth`, which requires credentials since
+  step 7.9 (D48) and assigns who acts.
 
   An API key (D47) and a partner user act for their partner. An operator acts
   for the partner named by the `X-Partner-Id` header, and without it gets
@@ -34,11 +34,11 @@ defmodule LoyaltyEngineApi.PartnerScope do
   @impl true
   @spec call(Plug.Conn.t(), keyword()) :: Plug.Conn.t()
   def call(conn, _opts) do
-    {actor, acting} = acting(conn.assigns)
+    {kind, acting} = acting(conn.assigns)
 
-    case partner_id(actor, acting, get_req_header(conn, @header)) do
+    case partner_id(kind, acting, get_req_header(conn, @header)) do
       {:ok, partner_id} ->
-        conn |> assign(:partner_id, partner_id) |> assign(:actor, {actor, acting.public_id})
+        assign(conn, :partner_id, partner_id)
 
       {:error, status, code, detail} ->
         conn

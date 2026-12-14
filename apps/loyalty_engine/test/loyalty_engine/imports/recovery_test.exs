@@ -13,7 +13,9 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
   import Mox
 
   alias Ecto.Adapters.SQL.Sandbox
+  alias LoyaltyEngine.Audit.Adapters.Ecto.EntryStore
   alias LoyaltyEngine.Bridges.ImportWebhooks
+  alias LoyaltyEngine.Bridges.LedgerMembers
   alias LoyaltyEngine.Bridges.PartnerWebhooks
   alias LoyaltyEngine.Imports.Adapters.Ecto.ImportStore
   alias LoyaltyEngine.Imports.Import
@@ -88,7 +90,9 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
          currency: currency
        } = context do
     ada = %{customer_reference: "C-3", name: "Ada", email: "ada-#{currency}@recovery.example"}
-    {:ok, _enrolment} = Members.enrol(partner, ada, notify: false)
+
+    {:ok, _enrolment} =
+      Members.enrol(partner, ada, LoyaltyEngine.TestActors.test_actor(), notify: false)
 
     # With no points yet, the redemption is rejected. The points that the next
     # operation earns would pay for it on a second try.
@@ -142,7 +146,9 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
   test "[BE_10_11] a redemption rejected is not applied when the producer dies and reads it again",
        %{partner: partner, currency: currency} = context do
     ada = %{customer_reference: "C-3", name: "Ada", email: "ada-#{currency}@recovery.example"}
-    {:ok, _enrolment} = Members.enrol(partner, ada, notify: false)
+
+    {:ok, _enrolment} =
+      Members.enrol(partner, ada, LoyaltyEngine.TestActors.test_actor(), notify: false)
 
     # While the first operation stalls, the processor has the others.
     import =
@@ -214,7 +220,7 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
     currency = "R" <> Base.encode16(:crypto.strong_rand_bytes(4))
     {:ok, %{public_id: partner}} = Partners.register(%{name: "Recovery #{currency}"})
     user = SqlConstraints.insert_user!("#{currency}@recovery.example")
-    context = %{partner: partner, actor: {:user, user}, currency: currency}
+    context = %{partner: partner, actor: {:user, user, "ada@example.com"}, currency: currency}
     on_exit(fn -> delete_rows(context) end)
 
     {:ok, _program} = Ledger.create_program(partner, %{name: "Points", currency: currency})
@@ -235,11 +241,13 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
 
   defp stub_with_adapters do
     for adapter <- [
+          EntryStore,
           ImportStore,
           ImportWebhooks,
           MemberStore,
           WalletStore,
           LedgerStore,
+          LedgerMembers,
           ProgramStore,
           PartnerStore,
           PartnerWebhooks,
@@ -315,8 +323,8 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
 
   # Gives the earn of the operation at which to crash to the function.
   defp at_crash(fun) do
-    stub(PointsMoverMock, :earn, fn partner, request, opts ->
-      earn = fn -> LedgerStore.earn(partner, request, opts) end
+    stub(PointsMoverMock, :earn, fn partner, request ->
+      earn = fn -> LedgerStore.earn(partner, request) end
       if String.ends_with?(request.idempotency_key, @crash_at), do: fun.(earn), else: earn.()
     end)
   end
@@ -410,9 +418,10 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
     account.balance
   end
 
-  # The ledger rejects deletes by trigger, so this turns the triggers off for
-  # its own transaction, which needs a superuser, as the test database's is.
-  defp delete_rows(%{partner: partner, actor: {:user, user}}) do
+  # The ledger and the audit log reject deletes by trigger, so this turns the
+  # triggers off for its own transaction, which needs a superuser, as the test
+  # database's is.
+  defp delete_rows(%{partner: partner, actor: {:user, user, "ada@example.com"}}) do
     partner = Ecto.UUID.dump!(partner)
 
     accounts =
@@ -438,7 +447,8 @@ defmodule LoyaltyEngine.Imports.RecoveryTest do
             "ledger.wallets WHERE member_id IN (SELECT public_id FROM members.members WHERE id IN (#{members}))",
             "members.members WHERE id IN (#{members})",
             "members.enrolments WHERE partner_id = $1",
-            "partners.partners WHERE public_id = $1"
+            "partners.partners WHERE public_id = $1",
+            "audit.entries WHERE partner_id = $1"
           ],
           do: Repo.query!("DELETE FROM #{delete}", [partner])
 

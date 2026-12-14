@@ -2,7 +2,8 @@ defmodule LoyaltyEngineApi.Operator.AuditEntries.JSON do
   @moduledoc """
   Renders the audit log (D57) as JSON:API `auditEntries` resources: the
   action, when it occurred, the actor, a user or an API key with its email or
-  name then, the partner with its name, or `null`, the subject, and the
+  name then, or a system actor, by its fixed id and name, such as `seed`, the
+  partner with its name, or `null`, the subject, and the
   details of what it changed, as they were then (D58).
   """
 
@@ -14,7 +15,7 @@ defmodule LoyaltyEngineApi.Operator.AuditEntries.JSON do
   @type entry :: %{
           :public_id => String.t(),
           :action => atom(),
-          :actor_type => :user | :api_key,
+          :actor_type => :user | :api_key | :system,
           :actor_id => String.t(),
           :actor_label => String.t(),
           :partner_id => String.t() | nil,
@@ -75,6 +76,7 @@ defmodule LoyaltyEngineApi.Operator.AuditEntries.JSON do
   defp partner(nil, _names), do: nil
   defp partner(id, names), do: %{id: id, name: Map.get(names, id)}
 
+  defp resource_type(:system), do: "system"
   defp resource_type(:user), do: "users"
   defp resource_type(:api_key), do: "apiKeys"
   defp resource_type(:member), do: "members"

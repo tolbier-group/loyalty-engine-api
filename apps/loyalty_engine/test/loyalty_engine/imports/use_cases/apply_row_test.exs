@@ -4,12 +4,17 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
   @moduletag :integration
 
   import ExUnit.CaptureLog
+  import Ecto.Query, only: [from: 2]
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
   import Mox
 
+  alias LoyaltyEngine.Audit.Adapters.Ecto.EntryStore
+  alias LoyaltyEngine.Audit.Entry
+  alias LoyaltyEngine.Bridges.LedgerMembers
   alias LoyaltyEngine.Imports.Import
   alias LoyaltyEngine.Imports.Row
   alias LoyaltyEngine.Imports.UseCases.ApplyRow
+  alias LoyaltyEngine.Infrastructure.Repo
   alias LoyaltyEngine.Ledger
   alias LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStore
   alias LoyaltyEngine.Ledger.Adapters.Ecto.WalletStore
@@ -23,10 +28,19 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
 
   setup :verify_on_exit!
 
+  @importer {:user, "0b6f8a8e-2c1d-4f5e-9a7b-3c4d5e6f7a8b", "ada@example.com"}
+
   # The doubles that notify an enrolment and a movement have no stub, so a
   # notice fails its row.
   setup do
-    for adapter <- [MemberStore, WalletStore, LedgerStore, PartnerStore],
+    for adapter <- [
+          MemberStore,
+          WalletStore,
+          LedgerStore,
+          LedgerMembers,
+          PartnerStore,
+          EntryStore
+        ],
         do: stub_with_adapter(adapter)
 
     :ok
@@ -35,7 +49,7 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
   defp apply_customer(reference, data) do
     ApplyRow.call(%Row{
       id: 1,
-      import: %Import{partner_id: Partners.demo_partner_id()},
+      import: Import.new(Partners.demo_partner_id(), @importer, 1),
       record: :customer,
       customer_reference: reference,
       data: data
@@ -139,26 +153,34 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
     assert capture_log(fn -> assert ada() == :applied end) =~ "connection refused"
   end
 
-  describe "an operation" do
-    setup do
-      :applied = ada()
+  # A customer to move the points of, and the user who imports the operation.
+  defp with_operation(_context) do
+    :applied = ada()
 
-      %{
-        user: SqlConstraints.insert_user!("importer.t09@example.com"),
-        data: %{
-          "operation_id" => "op-1",
-          "type" => "earn",
-          "currency" => "DEMO",
-          "amount" => 100,
-          "external_reference" => "order-7"
-        }
+    %{
+      user: SqlConstraints.insert_user!("importer.t09@example.com"),
+      data: %{
+        "operation_id" => "op-1",
+        "type" => "earn",
+        "currency" => "DEMO",
+        "amount" => 100,
+        "external_reference" => "order-7"
       }
-    end
+    }
+  end
+
+  describe "an operation" do
+    setup :with_operation
 
     defp apply_operation(context, changes \\ %{}, reference \\ "C-1", actor \\ nil) do
       ApplyRow.call(%Row{
         id: 2,
-        import: Import.new(Partners.demo_partner_id(), actor || {:user, context.user}, 1),
+        import:
+          Import.new(
+            Partners.demo_partner_id(),
+            actor || {:user, context.user, "ada@example.com"},
+            1
+          ),
         record: :operation,
         customer_reference: reference,
         data: Map.merge(context.data, changes)
@@ -192,7 +214,7 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
     test "[BE_10_4] records the API key that uploaded the file", context do
       key = SqlConstraints.insert_api_key!()
 
-      assert {:applied, id} = apply_operation(context, %{}, "C-1", {:api_key, key})
+      assert {:applied, id} = apply_operation(context, %{}, "C-1", {:api_key, key, "Till"})
 
       assert {:ok, %{acted_by_user_id: nil, acted_by_api_key_id: ^key}} =
                Ledger.fetch_transaction(Partners.demo_partner_id(), id)
@@ -225,24 +247,59 @@ defmodule LoyaltyEngine.Imports.UseCases.ApplyRowTest do
         assert apply_operation(context, changes) == {:failed, reason}
       end
     end
+  end
 
-    test "[BE_10_16] makes at most 11 queries, and reads nothing once it is recorded", context do
+  test "[BE_11_27] records the customers it enrols and renames as the import's actor" do
+    :applied = ada()
+    :applied = ada(%{"name" => "Ada Lovelace"})
+    :applied = ada(%{"name" => "Ada Lovelace"})
+
+    {:ok, %{member: %{public_id: member_id}}} =
+      Members.fetch_member_by_reference(Partners.demo_partner_id(), "C-1")
+
+    actions =
+      Repo.all(
+        from e in Entry,
+          where:
+            e.partner_id == ^Partners.demo_partner_id() and e.actor_label == "ada@example.com",
+          order_by: e.id,
+          select: {e.action, e.actor_type, e.actor_id, e.details["member"]["id"]}
+      )
+
+    assert actions == [
+             {:member_enrolled, :user, "0b6f8a8e-2c1d-4f5e-9a7b-3c4d5e6f7a8b", member_id},
+             {:member_renamed, :user, "0b6f8a8e-2c1d-4f5e-9a7b-3c4d5e6f7a8b", member_id}
+           ]
+  end
+
+  describe "the audit entry of an operation" do
+    setup :with_operation
+
+    test "[BE_11_28] records the movement as the import's actor, once when applied again",
+         context do
+      {:applied, id} = apply_operation(context)
+      assert apply_operation(context) == {:applied, id}
+
+      entries =
+        Repo.all(
+          from e in Entry,
+            where: e.action == :points_earned and e.partner_id == ^Partners.demo_partner_id(),
+            select: {e.actor_type, e.actor_id, e.actor_label, e.subject_id, e.details["amount"]}
+        )
+
+      assert entries == [{:user, context.user, "ada@example.com", id, 100}]
+    end
+
+    test "[BE_11_28] makes at most 18 queries, its audit entry the last before the commit",
+         context do
       sources = QueryLog.sources(fn -> {:applied, _id} = apply_operation(context) end)
 
       # Those before the transaction that moves the points.
       assert Enum.take_while(sources, & &1) == ["enrolments", "wallets"]
-      assert length(sources) <= 11
+      assert length(sources) <= 18
 
-      # The last ones: the entries together, the balance, and the commit.
-      assert Enum.take(sources, -4) == ["transactions", "entries", "accounts", nil]
-    end
-
-    test "[BE_10_16] applied again loads nothing of its first transaction", context do
-      {:applied, id} = apply_operation(context)
-
-      sources = QueryLog.sources(fn -> assert apply_operation(context) == {:applied, id} end)
-
-      assert Enum.take(sources, -3) == ["transactions", "transactions", nil]
+      # The last ones: the member of the entry, the entry, and the commit.
+      assert Enum.take(sources, -4) == ["members", "enrolments", "entries", nil]
     end
   end
 end

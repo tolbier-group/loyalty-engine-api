@@ -2,8 +2,15 @@ defmodule LoyaltyEngine.Webhooks.UseCases.ReviewEvents do
   @moduledoc """
   Use case that lists a partner's events, shows one with its attempts, and
   redelivers a failed one with a new job for the same event and id (D62).
+
+  Each redelivery records the actor's `webhook_event_redelivered`, with the
+  event's id, in the audit log in the same transaction, each time, since an
+  event may fail and be redelivered again (D58, D74); the whole redelivery
+  runs as the audited change.
   """
 
+  alias LoyaltyEngine.Audit
+  alias LoyaltyEngine.Audit.Actor
   alias LoyaltyEngine.Infrastructure.Config
   alias LoyaltyEngine.Infrastructure.Page
   alias LoyaltyEngine.Webhooks.Event
@@ -28,12 +35,21 @@ defmodule LoyaltyEngine.Webhooks.UseCases.ReviewEvents do
   def fetch(_partner_id, _public_id), do: {:error, :not_found}
 
   @doc "Redelivers the partner's failed event of a public id."
-  @spec redeliver(Ecto.UUID.t(), term()) ::
+  @spec redeliver(Ecto.UUID.t(), term(), Actor.t()) ::
           {:ok, Event.t()} | {:error, :not_found | :not_failed}
-  def redeliver(partner_id, public_id) when is_binary(public_id),
+  def redeliver(partner_id, public_id, actor) do
+    Audit.record_with(
+      :webhook_event_redelivered,
+      actor,
+      fn -> redeliver_failed(partner_id, public_id) end,
+      &{&1.partner_id, {:webhook_event, :each_time}, %{event_id: &1.public_id}}
+    )
+  end
+
+  defp redeliver_failed(partner_id, public_id) when is_binary(public_id),
     do: event_history().redeliver_event(partner_id, public_id)
 
-  def redeliver(_partner_id, _public_id), do: {:error, :not_found}
+  defp redeliver_failed(_partner_id, _public_id), do: {:error, :not_found}
 
   @spec event_history() :: EventHistory.t()
   defp event_history, do: Config.fetch!(LoyaltyEngine.Webhooks, :event_history)

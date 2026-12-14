@@ -6,10 +6,12 @@ defmodule LoyaltyEngineApi.Operator.AuditEntriesControllerTest do
   import Mox
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
 
+  alias LoyaltyEngine.Audit.Actor
   alias LoyaltyEngine.Audit.EntryRecorderMock
   alias LoyaltyEngine.Identity
   alias LoyaltyEngine.Identity.SignInLinkSenderMock
   alias LoyaltyEngine.Ledger
+  alias LoyaltyEngine.Members
   alias LoyaltyEngine.Partners
 
   @media_type "application/vnd.api+json"
@@ -41,10 +43,18 @@ defmodule LoyaltyEngineApi.Operator.AuditEntriesControllerTest do
     {:ok, grace} =
       Identity.register_user(%{email: "grace.t28@acme.com", partner_id: acme.public_id})
 
-    {:ok, %{secret: secret}} = Identity.create_personal_token(grace, %{name: "tests"})
+    {:ok, %{secret: secret}} =
+      Identity.create_personal_token(
+        grace,
+        %{name: "tests"},
+        LoyaltyEngine.TestActors.test_actor()
+      )
 
     %{acme: acme, grace_conn: bearer(build_conn(), secret)}
   end
+
+  # The setup's tokens, Grace's and then the operator's, are recorded too, as
+  # the test actor, so they are the oldest entries (D57).
 
   setup :sign_in_operator
 
@@ -134,7 +144,9 @@ defmodule LoyaltyEngineApi.Operator.AuditEntriesControllerTest do
              {"transaction_reversed", "users", "grace.t28@acme.com", "Acme", "transactions"},
              {"points_redeemed", "users", "grace.t28@acme.com", "Acme", "transactions"},
              {"points_earned", "users", "grace.t28@acme.com", "Acme", "transactions"},
-             {"member_enrolled", "users", "grace.t28@acme.com", "Acme", "members"}
+             {"member_enrolled", "users", "grace.t28@acme.com", "Acme", "members"},
+             {"personal_token_created", "users", "test@example.com", nil, "personalTokens"},
+             {"personal_token_created", "users", "test@example.com", "Acme", "personalTokens"}
            ]
   end
 
@@ -158,7 +170,7 @@ defmodule LoyaltyEngineApi.Operator.AuditEntriesControllerTest do
       |> json_response(201)
     end
 
-    assert [earned, _key_created] = entries(conn)
+    assert [earned, _enrolled, _key_created, _operator_token, _grace_token] = entries(conn)
 
     assert %{
              "action" => "points_earned",
@@ -193,7 +205,7 @@ defmodule LoyaltyEngineApi.Operator.AuditEntriesControllerTest do
       |> json_response(200)
 
     assert [%{"attributes" => %{"action" => "personal_token_created"}}] = body["data"]
-    assert body["meta"]["total"] == 1
+    assert body["meta"]["total"] == 2
     assert body["links"]["first"] =~ acme.public_id
     assert entries(conn, "?filter[partner]=not-a-uuid") == []
     assert conn |> get("/api/v1/operator/audit-entries?filter[member]=x") |> json_response(400)
@@ -303,7 +315,33 @@ defmodule LoyaltyEngineApi.Operator.AuditEntriesControllerTest do
                 "reversedTransactionId" => earned["data"]["id"]
               })},
              {"points_earned", Map.put(movement, "amount", 50)},
-             {"member_enrolled", %{"member" => ada, "customerReference" => "C-1"}}
+             {"member_enrolled", %{"member" => ada, "customerReference" => "C-1"}},
+             {"personal_token_created", %{"name" => "tests"}},
+             {"personal_token_created", %{"name" => "tests"}}
            ]
+  end
+
+  test "[BE_11_27] names the seed as the actor of its members, with its fixed id",
+       %{conn: conn, acme: acme} do
+    {:ok, enrolment} =
+      Members.enrol(
+        acme.public_id,
+        %{customer_reference: "C-1", name: "Ada", email: "ada.t28@example.com"},
+        Actor.seed()
+      )
+
+    member_id = enrolment.member.public_id
+
+    assert [enrolled, _operator_token, _grace_token] = entries(conn)
+
+    assert %{
+             "action" => "member_enrolled",
+             "actor" => %{
+               "type" => "system",
+               "id" => "92869ea7-2f98-4aed-b7d7-85811bb4b1ab",
+               "label" => "seed"
+             },
+             "subject" => %{"type" => "members", "id" => ^member_id}
+           } = enrolled["attributes"]
   end
 end

@@ -28,6 +28,7 @@ defmodule LoyaltyEngine.Release do
       bin/loyalty_engine_api eval 'LoyaltyEngine.Release.seed_members("<partner id>", 100)'
   """
 
+  alias LoyaltyEngine.Audit.Actor
   alias LoyaltyEngine.Identity
   alias LoyaltyEngine.Infrastructure.Repo
   alias LoyaltyEngine.Members
@@ -168,8 +169,9 @@ defmodule LoyaltyEngine.Release do
   user, together or none (D51), from the partner's name, the program's
   `:currency`, and an optional `:program` name, the partner's by default, and
   describes the result for a person. The user is not emailed: a release does
-  not run the mailer, so they ask for a sign-in link. Used by
-  `create_partner/2` and the Mix task.
+  not run the mailer, so they ask for a sign-in link. No one signs in to a
+  release, so the audit log records the system actor `release` (D57). Used
+  by `create_partner/2` and the Mix task.
   """
   @spec register_partner(String.t(), keyword()) :: {:ok, String.t()} | {:error, String.t()}
   def register_partner(name, opts) do
@@ -180,7 +182,7 @@ defmodule LoyaltyEngine.Release do
       user_email: opts[:user]
     }
 
-    case Partners.onboard(attrs, invite: false) do
+    case Partners.onboard(attrs, Actor.release(), invite: false) do
       {:ok, %{partner: partner, program: program, user: user}} ->
         {:ok,
          "Created the partner #{partner.name} (#{partner.public_id}) " <>
@@ -240,7 +242,7 @@ defmodule LoyaltyEngine.Release do
   @spec enrol_fake_members(String.t(), pos_integer()) :: seed_result()
   defp enrol_fake_members(partner_id, count) do
     Enum.reduce(1..count, %{created: 0, existing: 0}, fn number, totals ->
-      case Members.enrol(partner_id, fake_member(number), notify: false) do
+      case Members.enrol(partner_id, fake_member(number), Actor.seed(), notify: false) do
         {:ok, _enrolment} ->
           Map.update!(totals, :created, &(&1 + 1))
 

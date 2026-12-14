@@ -148,12 +148,16 @@ defmodule LoyaltyEngineApi.Wallets.ControllerTest do
     stub_with_adapter(LedgerStore)
 
     {:ok, _earn} =
-      LoyaltyEngine.Ledger.earn_points(LoyaltyEngine.Partners.demo_partner_id(), %{
-        wallet_id: wallet_id,
-        currency: "DEMO",
-        amount: 100,
-        idempotency_key: "order-42"
-      })
+      LoyaltyEngine.Ledger.earn_points(
+        LoyaltyEngine.Partners.demo_partner_id(),
+        %{
+          wallet_id: wallet_id,
+          currency: "DEMO",
+          amount: 100,
+          idempotency_key: "order-42"
+        },
+        LoyaltyEngine.TestActors.user!()
+      )
 
     document = json_response(get(conn, ~p"/api/v1/wallets/#{wallet_id}"), 200, @media_type)
 

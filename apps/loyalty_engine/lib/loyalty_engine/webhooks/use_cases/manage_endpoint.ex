@@ -9,8 +9,16 @@ defmodule LoyaltyEngine.Webhooks.UseCases.ManageEndpoint do
   the retries can be tried by hand (step 8.25). A partner's own URL must
   reach a public address (step 11.16): one whose host is, or resolves to, a
   private or reserved address is invalid.
+
+  Setting the endpoint and rotating its secret record the actor's
+  `webhook_endpoint_set`, with the URL and whether it is enabled, or
+  `webhook_secret_rotated`, with the URL, in the audit log in the same
+  transaction, each time (D58, D74); each whole use case runs as the audited
+  change. Creating the endpoint of a new partner is part of its onboarding.
   """
 
+  alias LoyaltyEngine.Audit
+  alias LoyaltyEngine.Audit.Actor
   alias LoyaltyEngine.Infrastructure.Config
   alias LoyaltyEngine.Infrastructure.PublicId
   alias LoyaltyEngine.Webhooks.Destination
@@ -63,9 +71,18 @@ defmodule LoyaltyEngine.Webhooks.UseCases.ManageEndpoint do
   end
 
   @doc "Updates the partner's endpoint, keeping its secret."
-  @spec put(term(), attrs()) ::
+  @spec put(term(), attrs(), Actor.t()) ::
           {:ok, Endpoint.t()} | {:error, :partner_not_found | {:invalid, Endpoint.errors()}}
-  def put(partner_id, attrs) do
+  def put(partner_id, attrs, actor) do
+    Audit.record_with(
+      :webhook_endpoint_set,
+      actor,
+      fn -> update(partner_id, attrs) end,
+      &entry(&1, %{url: &1.url, enabled: &1.enabled})
+    )
+  end
+
+  defp update(partner_id, attrs) do
     with {:ok, partner_uuid} <- partner(partner_id),
          {:ok, attrs} <- with_demo_receiver(partner_uuid, attrs),
          :ok <- reaches_public_address(partner_uuid, attrs) do
@@ -78,8 +95,17 @@ defmodule LoyaltyEngine.Webhooks.UseCases.ManageEndpoint do
   end
 
   @doc "Replaces the secret of the partner's endpoint."
-  @spec rotate_secret(Ecto.UUID.t()) :: {:ok, Endpoint.t()} | {:error, :partner_not_found}
-  def rotate_secret(partner_id) do
+  @spec rotate_secret(term(), Actor.t()) :: {:ok, Endpoint.t()} | {:error, :partner_not_found}
+  def rotate_secret(partner_id, actor) do
+    Audit.record_with(
+      :webhook_secret_rotated,
+      actor,
+      fn -> rotate(partner_id) end,
+      &entry(&1, %{url: &1.url})
+    )
+  end
+
+  defp rotate(partner_id) do
     with {:ok, _endpoint} <- fetch(partner_id) do
       {:ok, _endpoint} =
         endpoint_registrar().rotate_secret(partner_id, Endpoint.generate_secret())
@@ -152,6 +178,11 @@ defmodule LoyaltyEngine.Webhooks.UseCases.ManageEndpoint do
 
   defp demo_url(partner_id, rate),
     do: demo_receiver_url(partner_id) <> "?fail=#{@failure_status}&rate=#{rate}"
+
+  # The audit entry: the endpoint's partner, a new id each time, as a partner
+  # sets its endpoint again and again, and the details (D58).
+  defp entry(endpoint, details),
+    do: {endpoint.partner_id, {:webhook_endpoint, :each_time}, details}
 
   defp partner(partner_id) do
     case PublicId.cast(partner_id) do

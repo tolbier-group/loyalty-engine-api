@@ -20,6 +20,7 @@ defmodule LoyaltyEngine.PortDoubles do
     LoyaltyEngine.Ledger.Ports.WalletDirectory,
     LoyaltyEngine.Ledger.Ports.PointsMover,
     LoyaltyEngine.Ledger.Ports.MovementNotifier,
+    LoyaltyEngine.Ledger.Ports.MemberLookup,
     LoyaltyEngine.Ledger.Ports.TransactionHistory,
     LoyaltyEngine.Ledger.Ports.ProgramCreator,
     LoyaltyEngine.Ledger.Ports.ProgramDirectory,

@@ -56,19 +56,30 @@ defmodule LoyaltyEngineApi.MemberEmails.ControllerTest do
   end
 
   defp earn(partner, wallet_id, currency, amount, key) do
-    Ledger.earn_points(partner.public_id, %{
-      wallet_id: wallet_id,
-      currency: currency,
-      amount: amount,
-      idempotency_key: key
-    })
+    Ledger.earn_points(
+      partner.public_id,
+      %{
+        wallet_id: wallet_id,
+        currency: currency,
+        amount: amount,
+        idempotency_key: key
+      },
+      LoyaltyEngine.TestActors.user!()
+    )
   end
 
   # A member's user, linked as their sign-in links them (D67), with a token.
   defp member_conn(member_id) do
     {:ok, user} = Identity.register_user(%{email: "ada.t25@home.example"})
     TokenStore.link_member(user, member_id)
-    {:ok, %{secret: secret}} = Identity.create_personal_token(user, %{name: "tests"})
+
+    {:ok, %{secret: secret}} =
+      Identity.create_personal_token(
+        user,
+        %{name: "tests"},
+        LoyaltyEngine.TestActors.test_actor()
+      )
+
     put_req_header(build_conn(), "authorization", "Bearer " <> secret)
   end
 
@@ -128,7 +139,14 @@ defmodule LoyaltyEngineApi.MemberEmails.ControllerTest do
              json_response(add_email(conn, "ada"), 422, @media_type)["errors"]
 
     {:ok, user} = Identity.register_user(%{email: "op.t25@example.com", operator: true})
-    {:ok, %{secret: secret}} = Identity.create_personal_token(user, %{name: "tests"})
+
+    {:ok, %{secret: secret}} =
+      Identity.create_personal_token(
+        user,
+        %{name: "tests"},
+        LoyaltyEngine.TestActors.test_actor()
+      )
+
     operator = put_req_header(build_conn(), "authorization", "Bearer " <> secret)
 
     assert [%{"code" => "member_required"}] =

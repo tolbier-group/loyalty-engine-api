@@ -200,6 +200,7 @@ classDiagram
       integer failed_rows
       uuid acted_by_user_id FK, nullable
       uuid acted_by_api_key_id FK, nullable
+      varchar actor_label
       timestamp inserted_at
       timestamp updated_at
     }
@@ -793,13 +794,13 @@ keeps the actor as it was. Having no relationships, it appears only in
 | --- | --- | --- |
 | `id` | bigserial | Internal; orders the log |
 | `public_id` | UUID | Unique |
-| `action` | varchar | `member_enrolled`, `points_earned`, `points_redeemed`, `transaction_reversed`, `partner_onboarded`, `api_key_created`, `api_key_revoked`, `api_key_archived`, `operator_invited`, `operator_revoked`, `signed_in_with_demo_link`, `personal_token_created`, `personal_token_revoked`, `user_invited`, `webhook_endpoint_set`, `webhook_secret_rotated`, `webhook_event_redelivered`, or `import_created` |
-| `actor_type` | varchar | `user` or `api_key` |
-| `actor_id` | UUID | The actor's public id |
-| `actor_label` | varchar | The user's email or the key's name when it acted |
+| `action` | varchar | `member_enrolled`, `member_renamed`, `points_earned`, `points_redeemed`, `transaction_reversed`, `partner_onboarded`, `api_key_created`, `api_key_revoked`, `api_key_archived`, `api_key_allowed_ips_set`, `operator_invited`, `operator_revoked`, `signed_in_with_demo_link`, `personal_token_created`, `personal_token_revoked`, `user_invited`, `webhook_endpoint_set`, `webhook_secret_rotated`, `webhook_event_redelivered`, or `import_created` |
+| `actor_type` | varchar | `user`, `api_key`, or, since step 11.27, `system`, for a job or a task that `Audit.Actor` declares |
+| `actor_id` | UUID | The actor's public id, or a system actor's fixed id |
+| `actor_label` | varchar | The user's email or the key's name when it acted, or the system actor's name, `seed` or `release` |
 | `partner_id` | UUID, nullable | The partner acted for or, when one is onboarded, the new one; `NULL` for an action of no partner |
 | `subject_type` | varchar | `member`, `transaction`, `partner`, `api_key`, `personal_token`, `user`, `webhook_endpoint`, `webhook_event`, or `import` |
-| `subject_id` | UUID | The subject's public id; a new id each time for an action that repeats on one subject: setting, rotating, or redelivering a webhook, inviting or revoking an operator, and signing in with a demo link (step 8.16) |
+| `subject_id` | UUID | The subject's public id; a new id each time for an action that repeats on one subject: setting, rotating, or redelivering a webhook, inviting or revoking an operator, signing in with a demo link (step 8.16), and renaming a member (step 11.27) |
 | `details` | JSON map, default `{}` | What the action changed, as it was then (D58) |
 | `inserted_at` | UTC timestamp | When the action occurred |
 
@@ -939,6 +940,7 @@ erDiagram
     integer failed_rows
     uuid acted_by_user_id FK "nullable"
     uuid acted_by_api_key_id FK "nullable"
+    varchar actor_label
     timestamp inserted_at
     timestamp updated_at
   }
@@ -966,6 +968,7 @@ erDiagram
 | `total_rows` | integer | The file's customers and operations |
 | `applied_rows`, `failed_rows` | integers | How many of them are applied and how many failed, since step 10.12 |
 | `acted_by_user_id`, `acted_by_api_key_id` | references, nullable | Who uploaded it (D52) |
+| `actor_label` | string | Since step 11.27, the user's email or the key's name when it uploaded the file, so the members it enrols or renames are recorded with it in the audit log (D57) |
 | `inserted_at`, `updated_at` | timestamps | |
 
 ### Import row
@@ -1021,5 +1024,5 @@ operation with the same id fails with `idempotency_key_reused`.
 | A member, its wallet, and its first enrolment are created together or not at all | `EnrolMember` runs the inserts in one transaction | Transaction atomicity |
 | A wallet belongs to an existing member | `enrol` creates both | Foreign key with restricted deletion |
 | An enrolment belongs to an existing partner | The caller's partner, from the API's scope; `enrol` answers `partner_not_found` | Foreign key to `partners.public_id` with restricted deletion |
-| A program belongs to an existing partner, and so does a user who has one | `Partners.onboard/2` creates a partner, its first program, and optionally its first user in one transaction; `Identity.register_user/1` answers `partner_not_found` | Foreign keys to `partners.public_id` with restricted deletion; only `programs.partner_id` is required |
+| A program belongs to an existing partner, and so does a user who has one | `Partners.onboard/3` creates a partner, its first program, and optionally its first user in one transaction; `Identity.register_user/1` answers `partner_not_found` | Foreign keys to `partners.public_id` with restricted deletion; only `programs.partner_id` is required |
 | A partner has a webhook endpoint from its registration | `RegisterPartner` creates it through the `RegistrationNotifier` port, in the same transaction | Unique index on `webhooks.endpoints.partner_id`, for at most one |

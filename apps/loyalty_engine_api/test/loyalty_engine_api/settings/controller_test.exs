@@ -26,7 +26,14 @@ defmodule LoyaltyEngineApi.Settings.ControllerTest do
   test "[BE_11_4] gives an API key the API's limits in force, the personal tokens' included" do
     {:ok, acme} = Partners.register(%{name: "Acme"})
     {:ok, user} = Identity.register_user(%{email: "grace@acme.com", partner_id: acme.public_id})
-    {:ok, %{secret: key}} = Identity.create_api_key(user, user.partner_id, %{name: "tests"})
+
+    {:ok, %{secret: key}} =
+      Identity.create_api_key(
+        user,
+        user.partner_id,
+        %{name: "tests"},
+        LoyaltyEngine.TestActors.test_actor()
+      )
 
     conn = build_conn() |> bearer(key) |> get(~p"/api/v1/settings") |> assert_documented()
 
@@ -66,7 +73,13 @@ defmodule LoyaltyEngineApi.Settings.ControllerTest do
     {:ok, member} = Identity.register_user(%{email: "ada@example.com"})
 
     for user <- [operator, member] do
-      {:ok, %{secret: token}} = Identity.create_personal_token(user, %{name: "tests"})
+      {:ok, %{secret: token}} =
+        Identity.create_personal_token(
+          user,
+          %{name: "tests"},
+          LoyaltyEngine.TestActors.test_actor()
+        )
+
       conn = build_conn() |> bearer(token) |> get(~p"/api/v1/settings")
 
       assert %{"data" => %{"id" => "current"}} = json_response(conn, 200)
@@ -84,7 +97,13 @@ defmodule LoyaltyEngineApi.Settings.ControllerTest do
 
     on_exit(fn -> Application.put_env(:loyalty_engine, LoyaltyEngine.Imports, previous) end)
     {:ok, user} = Identity.register_user(%{email: "ada@example.com"})
-    {:ok, %{secret: token}} = Identity.create_personal_token(user, %{name: "tests"})
+
+    {:ok, %{secret: token}} =
+      Identity.create_personal_token(
+        user,
+        %{name: "tests"},
+        LoyaltyEngine.TestActors.test_actor()
+      )
 
     conn = build_conn() |> bearer(token) |> get(~p"/api/v1/settings")
 
@@ -98,7 +117,14 @@ defmodule LoyaltyEngineApi.Settings.ControllerTest do
     assert %{"errors" => [%{"code" => "unauthenticated"}]} = json_response(conn, 401)
 
     {:ok, user} = Identity.register_user(%{email: "ada@example.com"})
-    {:ok, %{secret: token}} = Identity.create_personal_token(user, %{name: "tests"})
+
+    {:ok, %{secret: token}} =
+      Identity.create_personal_token(
+        user,
+        %{name: "tests"},
+        LoyaltyEngine.TestActors.test_actor()
+      )
+
     conn = build_conn() |> bearer(token) |> get("/api/v1/settings?page[size]=5")
 
     assert %{"errors" => [%{"code" => "bad_request"}]} = json_response(conn, 400)

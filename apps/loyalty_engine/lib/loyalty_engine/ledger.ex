@@ -10,11 +10,20 @@ defmodule LoyaltyEngine.Ledger do
   programs.
   """
 
-  # Ledger depends on no other context.
+  # Ledger depends on no other context but Audit, which records its movements.
   use Boundary,
-    deps: [LoyaltyEngine.Infrastructure],
-    exports: [Discrepancy, MemberMovement, Program, Transaction, Wallet, Ports.MovementNotifier]
+    deps: [LoyaltyEngine.Audit, LoyaltyEngine.Infrastructure],
+    exports: [
+      Discrepancy,
+      MemberMovement,
+      Program,
+      Transaction,
+      Wallet,
+      Ports.MemberLookup,
+      Ports.MovementNotifier
+    ]
 
+  alias LoyaltyEngine.Audit.Actor
   alias LoyaltyEngine.Ledger.Discrepancy
   alias LoyaltyEngine.Ledger.MovementRequest
   alias LoyaltyEngine.Ledger.Ports.ActivitySummarizer
@@ -42,9 +51,6 @@ defmodule LoyaltyEngine.Ledger do
 
   @typedoc "A partner's public id, which scopes an operation to its programs."
   @type partner_id :: Ecto.UUID.t()
-
-  @typedoc "Who records a movement (D52); `nil` for the platform's own tasks."
-  @type actor :: LoyaltyEngine.Ledger.RequestFields.actor()
 
   @typedoc "Options of an earn or a redemption."
   @type movement_opts :: NotifiedMovement.opts()
@@ -77,28 +83,28 @@ defmodule LoyaltyEngine.Ledger do
   optional `:external_reference`. It records the transaction, its entries,
   and the balance together, or nothing. A retry with the same key and request
   returns the original transaction and earns nothing (D28). The transaction
-  records the `actor` that earned the points (D52). The movement is notified,
-  as to the partner's webhooks, unless `notify: false`; with it, `load: false`
-  also returns the transaction without its entries.
+  records the `actor` that earned the points (D52), and the audit log the
+  actor's `points_earned` (D57). The movement is notified, as to the
+  partner's webhooks, unless `notify: false`.
   """
-  @spec earn_points(partner_id(), term(), actor(), movement_opts()) ::
+  @spec earn_points(partner_id(), term(), Actor.t(), movement_opts()) ::
           {:ok, Transaction.t()} | {:error, EarnPoints.error()}
-  defdelegate earn_points(partner_id, attrs, actor \\ nil, opts \\ []),
+  defdelegate earn_points(partner_id, attrs, actor, opts \\ []),
     to: EarnPoints,
     as: :call
 
   @doc """
   Redeems points of a wallet in the program of the given currency, with the
-  same attributes as `earn_points/1`. It records the transaction, its entries,
+  same attributes as `earn_points/4`. It records the transaction, its entries,
   and the debit together, or nothing; it returns
   `{:error, :insufficient_balance}` when the balance does not cover the amount,
   and never makes it negative. A retry with the same key and request returns
-  the original transaction and redeems nothing (D28). It is notified, and takes
-  the same options, as an earn.
+  the original transaction and redeems nothing (D28). It is recorded as
+  `points_redeemed`, and notified with the same options, as an earn.
   """
-  @spec redeem_points(partner_id(), term(), actor(), movement_opts()) ::
+  @spec redeem_points(partner_id(), term(), Actor.t(), movement_opts()) ::
           {:ok, Transaction.t()} | {:error, RedeemPoints.error()}
-  defdelegate redeem_points(partner_id, attrs, actor \\ nil, opts \\ []),
+  defdelegate redeem_points(partner_id, attrs, actor, opts \\ []),
     to: RedeemPoints,
     as: :call
 
@@ -108,11 +114,12 @@ defmodule LoyaltyEngine.Ledger do
   code of a reversal reason, `:idempotency_key`, and an optional
   `:external_reference`. The original is never changed, and a transaction is
   reversed at most once. Reversing an earn whose points were already spent
-  returns `{:error, :insufficient_balance}`.
+  returns `{:error, :insufficient_balance}`. The audit log records the
+  actor's `transaction_reversed`.
   """
-  @spec reverse_transaction(partner_id(), term(), actor()) ::
+  @spec reverse_transaction(partner_id(), term(), Actor.t()) ::
           {:ok, Transaction.t()} | {:error, ReverseTransaction.error()}
-  defdelegate reverse_transaction(partner_id, attrs, actor \\ nil),
+  defdelegate reverse_transaction(partner_id, attrs, actor),
     to: ReverseTransaction,
     as: :call
 

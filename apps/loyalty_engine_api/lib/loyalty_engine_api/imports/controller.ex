@@ -10,7 +10,6 @@ defmodule LoyaltyEngineApi.Imports.Controller do
   use OpenApiSpex.ControllerSpecs
 
   alias LoyaltyEngine.Imports
-  alias LoyaltyEngineApi.AuditTrail
   alias LoyaltyEngineApi.Imports.JSON
   alias LoyaltyEngineApi.Imports.OpenApi
   alias LoyaltyEngineApi.JsonApi.Error
@@ -145,9 +144,9 @@ defmodule LoyaltyEngineApi.Imports.Controller do
 
     with :ok <- Query.none(conn.query_params),
          {:ok, content} <- file,
-         # Read before the audit trail opens its transaction.
+         # Read before accepting the file opens its transaction.
          {:ok, rows} <- Imports.read_file(content),
-         {:ok, import} <- accept(conn, rows) do
+         {:ok, import} <- Imports.accept_file(conn.assigns.partner_id, rows, conn.assigns.actor) do
       Response.send_document(conn, 202, JSON.show(import))
     else
       error -> send_error(conn, error)
@@ -160,15 +159,6 @@ defmodule LoyaltyEngineApi.Imports.Controller do
       {:more, _partial, conn} -> {{:error, :file_too_large}, conn}
       {:error, _reason} -> {{:error, :bad_request}, conn}
     end
-  end
-
-  defp accept(conn, rows) do
-    AuditTrail.record_with(
-      conn,
-      :import_created,
-      fn -> Imports.accept_file(conn.assigns.partner_id, rows, conn.assigns.actor) end,
-      &{{:import, &1.public_id}, %{total_rows: &1.total_rows}}
-    )
   end
 
   defp send_error(conn, {:error, {:invalid_line, number, reason}}) do

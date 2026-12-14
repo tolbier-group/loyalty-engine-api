@@ -135,12 +135,16 @@ defmodule LoyaltyEngineApi.Programs.ControllerTest do
                |> json_response(201, @media_type)
 
       {:ok, _demo} =
-        Ledger.earn_points(Partners.demo_partner_id(), %{
-          wallet_id: wallet_id,
-          currency: "DEMO",
-          amount: 5,
-          idempotency_key: "order-3"
-        })
+        Ledger.earn_points(
+          Partners.demo_partner_id(),
+          %{
+            wallet_id: wallet_id,
+            currency: "DEMO",
+            amount: 5,
+            idempotency_key: "order-3"
+          },
+          LoyaltyEngine.TestActors.user!()
+        )
 
       wallet =
         signed_in(session)

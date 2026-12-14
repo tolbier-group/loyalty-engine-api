@@ -161,7 +161,12 @@ defmodule LoyaltyEngineApi.Sessions.ControllerTest do
 
       emailed_token(email) |> sign_in() |> json_response(201, @media_type)
 
-      {:ok, %{secret: secret}} = Identity.create_personal_token(user, %{name: "tests"})
+      {:ok, %{secret: secret}} =
+        Identity.create_personal_token(
+          user,
+          %{name: "tests"},
+          LoyaltyEngine.TestActors.test_actor()
+        )
 
       %{"data" => entries} =
         client()

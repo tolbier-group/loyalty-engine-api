@@ -34,7 +34,13 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
       Partners.register(%{name: "Imports #{System.unique_integer([:positive])}"})
 
     {:ok, user} = Identity.register_user(%{email: "ada.t24@imports.example", partner_id: partner})
-    {:ok, %{secret: token}} = Identity.create_personal_token(user, %{name: "tests"})
+
+    {:ok, %{secret: token}} =
+      Identity.create_personal_token(
+        user,
+        %{name: "tests"},
+        LoyaltyEngine.TestActors.test_actor()
+      )
 
     %{partner: partner, user: user, token: token}
   end
@@ -80,7 +86,12 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
 
   test "[BE_10_2] an API key uploads a file for its partner", %{partner: partner, user: user} do
     {:ok, %{api_key: api_key, secret: secret}} =
-      Identity.create_api_key(user, partner, %{name: "shop"})
+      Identity.create_api_key(
+        user,
+        partner,
+        %{name: "shop"},
+        LoyaltyEngine.TestActors.test_actor()
+      )
 
     key_id = api_key.public_id
 
@@ -92,7 +103,13 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
 
   test "[BE_10_2] an operator uploads a file for the partner they name", %{partner: partner} do
     {:ok, operator} = Identity.register_user(%{email: "op.t24@imports.example", operator: true})
-    {:ok, %{secret: token}} = Identity.create_personal_token(operator, %{name: "tests"})
+
+    {:ok, %{secret: token}} =
+      Identity.create_personal_token(
+        operator,
+        %{name: "tests"},
+        LoyaltyEngine.TestActors.test_actor()
+      )
 
     assert %{"code" => "partner_required"} =
              token |> bearer() |> upload(@file_content) |> error(400)
@@ -115,7 +132,8 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
     assert %{"data" => %{"id" => id}} =
              token |> bearer() |> upload(@file_content) |> document(202)
 
-    assert {:ok, %{entries: [entry]}} = Audit.list_entries(%{}, %{partner_id: partner})
+    # The oldest entry is the setup's token (D57).
+    assert {:ok, %{entries: [entry, _token]}} = Audit.list_entries(%{}, %{partner_id: partner})
 
     assert %{action: :import_created, subject_type: :import, subject_id: ^id} = entry
     assert entry.details == %{"total_rows" => 2}
@@ -128,7 +146,9 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
              context.token |> bearer() |> upload(content) |> error(422)
 
     assert Repo.aggregate(Import, :count) == 0
-    assert {:ok, %{entries: []}} = Audit.list_entries(%{}, %{partner_id: context.partner})
+
+    assert {:ok, %{entries: [%{action: :personal_token_created}]}} =
+             Audit.list_entries(%{}, %{partner_id: context.partner})
   end
 
   test "[BE_10_2] names each reason to reject a file", %{token: token} do
@@ -211,7 +231,12 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
       {:ok, other} =
         Identity.register_user(%{email: "eve.t24@imports.example", partner_id: other_partner})
 
-      {:ok, %{secret: other_token}} = Identity.create_personal_token(other, %{name: "tests"})
+      {:ok, %{secret: other_token}} =
+        Identity.create_personal_token(
+          other,
+          %{name: "tests"},
+          LoyaltyEngine.TestActors.test_actor()
+        )
 
       %{id: id, other_token: other_token}
     end
@@ -260,7 +285,13 @@ defmodule LoyaltyEngineApi.Imports.ControllerTest do
       %{"data" => %{"id" => newest}} =
         token |> bearer() |> upload(@file_content) |> document(202)
 
-      {:ok, %{secret: secret}} = Identity.create_api_key(user, partner, %{name: "shop"})
+      {:ok, %{secret: secret}} =
+        Identity.create_api_key(
+          user,
+          partner,
+          %{name: "shop"},
+          LoyaltyEngine.TestActors.test_actor()
+        )
 
       assert %{"data" => [%{"id" => ^newest}], "links" => links, "meta" => %{"total" => 2}} =
                secret |> bearer() |> get(~p"/api/v1/imports?page[size]=1") |> document(200)

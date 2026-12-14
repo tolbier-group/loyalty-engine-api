@@ -2076,6 +2076,7 @@
               "action": {
                 "enum": [
                   "member_enrolled",
+                  "member_renamed",
                   "points_earned",
                   "points_redeemed",
                   "transaction_reversed",
@@ -2099,7 +2100,7 @@
               },
               "actor": {
                 "additionalProperties": false,
-                "description": "Who acted, with their email or the key's name at the time",
+                "description": "Who acted, with their email or the key's name at the time, or a system actor, by its fixed id and name, such as `seed`",
                 "properties": {
                   "id": {
                     "format": "uuid",
@@ -2111,7 +2112,8 @@
                   "type": {
                     "enum": [
                       "users",
-                      "apiKeys"
+                      "apiKeys",
+                      "system"
                     ],
                     "type": "string"
                   }
@@ -2125,7 +2127,7 @@
               },
               "details": {
                 "additionalProperties": true,
-                "description": "What the action changed, as it was then (D58): a movement's member, amount, currency, program, and reversedTransactionId; an enrolment's member and customerReference; a key's or token's name; an onboarding's partner, program, and currency; an invited user's email; a webhook endpoint's url and enabled, a redelivered event's eventId; or an import's totalRows. Empty for entries recorded before step 7.23.",
+                "description": "What the action changed, as it was then (D58): a movement's member, amount, currency, program, and reversedTransactionId; an enrolment's member and customerReference; a renaming's member, customerReference, previousName, and name; a key's or token's name; an onboarding's partner, program, and currency; an invited user's email; a webhook endpoint's url and enabled, a redelivered event's eventId; or an import's totalRows. Empty for entries recorded before step 7.23.",
                 "type": "object"
               },
               "occurredAt": {

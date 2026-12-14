@@ -3,7 +3,10 @@ defmodule LoyaltyEngineApi.Auth do
   Authenticates a request by a bearer token in `Authorization: Bearer` or by
   the session cookie (D42). A personal token or the cookie assigns
   `:current_user`. With `api_keys: true`, a partner's API key, recognized by
-  its `le_live_` prefix, assigns `:current_api_key` (D47); elsewhere a key
+  its `le_live_` prefix, assigns `:current_api_key` (D47). Either also
+  assigns `:actor`, who acts, as the facades take it and the audit log
+  records it: the user with their email or the key with its name (D57);
+  elsewhere a key
   answers `403`, since keys only act for their partner's systems: they do
   not manage keys or users nor reach the operator's views. A key limited to
   address ranges also answers `403` from any address but theirs, the client's
@@ -90,9 +93,16 @@ defmodule LoyaltyEngineApi.Auth do
 
   defp authenticate_api_key(conn, secret, true) do
     case Identity.authenticate_api_key(secret, ClientAddress.ip(conn)) do
-      {:ok, api_key} -> assign(conn, :current_api_key, api_key)
-      {:error, :unauthenticated} -> unauthenticated(conn)
-      {:error, :address_not_allowed} -> address_not_allowed(conn)
+      {:ok, api_key} ->
+        conn
+        |> assign(:current_api_key, api_key)
+        |> assign(:actor, {:api_key, api_key.public_id, api_key.name})
+
+      {:error, :unauthenticated} ->
+        unauthenticated(conn)
+
+      {:error, :address_not_allowed} ->
+        address_not_allowed(conn)
     end
   end
 
@@ -121,6 +131,7 @@ defmodule LoyaltyEngineApi.Auth do
       {:ok, user} ->
         conn
         |> assign(:current_user, user)
+        |> assign(:actor, {:user, user.public_id, user.email})
         |> assign(:session_token, if(kind == :session, do: secret))
 
       {:error, :unauthenticated} ->
