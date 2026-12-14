@@ -29,6 +29,8 @@ tr { break-inside: avoid; }
 td:first-child { font-weight: bold; width: 22%; }
 a { color: inherit; text-decoration: none; }
 img { display: block; max-width: 100%; max-height: 92mm; margin: 6pt auto; }
+/* The context's diagram, a document's first, may take most of its page. */
+img[src$="-1.svg"] { max-height: 190mm; }
 .r, .n { list-style: none; margin-left: -16pt; padding: 4pt 8pt;
   break-inside: avoid; }
 .r { background: #fff7ed; border-left: 3px solid #ea580c; }
