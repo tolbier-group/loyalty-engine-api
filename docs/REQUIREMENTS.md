@@ -699,6 +699,14 @@ with a step for each improvement that the review finds.
   `health_use_cases.md`, in the same way: checking readiness. With it, every
   context has its printable use cases, and the index no longer says that
   later steps add them.
+- [ ] **11.38** Keep the prints and the use cases in step with what they
+  describe: `bin/use-cases-pdf` and `bin/data-model-pdf` record the
+  fingerprint of each print's sources, its document, the reading guide, the
+  style, the diagram, and the renderer's version, and a test fails when a
+  source changed after its print, so a document that follows the code cannot
+  leave its print behind; and the use cases' coherence test also checks that
+  each error code and audit action a use case cites exists in its use case
+  module's types or in `Audit`.
 
 Acceptance: every improvement that the review accepted is delivered, and the
 documentation describes the result.
