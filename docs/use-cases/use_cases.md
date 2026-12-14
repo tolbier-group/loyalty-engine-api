@@ -16,7 +16,8 @@ Each context opens with a diagram of its actors and use cases and a summary
 table. Each use case then has:
 
 - **Actor**: who starts it. Besides people's roles, partner, operator, and
-  member, an actor can be another context, through its facade.
+  member, an actor can be another context, through its facade, or a system
+  actor of a job or task, such as the seed.
 - **Entry points**: the HTTP endpoints and the modules of other contexts that
   call it.
 - **Facade** and **Module**: the facade's functions and the use case module
@@ -55,7 +56,10 @@ its enrolments, with the customer reference and name it gave, and the member's
 email. An operator sees every member with all their enrolments (D49).
 
 Its facade is `LoyaltyEngine.Members`. It depends on `Ledger`, to open wallets,
-and on `Partners`, to name the partner; neither calls it back. The stores
+on `Partners`, to name the partner, and on `Audit`, to record its changes;
+none calls it back. Each function that changes state takes its actor, a
+`LoyaltyEngine.Audit.Actor`, and records the change in the audit log in the
+same transaction (D74). The stores
 implement three ports, one per client (D46): `Members.Ports.MemberEnroller`,
 `Members.Ports.MemberDirectory`, and `Members.Ports.MemberCatalog`, all in
 `Members.Adapters.Ecto.MemberStore`, and `Members.Ports.EnrolmentNotifier`, in
@@ -72,6 +76,8 @@ flowchart LR
   Operator[Operator]
   Imports[Imports]
   Identity[Identity]
+  Ledger[Ledger]
+  Seed[Seed]
   Readers[Transactions API, Webhooks]
 
   subgraph Members[Members]
@@ -86,17 +92,19 @@ flowchart LR
   Partner --> MEM1 & MEM3 & MEM4 & MEM5
   Operator --> MEM5
   Imports --> MEM1 & MEM2 & MEM4
+  Seed --> MEM1
   Readers --> MEM4
+  Ledger --> MEM5
   Identity --> MEM6
 ```
 
 | Use case | Actor | Entry points | Module |
 | --- | --- | --- | --- |
-| MEM-1 Enrol a customer | Partner, Imports | `POST /api/v1/members`, an import's customer | `EnrolMember` |
+| MEM-1 Enrol a customer | Partner, Imports, the seed | `POST /api/v1/members`, an import's customer, the seed | `EnrolMember` |
 | MEM-2 Rename a customer | Imports | An import's known customer | `RenameMember` |
 | MEM-3 List the partner's members | Partner | `GET /api/v1/members` | `ListMembers` |
 | MEM-4 Fetch a partner's member | Partner, Imports, Webhooks | `GET /api/v1/members/:id`, wallets, transactions, imports, webhooks | `FetchMember` |
-| MEM-5 Browse every member | Operator; a partner, for its own count | `GET /api/v1/operator/members`, activity, partners, summary | `BrowseMembers` |
+| MEM-5 Browse every member | Operator; a partner, for its own count; Ledger | `GET /api/v1/operator/members`, activity, partners, summary, a movement's audit entry | `BrowseMembers` |
 | MEM-6 Find the member of an email | Identity | Sign-in links, sign-in, email verification | `FindMemberByEmail` |
 
 Each function of a use case module, which a facade function delegates to,
@@ -107,10 +115,10 @@ implements the port's callback of the same name. A function is named within
 
 | Use case | Function | Port | Adapter |
 | --- | --- | --- | --- |
-| MEM-1 | `EnrolMember.call/3` | `MemberEnroller` | `Ecto.MemberStore.link_member/1` |
+| MEM-1 | `EnrolMember.call/4` | `MemberEnroller` | `Ecto.MemberStore.link_member/1` |
 | | | `MemberEnroller` | `Ecto.MemberStore.enrol/2` |
 | | | `EnrolmentNotifier` | `Swoosh.EnrolmentMailer.notify/2` |
-| MEM-2 | `RenameMember.call/2` | `MemberEnroller` | `Ecto.MemberStore.rename/1` |
+| MEM-2 | `RenameMember.call/3` | `MemberEnroller` | `Ecto.MemberStore.rename/1` |
 | MEM-3 | `ListMembers.call/2` | `MemberDirectory` | `Ecto.MemberStore.list_enrolments/2` |
 | MEM-4 | `FetchMember.call/2` | `MemberDirectory` | `Ecto.MemberStore.fetch_enrolment/2` |
 | | `FetchMember.by_reference/2` | `MemberDirectory` | `Ecto.MemberStore.fetch_enrolment_by_reference/2` |
@@ -128,12 +136,13 @@ email. The customer becomes a member of the platform, or is linked to the
 member who already has that email.
 
 - **Actor:** a partner, through its systems or its staff; Imports, for each
-  customer of a partner's file that the partner has not enrolled.
+  customer of a partner's file that the partner has not enrolled, as the
+  actor of its upload; the seed, as the system actor `seed`.
 - **Entry points:** `POST /api/v1/members`, in
   `LoyaltyEngineApi.Members.Controller`; `Imports.UseCases.ApplyCustomer`,
   without a notice; the fake members' seed, `Release.seed_members/2` and
   `mix loyalty_engine.seed_members`, without a notice.
-- **Facade:** `Members.enrol/3`.
+- **Facade:** `Members.enrol/4`.
 - **Module:** `Members.UseCases.EnrolMember`.
 - **Ports:** `MemberEnroller`, in `Ecto.MemberStore.link_member/1` and
   `Ecto.MemberStore.enrol/2`; `EnrolmentNotifier`, in
@@ -142,8 +151,9 @@ member who already has that email.
   import's customer row has a reference the partner does not use yet.
 - **Input:** the partner's public id; `customerReference`, `name`, and
   `email`, required strings, trimmed: the reference and the name of at most
-  100 code points, the email of the form `local@domain.tld`; and the option
-  `notify`, `true` but for imports and the seed.
+  100 code points, the email of the form `local@domain.tld`; the actor, the
+  request's user or API key from `Auth`; and the option `notify`, `true` but
+  for imports and the seed.
 - **Output:** the facade gives `{:ok, enrolment}`, a `Members.Enrolment` with
   its `Members.Member`. The API answers `201` with the `members` resource,
   its `Location`, and the member's wallets, with their accounts, in
@@ -160,16 +170,16 @@ sequenceDiagram
   participant E as Mailer
 
   C->>A: POST /api/v1/members
-  A->>M: enrol(partner_id, attrs)
-  M->>M: validate the enrolment
+  A->>M: enrol(partner_id, attrs, actor)
   M->>DB: begin
+  M->>M: validate the enrolment
   M->>DB: insert the member, or nothing on its email
   alt a new member
     M->>L: open_wallet(member_id)
     L->>DB: insert the wallet
   end
   M->>DB: insert the enrolment
-  A->>DB: insert the audit entry
+  M->>DB: insert the audit entry
   M->>DB: commit
   M-->>E: notice to the customer, after the commit
   A-->>C: 201, the member and their wallets
@@ -179,21 +189,24 @@ sequenceDiagram
 
 1. The API parses the members document: `customerReference`, `name`, and
    `email`. A missing attribute is required in the next step.
-2. The use case finds the partner, for its name.
-3. `Members.Enrolment.enrolment_changeset/2` trims the three values and
-   validates them: all are required, the reference and the name have at most
-   100 code points, and the email has a basic `local@domain.tld` format.
-4. In one transaction, which joins the API's audit transaction:
-   1. it links the member whose email matches, without regard to case, or
+2. The use case runs in one transaction, through `Audit.record_with/4`,
+   which joins the caller's transaction, such as an import's row:
+   1. it finds the partner, for its name;
+   2. `Members.Enrolment.enrolment_changeset/2` trims the three values and
+      validates them: all are required, the reference and the name have at
+      most 100 code points, and the email has a basic `local@domain.tld`
+      format;
+   3. it links the member whose email matches, without regard to case, or
       creates one with that email;
-   2. for a new member, it opens their wallet through `Ledger.open_wallet/1`;
-   3. it stores the enrolment, with the partner's public id, the member, the
-      reference, and the name.
-5. The API records `member_enrolled` in the audit log, with the member and
-   the reference, in the same transaction (D57).
-6. After the outermost commit, the customer gets a plain-text email naming
+   4. for a new member, it opens their wallet through `Ledger.open_wallet/1`;
+   5. it stores the enrolment, with the partner's public id, the member, the
+      reference, and the name;
+   6. it records the actor's `member_enrolled` in the audit log, for the
+      partner and the member, with the member's email and the reference
+      (D74).
+3. After the outermost commit, the customer gets a plain-text email naming
    the partner and the reference.
-7. The API answers `201`, with the member's path in `Location`, the
+4. The API answers `201`, with the member's path in `Location`, the
    enrolment, and the member's wallets.
 
 **Alternative flows and errors:**
@@ -212,6 +225,7 @@ sequenceDiagram
   wallet: `wallet_exists`. The API answers `500` to both, since its scope
   always names an existing partner and a new member cannot have a wallet.
 - **A failed notice** is only logged: the enrolment stays.
+- **A rejected enrolment** records nothing in the audit log.
 - **No notice** with `notify: false`, as imports and the seed pass.
 - **The same new email at once:** two enrolments of a new email link the same
   member: the second insert waits on the unique email index, then reads the
@@ -268,9 +282,10 @@ An email the partner already enrolled answers `422`:
 **Tables and other contexts:**
 
 - **Tables:** `members.members`, `members.enrolments`, `ledger.wallets`, and
-  `audit.entries` from the API.
+  `audit.entries`.
 - **Other contexts:** `Partners.fetch_partner/1` for the partner's name,
-  `Ledger.open_wallet/1` for the wallet, and the shared mailer for the notice.
+  `Ledger.open_wallet/1` for the wallet, `Audit.record_with/4` for the audit
+  entry, and the shared mailer for the notice.
   The API reads the member's wallets with
   `Ledger.list_wallets_by_members/2` for its answer.
 
@@ -279,16 +294,17 @@ An email the partner already enrolled answers `422`:
 A partner's file changes the name it gives a customer it already enrolled.
 
 - **Actor:** Imports, for a customer row whose reference the partner already
-  uses; no endpoint renames a customer, only a partner's file does.
+  uses, as the actor of its upload; no endpoint renames a customer, only a
+  partner's file does.
 - **Entry points:** `Imports.UseCases.ApplyCustomer`, after
   `Members.fetch_member_by_reference/2` finds the enrolment (MEM-4).
-- **Facade:** `Members.rename/2`.
+- **Facade:** `Members.rename/3`.
 - **Module:** `Members.UseCases.RenameMember`.
 - **Ports:** `MemberEnroller`, in `Ecto.MemberStore.rename/1`.
 - **Trigger:** an import's customer row has a reference the partner already
   uses, with a name.
-- **Input:** the enrolment, as MEM-4 fetched it, and the new name: a required
-  string, trimmed, of at most 100 code points.
+- **Input:** the enrolment, as MEM-4 fetched it; the new name: a required
+  string, trimmed, of at most 100 code points; and the actor.
 - **Output:** `{:ok, enrolment}` with the new name, or `{:error, {:invalid,
   errors}}`; the import counts the row as applied or failed.
 - **Preconditions:** the caller holds the partner's enrolment; the use case
@@ -305,32 +321,45 @@ sequenceDiagram
   I->>M: fetch_member_by_reference(partner_id, reference)
   M->>DB: select the enrolment
   M-->>I: the enrolment
-  I->>M: rename(enrolment, name)
+  I->>M: rename(enrolment, name, actor)
+  M->>DB: begin
   M->>M: validate the name
   M->>DB: update the enrolment's name
+  M->>DB: insert the audit entry
+  M->>DB: commit
   M-->>I: the renamed enrolment
 ```
 
 **Main flow:**
 
-1. `Members.Enrolment.name_changeset/2` trims the name and validates it with
-   the rules of an enrolment: required, at most 100 code points (D68).
-2. The store updates the enrolment's name.
+1. In one transaction, through `Audit.record_with/4`, which joins the
+   import's row transaction:
+   1. `Members.Enrolment.name_changeset/2` trims the name and validates it
+      with the rules of an enrolment: required, at most 100 code points
+      (D68);
+   2. the store updates the enrolment's name;
+   3. the use case records the actor's `member_renamed`, for the partner and
+      the member, with the reference and both names, once for each renaming
+      (D74).
 
 **Alternative flows and errors:**
 
 - **Invalid name:** `{:error, {:invalid, errors}}`, with `required` or
-  `too_long`; the import's row fails with that code.
+  `too_long`; the import's row fails with that code, and nothing is
+  recorded.
+- **The same name:** changes nothing and records nothing.
 
 **Postconditions:**
 
 - The enrolment has the new name; the reference, the member, and their email
   do not change.
+- The audit log has one `member_renamed` entry more, committed with the new
+  name.
 
 **Tables and other contexts:**
 
-- **Tables:** `members.enrolments`.
-- **Other contexts:** none.
+- **Tables:** `members.enrolments`, `audit.entries`.
+- **Other contexts:** `Audit.record_with/4` for the audit entry.
 
 ### MEM-3. List the partner's members
 
@@ -528,7 +557,8 @@ An operator finds any member and sees all their enrolments, across partners,
 and the dashboards count the members of the platform and the customers of
 each partner.
 
-- **Actor:** an operator; a partner, only for its own count.
+- **Actor:** an operator; a partner, only for its own count; Ledger, through
+  a bridge, for the email of a movement's member.
 - **Entry points:**
   - `GET /api/v1/operator/members`, with `filter[email]`, `filter[partner]`,
     `page[number]`, and `page[size]`, and `GET /api/v1/operator/members/:id`,
@@ -536,7 +566,10 @@ each partner.
   - `GET /api/v1/activity`, the partner's `memberCount` (D50);
   - `GET /api/v1/operator/partners` and `GET /api/v1/operator/partners/:id`,
     each partner's `memberCount` (D49);
-  - `GET /api/v1/operator/summary`, the platform's number of members (D53).
+  - `GET /api/v1/operator/summary`, the platform's number of members (D53);
+  - `Bridges.LedgerMembers`, which implements the ledger's
+    `Ledger.Ports.MemberLookup` to name the member of a movement in its audit
+    entry.
 - **Facade:** `Members.list_all_members/2`, `Members.fetch_any_member/1`,
   `Members.count_enrolments_by_partners/1`, and `Members.count_members/0`.
 - **Module:** `Members.UseCases.BrowseMembers`.
@@ -643,13 +676,13 @@ sequenceDiagram
 
 - **Note.** Without an index for substrings, the email filter scans the
   members; a trigram index can serve it when the platform grows (D54).
-- **Review.** The partner-scoped `LoyaltyEngineApi.Transactions.Controller`
-  also calls `Members.fetch_any_member/1`, the operator's view, to label the
-  audit entry of an earn, a redemption, or a reversal with the member's
-  email. It reads only that member, by the public id of the wallet the
-  movement touched, and the result goes only to the audit log, but it reads
-  outside the partner's scope: `Members.list_members_by_ids/2` would keep it
-  within, if the partner always enrolled the member of a wallet it moves.
+- **Review.** `Bridges.LedgerMembers` calls `Members.fetch_any_member/1`, the
+  operator's view, to name the member of an earn, a redemption, or a reversal
+  in its audit entry (D74). It reads only that member, by the public id of
+  the wallet the movement touched, and the email goes only to the audit log,
+  but it reads outside the partner's scope: `Members.list_members_by_ids/2`
+  would keep it within, if the partner always enrolled the member of a wallet
+  it moves.
 
 ### MEM-6. Find the member of an email
 
