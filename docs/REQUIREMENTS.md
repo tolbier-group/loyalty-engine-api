@@ -624,8 +624,10 @@ with a step for each improvement that the review finds.
   with its actor, entry points, facade functions and use case module,
   preconditions, main and alternative flows, errors, postconditions, tables,
   and effects on other contexts, with a Mermaid diagram of the context and a
-  sequence diagram of each use case, printed as one A4 PDF like the data
-  model, each use case on two pages at most, with its trigger, input, output,
+  sequence diagram of each use case, in a document of its own,
+  `members_use_cases.md`, listed by an index that says how to read it, and
+  printed as an A4 PDF like the data model, each use case on two pages at
+  most, with its trigger, input, output,
   and an example request; and check in the test suite that every
   module and function it cites exists and that every public function of the
   facade belongs to a use case.

@@ -144,8 +144,9 @@ Understand the project:
 - [The use cases](docs/USE_CASES.md): the domain operations and their order.
 - [The printable use cases](docs/use-cases/use_cases.md): what each context's
   facade offers, use case by use case, with its actors, entry points, flows,
-  and errors, also as [an A4 PDF](docs/use-cases/use_cases.pdf); so far
-  `Members`.
+  and errors, one document and A4 PDF per context; so far
+  [`Members`](docs/use-cases/members_use_cases.md), also as
+  [an A4 PDF](docs/use-cases/members_use_cases.pdf).
 - [The ledger walkthrough](docs/LEDGER_WALKTHROUGH.md): how each operation
   changes the tables.
 - [The imports walkthrough](docs/IMPORTS_WALKTHROUGH.md): what happens to an

@@ -1,18 +1,20 @@
 defmodule LoyaltyEngineApi.UseCasesDocument do
   @moduledoc """
-  Reads the printable use cases, `docs/use-cases/use_cases.md`, so a test
-  checks them against the code.
+  Reads the printable use cases, one document per context,
+  `docs/use-cases/<context>_use_cases.md`, so a test checks them against the
+  code. The file's name gives the context, such as `Members` for
+  `members_use_cases.md`.
 
   Every inline code outside the diagrams that names a module, such as
-  `Members.UseCases.EnrolMember`, or a function, such as `Members.enrol/3`,
+  `Members.UseCases.EnrolMember`, or a function, such as `Members.enrol/4`,
   is a reference; a module is written as is, without its `LoyaltyEngine` or
   `LoyaltyEngineApi` prefix, or, for a use case module, a port, or an
   adapter, without the `LoyaltyEngine.<Context>.UseCases`, `.Ports`, or
-  `.Adapters` prefix of its context. Every inline code such as `GET /api/v1/members`
-  is an endpoint. Each context is a second-level heading named after its
-  facade, and each use case lists its facade functions on a `**Facade:**`
-  item, its use case modules on a `**Module:**` item, and the ports it calls
-  on a `**Ports:**` item, in groups separated by `;`: a port, `in`, and the
+  `.Adapters` prefix of its context. Every inline code such as
+  `GET /api/v1/members` is an endpoint. Each use case is a second-level
+  heading with its key, such as `## MEM-1. Enrol a customer`, and lists its
+  facade functions on a `**Facade:**` item, its use case modules on a
+  `**Module:**` item, and the ports it calls on a `**Ports:**` item, in groups separated by `;`: a port, `in`, and the
   adapter functions that implement the callbacks it calls, such as
   `MemberEnroller`, in `Ecto.MemberStore.link_member/1`. Each context's table
   of ports gives a row per adapter function: its use case, the use case
@@ -26,19 +28,30 @@ defmodule LoyaltyEngineApi.UseCasesDocument do
   @type use_case :: %{modules: [String.t()], ports: [port_call()]}
   @type port_row :: {use_case_module :: String.t(), port_call()}
 
-  @path Path.expand("../../../../docs/use-cases/use_cases.md", __DIR__)
-  @external_resource @path
+  @dir Path.expand("../../../../docs/use-cases", __DIR__)
+  @paths Path.wildcard(Path.join(@dir, "*_use_cases.md"))
+  for path <- @paths, do: @external_resource(path)
+  @contexts for(path <- @paths, do: path |> Path.basename("_use_cases.md") |> Macro.camelize())
   @prefixes ["", "LoyaltyEngine.", "LoyaltyEngineApi."] ++
               for(
-                [_, context] <- Regex.scan(~r/^## (\w+)$/m, File.read!(@path)),
+                context <- @contexts,
                 kind <- ["UseCases", "Ports", "Adapters"],
                 do: "LoyaltyEngine.#{context}.#{kind}."
               )
   @reference ~r/^((?:[A-Z]\w*\.)*[A-Z]\w*)(?:\.([a-z_]\w*[?!]?)\/(\d+))?$/
   @endpoint ~r/^(GET|POST|PUT|PATCH|DELETE) (\/\S*)$/
 
+  @doc "Recompiles when a context's document is added or removed."
+  @spec __mix_recompile__?() :: boolean()
+  def __mix_recompile__?, do: Path.wildcard(Path.join(@dir, "*_use_cases.md")) != @paths
+
+  @doc "Every context's document, joined, without its diagrams."
   @spec read() :: String.t()
-  def read, do: @path |> File.read!() |> without_diagrams()
+  def read, do: Enum.map_join(@paths, "\n\n", &(&1 |> File.read!() |> without_diagrams()))
+
+  @doc "The contexts with a document, after the names of their files."
+  @spec contexts() :: [String.t()]
+  def contexts, do: @contexts
 
   @doc "The modules and functions the document names in inline code."
   @spec references(String.t()) :: [citation()]
@@ -59,14 +72,6 @@ defmodule LoyaltyEngineApi.UseCasesDocument do
         do: {verb, path}
   end
 
-  @doc "The contexts the document describes: its second-level headings but the first."
-  @spec contexts(String.t()) :: [String.t()]
-  def contexts(markdown) do
-    for [_, heading] <- Regex.scan(~r/^## (.+)$/m, markdown),
-        heading != "How to read it",
-        do: heading
-  end
-
   @doc "The references of every `**<label>:**` item of the document, such as `Facade`."
   @spec labelled(String.t(), String.t()) :: [citation()]
   def labelled(markdown, label) do
@@ -77,12 +82,13 @@ defmodule LoyaltyEngineApi.UseCasesDocument do
   end
 
   @doc """
-  Each use case of the document, a third-level heading, with the modules of
-  its `**Module:**` item and the port calls of its `**Ports:**` item.
+  Each use case of the document, a second-level heading with its key, with
+  the modules of its `**Module:**` item and the port calls of its
+  `**Ports:**` item.
   """
   @spec use_cases(String.t()) :: [use_case()]
   def use_cases(markdown) do
-    for section <- markdown |> String.split(~r/^### /m) |> tl() do
+    for section <- markdown |> String.split(~r/^## (?=[A-Z]+-\d+\. )/m) |> tl() do
       modules = for {:module, module} <- labelled(section, "Module"), do: module
 
       ports =

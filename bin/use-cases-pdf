@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Regenerates docs/use-cases/use_cases.pdf, the printable use cases.
+"""Regenerates the printable use cases, one A4 PDF per context.
 
-It renders the Mermaid diagrams of use_cases.md to SVG with mermaid-cli,
-then prints the document with print.css through pandoc and headless Chrome:
-the introduction, then each context with its diagram and summary, and each
-use case from a new page, on two pages at most.
+For each context's document, docs/use-cases/<context>_use_cases.md, it
+renders the Mermaid diagrams to SVG with mermaid-cli, then prints
+<context>_use_cases.pdf with print.css through pandoc and headless Chrome:
+its introduction with the guide to reading it from use_cases.md, then the
+context with its diagram and summary, and each use case from a new page, on
+two pages at most.
 
 Usage: bin/use-cases-pdf. Needs pandoc, npx (Node.js), pdfinfo
 (poppler-utils), and google-chrome, or CHROME set to another Chromium binary,
@@ -31,10 +33,17 @@ def chrome_path():
     return found.stdout.strip()
 
 
-def render_diagrams(tmp):
-    """The document, with each Mermaid diagram replaced by an SVG image."""
+def printable(document):
+    """The context's document, with the guide to reading it before the context."""
+    guide = re.search(r"^## How to read it\n.*", (DIR / "use_cases.md").read_text(), re.M | re.S)[0]
+    return re.sub(r"^## The context$", lambda m: guide.rstrip() + "\n\n" + m[0],
+                  document.read_text(), count=1, flags=re.M)
+
+
+def render_diagrams(document, tmp):
+    """The printable document, with each Mermaid diagram replaced by an SVG image."""
     source, rendered = Path(tmp) / "use_cases.md", Path(tmp) / "rendered.md"
-    source.write_text((DIR / "use_cases.md").read_text())
+    source.write_text(printable(document))
     config = Path(tmp) / "puppeteer.json"
     config.write_text(json.dumps({"executablePath": chrome_path(), "args": ["--no-sandbox"]}))
     env = dict(os.environ, PUPPETEER_SKIP_DOWNLOAD="1")
@@ -56,10 +65,10 @@ def body_html(markdown):
                   lambda m: "<code>" + re.sub(r"([._/])", r"\1<wbr>", m[1]) + "</code>", html)
 
 
-def page(html, total):
+def page(html, title, total):
     css = (DIR / "print.css").read_text()
     return (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
-            f"<title>Use cases by context</title><style>{css}"
+            f"<title>{title}</title><style>{css}"
             f':root{{--total:"{total}"}}</style></head><body>{html}</body></html>')
 
 
@@ -75,16 +84,22 @@ def pages(pdf):
     return int(re.search(r"^Pages:\s+(\d+)", info, re.M)[1])
 
 
-def main():
-    pdf = DIR / "use_cases.pdf"
+def print_document(document):
+    pdf = document.with_suffix(".pdf")
+    title = re.search(r"^# (.+)$", document.read_text(), re.M)[1]
     with tempfile.TemporaryDirectory() as tmp:
-        html = body_html(render_diagrams(tmp))
+        html = body_html(render_diagrams(document, tmp))
         # A first print counts the pages; the second numbers them.
-        print_pdf(page(html, "?"), pdf, tmp)
+        print_pdf(page(html, title, "?"), pdf, tmp)
         total = pages(pdf)
-        print_pdf(page(html, total), pdf, tmp)
+        print_pdf(page(html, title, total), pdf, tmp)
 
-    print(f"use_cases.pdf: {total} pages")
+    print(f"{pdf.name}: {total} pages")
+
+
+def main():
+    for document in sorted(DIR.glob("*_use_cases.md")):
+        print_document(document)
 
 
 if __name__ == "__main__":

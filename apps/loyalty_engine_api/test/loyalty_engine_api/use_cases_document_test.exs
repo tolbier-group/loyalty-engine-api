@@ -35,13 +35,13 @@ defmodule LoyaltyEngineApi.UseCasesDocumentTest do
           do: {UseCasesDocument.resolve(module), function, arity}
 
     undocumented =
-      for context <- UseCasesDocument.contexts(document),
+      for context <- UseCasesDocument.contexts(),
           facade = Module.concat(LoyaltyEngine, context),
           {function, arity} <- widest(facade.__info__(:functions)),
           {facade, function, arity} not in documented,
           do: {facade, function, arity}
 
-    assert UseCasesDocument.contexts(document) != []
+    assert documented != []
     assert undocumented == []
   end
 
@@ -54,7 +54,7 @@ defmodule LoyaltyEngineApi.UseCasesDocumentTest do
     {:ok, modules} = :application.get_key(:loyalty_engine, :modules)
 
     undocumented =
-      for context <- UseCasesDocument.contexts(document),
+      for context <- UseCasesDocument.contexts(),
           prefix = "Elixir.LoyaltyEngine.#{context}.UseCases.",
           module <- modules,
           String.starts_with?(Atom.to_string(module), prefix),
@@ -93,7 +93,7 @@ defmodule LoyaltyEngineApi.UseCasesDocumentTest do
     {:ok, modules} = :application.get_key(:loyalty_engine, :modules)
 
     uncalled =
-      for context <- UseCasesDocument.contexts(document),
+      for context <- UseCasesDocument.contexts(),
           prefix = "Elixir.LoyaltyEngine.#{context}.Ports.",
           port <- modules,
           String.starts_with?(Atom.to_string(port), prefix),
