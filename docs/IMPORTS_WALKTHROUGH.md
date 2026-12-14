@@ -192,8 +192,8 @@ sequenceDiagram
   autonumber
   actor P as Partner
   participant C as Imports.Controller
-  participant T as AuditTrail
   participant A as AcceptFile
+  participant T as Audit
   participant F as ImportFile
   participant S as ImportStore
   participant DB as PostgreSQL
@@ -201,9 +201,10 @@ sequenceDiagram
   C->>C: read the body, up to 10 MB
   C->>F: read_file(content)
   F-->>C: 6 rows
-  C->>T: record_with(import_created, accept the file)
+  C->>A: accept_file(partner, rows, actor)
+  A->>T: record_with(import_created, accept the file)
   T->>DB: BEGIN
-  T->>A: accept_file(partner, rows, actor)
+  T->>A: accept the file
   A->>S: insert_import(import, rows)
   S->>DB: INSERT 1 import, processing
   S->>DB: INSERT 6 rows, pending, up to 5,000 at a time
@@ -211,7 +212,8 @@ sequenceDiagram
   A-->>T: import
   T->>DB: INSERT the audit entry
   T->>DB: COMMIT
-  T-->>C: import
+  T-->>A: import
+  A-->>C: import
   C-->>P: 202 Accepted, processing, 6 rows
 ```
 

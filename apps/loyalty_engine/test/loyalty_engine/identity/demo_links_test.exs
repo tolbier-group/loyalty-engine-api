@@ -4,13 +4,16 @@ defmodule LoyaltyEngine.Identity.DemoLinksTest do
 
   @moduletag :integration
 
+  import Ecto.Query, only: [from: 2]
   import Mox
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
   import LoyaltyEngine.TestActors, only: [test_actor: 0]
 
+  alias LoyaltyEngine.Audit.Entry
   alias LoyaltyEngine.Identity
   alias LoyaltyEngine.Identity.Adapters.Ecto.TokenStore
   alias LoyaltyEngine.Identity.Adapters.Ecto.UserStore
+  alias LoyaltyEngine.Infrastructure.Repo
 
   setup :verify_on_exit!
 
@@ -83,5 +86,23 @@ defmodule LoyaltyEngine.Identity.DemoLinksTest do
 
     Application.put_env(:loyalty_engine, Identity, Keyword.put(config, :demo_links_enabled, true))
     assert {:ok, %{via: :demo_link}} = Identity.sign_in(token_of(url))
+  end
+
+  test "[BE_11_30] records each sign-in with a demo link as its operator, and no failed one" do
+    {:ok, %{user: user, url: url}} = Identity.create_demo_link("demo.t30@example.com")
+    {:ok, _signed_in} = Identity.sign_in(token_of(url))
+    {:ok, _signed_in} = Identity.sign_in(token_of(url))
+    assert Identity.sign_in("unknown") == {:error, :invalid_link}
+
+    signed_in =
+      Repo.all(
+        from e in Entry,
+          where: e.action == :signed_in_with_demo_link,
+          order_by: e.id,
+          select: {e.actor_type, e.actor_id, e.actor_label, e.partner_id, e.details}
+      )
+
+    entry = {:user, user.public_id, user.email, nil, %{"email" => user.email}}
+    assert signed_in == [entry, entry]
   end
 end

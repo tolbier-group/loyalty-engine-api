@@ -5,10 +5,13 @@ defmodule LoyaltyEngine.Webhooks do
   reversal, and completed import records an event in its transaction, and Oban
   delivers it, signed, to the partner's endpoint, retrying until it is
   delivered or its attempts run out. The movements of an import record none.
+  Setting the endpoint, rotating its secret, and redelivering an event record
+  the actor's change in the audit log (D74).
   """
 
   use Boundary,
     deps: [
+      LoyaltyEngine.Audit,
       LoyaltyEngine.Imports,
       LoyaltyEngine.Infrastructure,
       LoyaltyEngine.Ledger,
@@ -16,6 +19,7 @@ defmodule LoyaltyEngine.Webhooks do
     ],
     exports: [Endpoint, Event, Attempt, Signature, DeliveryPolicy]
 
+  alias LoyaltyEngine.Audit.Actor
   alias LoyaltyEngine.Imports.Import
   alias LoyaltyEngine.Ledger.Transaction
   alias LoyaltyEngine.Webhooks.DeliveryPolicy
@@ -73,15 +77,18 @@ defmodule LoyaltyEngine.Webhooks do
   receiver's URL instead of `url`, failing the percentage of deliveries in
   `demo_failure_rate`, an integer from 0 to 100 (step 8.25). Returns `{:error, :partner_not_found}` for
   an unknown partner, and the error code of each invalid field, as
-  `{:invalid, errors}`.
+  `{:invalid, errors}`. Records the actor's `webhook_endpoint_set`.
   """
-  @spec put_endpoint(term(), ManageEndpoint.attrs()) ::
+  @spec put_endpoint(term(), ManageEndpoint.attrs(), Actor.t()) ::
           {:ok, Endpoint.t()} | {:error, :partner_not_found | {:invalid, Endpoint.errors()}}
-  defdelegate put_endpoint(partner_id, attrs), to: ManageEndpoint, as: :put
+  defdelegate put_endpoint(partner_id, attrs, actor), to: ManageEndpoint, as: :put
 
-  @doc "Gives the partner's endpoint a new secret, to show once."
-  @spec rotate_secret(term()) :: {:ok, Endpoint.t()} | {:error, :partner_not_found}
-  defdelegate rotate_secret(partner_id), to: ManageEndpoint
+  @doc """
+  Gives the partner's endpoint a new secret, to show once, and records the
+  actor's `webhook_secret_rotated`.
+  """
+  @spec rotate_secret(term(), Actor.t()) :: {:ok, Endpoint.t()} | {:error, :partner_not_found}
+  defdelegate rotate_secret(partner_id, actor), to: ManageEndpoint
 
   @doc "The URL of the demo receiver for the partner, its default endpoint (step 8.5)."
   @spec demo_receiver_url(Ecto.UUID.t()) :: String.t()
@@ -115,9 +122,10 @@ defmodule LoyaltyEngine.Webhooks do
   @doc """
   Redelivers the partner's failed event: sets it back to `pending` and
   enqueues a new job for the same event and id, whose attempts continue its
-  numbering. Returns `{:error, :not_failed}` for an event that has not failed.
+  numbering, and records the actor's `webhook_event_redelivered`. Returns
+  `{:error, :not_failed}` for an event that has not failed.
   """
-  @spec redeliver_event(Ecto.UUID.t(), term()) ::
+  @spec redeliver_event(Ecto.UUID.t(), term(), Actor.t()) ::
           {:ok, Event.t()} | {:error, :not_found | :not_failed}
-  defdelegate redeliver_event(partner_id, public_id), to: ReviewEvents, as: :redeliver
+  defdelegate redeliver_event(partner_id, public_id, actor), to: ReviewEvents, as: :redeliver
 end

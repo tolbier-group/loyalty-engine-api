@@ -25,7 +25,7 @@ and reach only those members (D46).
 | Application | Contents today |
 | --- | --- |
 | `loyalty_engine` | `Infrastructure.Repo`, `Config`, `Page`, `PublicId`, `Transaction`, and `EncryptedBinary`, the `Members`, `Ledger`, `Identity`, `Partners`, `Audit`, `Webhooks`, and `Imports` contexts, and the `Health` capability, each with its ports and adapters, and the `loyalty_engine.create_user`, `loyalty_engine.create_partner`, and `loyalty_engine.seed_members` Mix tasks |
-| `loyalty_engine_api` | Endpoint, `/api` router scopes, the health, members, wallets, programs, transactions, sessions, and users controllers, the `Auth` and `PartnerScope` plugs, `AuditTrail`, the sign-in rate limit, and the shared JSON:API code |
+| `loyalty_engine_api` | Endpoint, `/api` router scopes, the health, members, wallets, programs, transactions, sessions, and users controllers, the `Auth` and `PartnerScope` plugs, the sign-in rate limit, and the shared JSON:API code |
 
 `loyalty_engine_api` depends on `loyalty_engine`. The domain application does
 not depend on Phoenix or on the API application. It does declare
@@ -135,8 +135,8 @@ Each boundary exports its root module. The domain also exports the `Health`,
 `Settings` facades, so the API may use them, but not internal modules such as
 `Repo`, ports, or adapters. Inside the domain, `Members`, `Ledger`, `Identity`,
 `Partners`, `Audit`, `Webhooks`, `Imports`, `Bridges`, `Health`, and
-`Infrastructure` are boundaries too: `Webhooks` depends on `Imports`, `Ledger`,
-`Members`, and `Infrastructure`; `Bridges` on `Identity`, `Imports`, `Ledger`,
+`Infrastructure` are boundaries too: `Webhooks` depends on `Audit`, `Imports`,
+`Ledger`, `Members`, and `Infrastructure`; `Bridges` on `Identity`, `Imports`, `Ledger`,
 `Members`, `Partners`, and `Webhooks`, whose facades it bridges, and nothing
 depends on it but the configuration, so neither `Ledger` nor `Imports` depends
 on `Webhooks` (D62); `Members` depends on `Audit`, `Ledger`, `Partners`, and
@@ -162,7 +162,7 @@ from the domain application. `DataCase` is a top-level boundary without checks,
 compiled only for tests. Both test helpers enable the manual sandbox through it,
 so they do not name `Repo`. `ConnCase` also makes the audit log's doubles use
 its real store through `DataCase.stub_audit_log/0`, since every successful write
-of the API records an entry (D57), and the movements' notifier use the real
+of the API records an entry (D74), and the movements' notifier use the real
 webhooks adapters through `DataCase.stub_webhooks/0`, so every partner
 registered in a test gets its endpoint and every movement of the API notifies as
 in production (D62). The demo partner's endpoint comes from the migrations, as
@@ -549,7 +549,7 @@ authenticated route: the user with their email, or the API key with its
 name, as `Audit.Actor` types it. Each controller passes the partner as the
 first argument of the `Ledger` facade, and the actor to the movements, which
 record it (D52), and to every facade function that records its own audit
-entry (D57). The webhook events' routes
+entry (D74). The webhook events' routes
 run it too, since step 8.3. The API key routes, and since step 8.3 the
 webhook endpoint's, run `partner_users_scoped`, the same plugs without API
 keys.
@@ -1016,31 +1016,29 @@ partner by its public id, as `Ledger` refers to members (D19), so neither
 `Ledger` nor `Identity` depends on `Partners`; `Release.register_partner/2`
 creates a partner and its first program in one transaction.
 
-Since step 7.21 the API keeps an audit log of every action that changes state
-(D57). Since step 11.27 the use cases record it, context by context: `Members`
-since step 11.27, `Ledger` since step 11.28, and `Identity` and `Partners` since
-step 11.29; the controllers of `Webhooks` and `Imports` still do, as follows,
-until step 11.30 moves them. Such a controller makes its change through
-`LoyaltyEngineApi.AuditTrail.record_with/4`, which calls `Audit.record_with/4`:
-in one transaction it runs the change and, when it returns `{:ok, result}`,
-records the action with the request's actor, which `Auth` assigns: the API key
-or the user, with the key's name or the user's email at that moment, the partner
-that `PartnerScope` chose, and the subject taken from the result. A rejected
-change records nothing, and a failed entry rolls the change back. `EntryStore`
-only inserts: the unique index on the action, subject, and partner makes a
-retried request, which answers its original transaction again, record nothing
-new, and a statement trigger rejects every update, delete, or truncate of
-`audit.entries`. Operators read it with `GET /api/v1/operator/audit-entries`.
-Sign-in and sign-out are not recorded.
+Since step 7.21 the platform keeps an audit log of every action that changes
+state (D57), and since step 11.30 the use case that makes each change records
+it (D74), whatever calls it: the API, an import, a task, or the console. No
+controller records it. `Audit.record_with/4` runs the change in one
+transaction and, when it returns `{:ok, result}`, records the action with the
+actor, a user or an API key with the user's email or the key's name at that
+moment, or a system actor, and the partner, the subject, and the details that
+the use case takes from the result. A rejected change records nothing, and a
+failed entry rolls the change back. `EntryStore` only inserts: the unique
+index on the action, subject, and partner makes a retried request, which
+answers its original transaction again, record nothing new, and a statement
+trigger rejects every update, delete, or truncate of `audit.entries`.
+Operators read it with `GET /api/v1/operator/audit-entries`. Sign-in and
+sign-out are not recorded, except a sign-in with a demo link.
 
 Since step 7.23 each entry also keeps its details as they were then, in a
 `details` JSON map written with the entry (D58). The use case's `entry`
-function, or the controller's `describe` for the actions that `AuditTrail`
-still records, returns the subject and the details from the result: a
-movement's member, signed amount, currency, program, and reversed
-transaction; an enrolment's member and customer reference; a key's or
-token's name, and a key's address ranges; an onboarding's partner and
-program. Revoking a personal token deletes it and returns the deleted row,
+function returns the subject and the details from the result: a movement's
+member, signed amount, currency, program, and reversed transaction; an
+enrolment's member and customer reference; a key's or token's name, and a
+key's address ranges; an onboarding's partner and program; an endpoint's
+URL, and whether it is enabled; a redelivered event's id; and an import's
+number of rows. Revoking a personal token deletes it and returns the deleted row,
 to keep its name. Since step 11.28 the ledger's `MovementEntry` takes a
 movement's details instead of the transactions controller: it reads the
 member's email through the ledger's `MemberLookup` port, which
@@ -1071,22 +1069,30 @@ whose role allows the change, and the actor. A system actor,
 id, for the job or task that acts without a user or key: `Release` acts as
 `Actor.seed()` when it seeds fake members and as `Actor.release()` when it
 onboards a partner from the console, such as the platform's first one, and
-a test checks that nothing else does. The tests act as
+a test checks that nothing else does. Since step 11.30
+`Webhooks.put_endpoint/3`, `rotate_secret/2`, and `redeliver_event/3` record
+`webhook_endpoint_set`, `webhook_secret_rotated`, and
+`webhook_event_redelivered` for the endpoint's or the event's partner, each
+time, `Imports.accept_file/3` records `import_created` with its number of
+rows, and `Identity.sign_in/1` records `signed_in_with_demo_link` as the demo
+link's operator: the only change whose actor is the user it signs in, so it
+takes no actor. The tests act as
 `TestActors.test_actor/0`, a user, or, when the change records its user, as
 a movement does, as one that `TestActors.user!/0` inserts.
 `ChangesByActorTest` lists the facade functions that change state and fails
-when one does not take the actor.
+when one does not take the actor, and when a module outside the use cases
+calls `Audit.record_with/4`.
 
 Each of those use cases has one shape: its `call` runs the whole use case,
 its checks and reads too, as the change that `Audit.record_with/4` wraps, and
 an `entry/1` takes the entry from the result. Any error rolls the change back
 and records nothing, wherever it fails; an `entry/1` that answers
 `:unchanged`, as renaming to the same name does, records nothing either. The
-log records changes, not attempts (D57).
+log records changes, not attempts (D74).
 
 ```mermaid
 sequenceDiagram
-  participant E as Entry point: controller, import, or task
+  participant E as Entry point: controller, import, task, or console
   participant M as Members facade
   participant U as EnrolMember
   participant L as Audit, Transaction, EntryStore
@@ -1119,28 +1125,10 @@ transaction rolls back.
 | `personal_token_created`, `personal_token_revoked` | `Identity.create_personal_token/3`, `revoke_personal_token/3`, since step 11.29, from `POST /me/tokens`, `DELETE /me/tokens/:id` | the personal token |
 | `user_invited` | `Partners.invite_user/4`, since step 11.29, from `POST /users` | the invited user |
 | `operator_invited`, `operator_revoked` | `Identity.invite_operator/3`, `revoke_operator/3`, since step 11.29, from `POST /operator/operators`, `DELETE /operator/operators/:id` | a new id per change, with the user's id and email in the details (D64) |
-| `signed_in_with_demo_link` | `POST /sessions` with a demo link's token | a new id per sign-in, with the operator's email in the details (D65) |
-| `webhook_endpoint_set`, `webhook_secret_rotated` | `PUT /webhook-endpoint`, `POST /webhook-endpoint/secret-rotation` | a new id per change |
-| `webhook_event_redelivered` | `POST /webhook-events/:id/redelivery` | a new id per redelivery |
-
-```mermaid
-sequenceDiagram
-  participant C as Client
-  participant T as Controller
-  participant D as Domain facade
-  participant A as AuditTrail
-  participant L as Audit, Transaction, EntryStore
-  C->>T: a write, such as PUT /webhook-endpoint
-  T->>A: record_with(conn, :webhook_endpoint_set, change, describe)
-  A->>L: record_with(action, {type, id, label}, change, entry_of)
-  L->>L: BEGIN
-  L->>D: change: set the endpoint
-  D-->>L: {:ok, endpoint}
-  L->>L: INSERT entry ... ON CONFLICT DO NOTHING
-  L->>L: COMMIT, then the deferred jobs
-  L-->>T: {:ok, endpoint}
-  T-->>C: 200
-```
+| `signed_in_with_demo_link` | `Identity.sign_in/1`, since step 11.30, from `POST /sessions` with a demo link's token | a new id per sign-in, with the operator's email in the details (D65) |
+| `webhook_endpoint_set`, `webhook_secret_rotated` | `Webhooks.put_endpoint/3`, `rotate_secret/2`, since step 11.30, from `PUT /webhook-endpoint`, `POST /webhook-endpoint/secret-rotation` | a new id per change |
+| `webhook_event_redelivered` | `Webhooks.redeliver_event/3`, since step 11.30, from `POST /webhook-events/:id/redelivery` | a new id per redelivery |
+| `import_created` | `Imports.accept_file/3`, since step 11.30, from `POST /imports` | the import |
 
 Reconciling the ledger, since step 6.12, goes through `Ledger.reconcile/0` and
 the `LedgerReconciler` port of `LedgerStore` (D34). Two read-only queries find
@@ -1360,8 +1348,9 @@ hash of a new `demo_link` token in place of theirs through the
 emailed link's with the token in its fragment, so the web client's sign-in
 page uses it unchanged. `SignIn` tries the token as a sign-in link, then as
 an invitation, then, while `demo_links_enabled` is on, as an operator's demo
-link, which it does not use up, and says which it was in `via`. The sessions
-controller records `signed_in_with_demo_link` for the last. Revoking the
+link, which it does not use up, and says which it was in `via`. Since step
+11.30 it records `signed_in_with_demo_link` for the last itself, as the
+operator, in the transaction of the new session. Revoking the
 operator deletes the link with their other tokens.
 
 ```mermaid
@@ -1597,10 +1586,10 @@ after each failed one, the answer's time limit, and the signature's
 tolerance, which `DeliveryWorker`, `WebhookClient`, and `Signature` apply and
 `GET /api/v1/settings` publishes (D71).
 
-`Webhooks.put_endpoint/2` creates a partner's `https` endpoint, enabled unless
+`Webhooks.put_endpoint/3` creates a partner's `https` endpoint, enabled unless
 it says otherwise, with a new `whsec_` secret of 32 random bytes, and returns
 the secret once; on an endpoint that exists it changes the URL and whether it is
-enabled and keeps the secret. `Webhooks.rotate_secret/1` replaces the secret and
+enabled and keeps the secret. `Webhooks.rotate_secret/2` replaces the secret and
 returns the new one once. `EndpointStore` keeps one endpoint per partner, the
 secret encrypted through the `EncryptedBinary` Ecto type: AES-256-GCM with OTP's
 `:crypto`, a fresh 12-byte IV per value, and its authentication tag, stored as a
@@ -1651,17 +1640,17 @@ operations, since step 10.4, and completes the import when no row is pending.
 `Imports.read_file/1`: `ImportFile` knows the lines and their order, and
 `ImportRecord` the fields of each. It reads a line at a time and stops at the
 first that is not valid, so blank lines, or lines over the limit, take no
-memory. Only then it calls `Imports.accept_file/3` through the audit trail,
-which records `import_created`, so a file that is rejected opens no transaction.
-The `AcceptFile` use case stores the rows through the `ImportRecorder` port,
-which `ImportStore` implements.
+memory. Only then it calls `Imports.accept_file/3`, so a file that is
+rejected opens no transaction. The `AcceptFile` use case stores the rows
+through the `ImportRecorder` port, which `ImportStore` implements, and since
+step 11.30 records `import_created` itself, in the same transaction.
 
 ```mermaid
 sequenceDiagram
   participant C as Client
   participant I as Imports.Controller
-  participant A as AuditTrail
   participant U as Imports, AcceptFile
+  participant A as Audit
   participant F as ImportFile, ImportRecord
   participant DB as PostgreSQL
   C->>I: POST /api/v1/imports, JSON Lines
@@ -1672,9 +1661,10 @@ sequenceDiagram
     I-->>C: 422, naming the line
   else every line is valid
     F-->>I: rows
-    I->>A: record_with(import_created)
+    I->>U: accept_file(partner, rows, actor)
+    U->>A: record_with(:import_created, actor, change, entry_of)
     A->>DB: begin
-    A->>U: accept_file(partner, rows, actor)
+    A->>U: change
     U->>DB: insert the import and its rows, pending
     A->>DB: insert the audit entry, commit
     I-->>C: 202 with the import

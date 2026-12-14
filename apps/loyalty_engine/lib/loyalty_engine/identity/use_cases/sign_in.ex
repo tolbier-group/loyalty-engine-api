@@ -8,8 +8,14 @@ defmodule LoyaltyEngine.Identity.UseCases.SignIn do
   15 minutes, 7 days, and 60 days by default. In the same transaction it
   links the user to the member of their email, if any, which gives them the
   member role (D67). Signing out deletes the session.
+
+  Each sign-in with a demo link records its operator's
+  `signed_in_with_demo_link` in the audit log in the same transaction, with
+  their email, each time, since anyone who holds the link signs in as them
+  (D65, D74). Other sign-ins are not recorded.
   """
 
+  alias LoyaltyEngine.Audit
   alias LoyaltyEngine.Identity.Ports.DemoLinkManager
   alias LoyaltyEngine.Identity.Ports.SessionStarter
   alias LoyaltyEngine.Identity.UseCases.LinkMember
@@ -29,12 +35,8 @@ defmodule LoyaltyEngine.Identity.UseCases.SignIn do
   @spec call(term()) :: {:ok, signed_in()} | {:error, :invalid_link}
   def call(token) when is_binary(token) do
     Repo.transact(fn ->
-      with {:ok, user, via} <- redeem(UserToken.hash(token)) do
-        user = LinkMember.call(user, user.email)
-        {secret, hash} = UserToken.generate()
-        :ok = session_starter().insert_session(user, hash)
-        {:ok, %{user: user, session_token: secret, via: via}}
-      end
+      with {:ok, user, via} <- redeem(UserToken.hash(token)),
+           do: start_session(user, via)
     end)
     |> case do
       {:ok, signed_in} -> {:ok, signed_in}
@@ -56,6 +58,25 @@ defmodule LoyaltyEngine.Identity.UseCases.SignIn do
   @doc "How long a session lasts, in seconds, for the cookie that carries it."
   @spec session_validity_s() :: pos_integer()
   def session_validity_s, do: Config.fetch!(LoyaltyEngine.Identity, :session_validity_s)
+
+  # The operator of a demo link signs in as the actor of its entry.
+  defp start_session(user, :demo_link) do
+    Audit.record_with(
+      :signed_in_with_demo_link,
+      {:user, user.public_id, user.email},
+      fn -> insert_session(user, :demo_link) end,
+      fn _signed_in -> {nil, {:user, :each_time}, %{email: user.email}} end
+    )
+  end
+
+  defp start_session(user, via), do: insert_session(user, via)
+
+  defp insert_session(user, via) do
+    user = LinkMember.call(user, user.email)
+    {secret, hash} = UserToken.generate()
+    :ok = session_starter().insert_session(user, hash)
+    {:ok, %{user: user, session_token: secret, via: via}}
+  end
 
   defp redeem(hash) do
     with {:error, :not_found} <-

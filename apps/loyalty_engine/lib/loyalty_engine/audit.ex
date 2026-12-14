@@ -1,8 +1,9 @@
 defmodule LoyaltyEngine.Audit do
   @moduledoc """
   Public facade of the audit context (D57), which keeps an append-only log of
-  who did what, for which partner, and when. The API records each action
-  that changes state together with the change, and operators read the log.
+  who did what, for which partner, and when. Each use case that changes
+  state records its action together with the change (D74), and operators
+  read the log.
   """
 
   use Boundary, deps: [LoyaltyEngine.Infrastructure], exports: [Actor, Entry]

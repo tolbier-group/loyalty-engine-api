@@ -76,7 +76,8 @@ defmodule LoyaltyEngine.Identity do
   Exchanges the token of a sign-in link, valid once, an invitation's, or a
   demo link's (D65), for a session token, each valid for the configured time
   (D70), and says which it was. It links the user to the member of their
-  email, which gives them the member role (D67).
+  email, which gives them the member role (D67). A sign-in with a demo link
+  records its operator's `signed_in_with_demo_link`.
   """
   @spec sign_in(term()) :: {:ok, SignIn.signed_in()} | {:error, :invalid_link}
   defdelegate sign_in(token), to: SignIn, as: :call

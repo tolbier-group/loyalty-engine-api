@@ -1,8 +1,7 @@
 defmodule LoyaltyEngine.ChangesByActorTest do
   # Every facade function that changes state takes who acts, as
   # `LoyaltyEngine.Audit.Actor`, and its use case records the change in the
-  # audit log (D57). The list grows with each context that records its changes
-  # from its use cases.
+  # audit log (D74).
   use ExUnit.Case, async: true
 
   @moduletag :unit
@@ -22,7 +21,11 @@ defmodule LoyaltyEngine.ChangesByActorTest do
     {LoyaltyEngine.Identity, :invite_operator, 3},
     {LoyaltyEngine.Identity, :revoke_operator, 3},
     {LoyaltyEngine.Partners, :onboard, 3},
-    {LoyaltyEngine.Partners, :invite_user, 4}
+    {LoyaltyEngine.Partners, :invite_user, 4},
+    {LoyaltyEngine.Webhooks, :put_endpoint, 3},
+    {LoyaltyEngine.Webhooks, :rotate_secret, 2},
+    {LoyaltyEngine.Webhooks, :redeliver_event, 3},
+    {LoyaltyEngine.Imports, :accept_file, 3}
   ]
 
   test "[BE_11_27] each facade function that changes state takes the actor" do
@@ -42,6 +45,13 @@ defmodule LoyaltyEngine.ChangesByActorTest do
 
   test "[BE_11_29] only the release's onboarding acts as the release" do
     assert users_of("Actor.release()") == ["apps/loyalty_engine/lib/loyalty_engine/release.ex"]
+  end
+
+  test "[BE_11_30] only the use cases record the audit log, no controller" do
+    users = users_of("Audit.record_with(")
+
+    assert users != []
+    assert Enum.reject(users, &String.contains?(&1, "/use_cases/")) == []
   end
 
   # The source files of the applications that use the code.
@@ -66,8 +76,12 @@ defmodule LoyaltyEngine.ChangesByActorTest do
     end)
   end
 
-  defp actor?({:remote_type, _line, [{:atom, _, LoyaltyEngine.Audit.Actor}, {:atom, _, :t}, []]}),
-    do: true
+  # Any actor, or a user or a key, as an import's upload takes.
+  defp actor?(
+         {:remote_type, _line, [{:atom, _, LoyaltyEngine.Audit.Actor}, {:atom, _, type}, []]}
+       )
+       when type in [:t, :identified],
+       do: true
 
   defp actor?(_type), do: false
 end
