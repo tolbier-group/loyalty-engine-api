@@ -707,6 +707,13 @@ with a step for each improvement that the review finds.
   leave its print behind; and the use cases' coherence test also checks that
   each error code and audit action a use case cites exists in its use case
   module's types or in `Audit`.
+- [ ] **11.39** Print the whole application as one poster of 16 A4 portrait
+  pages, laid out 4 by 4 on a board, an A0 sheet in all: generate from the code,
+  not by hand, a diagram of every endpoint, OTP service, facade, use case, port,
+  adapter, and external resource, tables, mailer, and HTTP receivers, in
+  English, one band per context and one column per layer, and tile it with each
+  page's position and crop marks; the test suite fails when the poster falls
+  behind its sources, as the prints of step 11.38 do.
 
 Acceptance: every improvement that the review accepted is delivered, and the
 documentation describes the result.
