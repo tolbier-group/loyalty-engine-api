@@ -154,9 +154,11 @@ Understand the project:
   [`Ledger`](docs/use-cases/ledger_use_cases.md), also as
   [an A4 PDF](docs/use-cases/ledger_use_cases.pdf),
   [`Webhooks`](docs/use-cases/webhooks_use_cases.md), also as
-  [an A4 PDF](docs/use-cases/webhooks_use_cases.pdf), and
+  [an A4 PDF](docs/use-cases/webhooks_use_cases.pdf),
   [`Imports`](docs/use-cases/imports_use_cases.md), also as
-  [an A4 PDF](docs/use-cases/imports_use_cases.pdf).
+  [an A4 PDF](docs/use-cases/imports_use_cases.pdf), and
+  [`Audit`](docs/use-cases/audit_use_cases.md), also as
+  [an A4 PDF](docs/use-cases/audit_use_cases.pdf).
 - [The ledger walkthrough](docs/LEDGER_WALKTHROUGH.md): how each operation
   changes the tables.
 - [The imports walkthrough](docs/IMPORTS_WALKTHROUGH.md): what happens to an
