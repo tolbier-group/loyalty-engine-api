@@ -6,14 +6,22 @@ exports the four sheets of data_model.drawio with draw.io, and joins them in
 the order of the original prints: the introduction, the diagram's sheets,
 the tables, one page per sheet, and the columns, two pages per sheet.
 
+It then records the print's sources in docs/data-model/prints.json, which
+the test suite checks (bin/lib/prints.py).
+
 Usage: bin/data-model-pdf. Needs pandoc, drawio, pdfunite (poppler-utils),
 pdfinfo, and google-chrome, or CHROME set to another Chromium binary.
 """
 import os
 import re
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import prints  # noqa: E402
 
 DIR = Path(__file__).resolve().parent.parent / "docs" / "data-model"
 CHROME = os.environ.get("CHROME", "google-chrome")
@@ -96,6 +104,10 @@ def main():
         print_pdf(page(parts_html, before + 1, total), parts_pdf, tmp)
         run("pdfunite", str(intro_pdf), str(diagram), str(parts_pdf), str(DIR / "data_model.pdf"))
 
+    folder = DIR.relative_to(prints.ROOT)
+    sources = [f"{folder}/{name}" for name in ("data_model.md", "data_model.drawio", "print.css")]
+    prints.record(folder, "bin/data-model-pdf", f"{folder}/data_model.md",
+                  {f"{folder}/data_model.pdf": (sources, [])})
     print(f"data_model.pdf: {total} pages")
 
 

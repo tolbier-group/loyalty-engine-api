@@ -147,8 +147,9 @@ difference, when:
   differs in type, nullability, or the kind of its key.
 
 The diagram writes a type without its length, such as `varchar`, and a key
-only as `PK`, `UK`, `FK`, or `FK, UK`. The test does not read the print, so
-regenerate it whenever the document or the diagram changes.
+only as `PK`, `UK`, `FK`, or `FK, UK`. The test does not read the print, but
+`PrintsTest` checks that it was made from the current sources (see
+[Prints and their sources](#prints-and-their-sources)).
 
 ## Printable use cases
 
@@ -173,10 +174,9 @@ It renders the Mermaid diagrams to SVG with `@mermaid-js/mermaid-cli`, through
 `pandoc` and `google-chrome`, or `CHROME` set to another Chromium binary, and
 counts the pages with `pdfinfo`. Each print starts with the index's guide to
 reading it, and each use case starts a new page and takes two pages at most:
-check the print after a change, since no test reads it. A new context's
-document, named after it, gets its print and its checks without any other
-change.
-Lint the document with
+check the print after a change, since no test reads its pages. A new
+context's document, named after it, gets its print and its checks without any
+other change. Lint the document with
 `npx --yes markdownlint-cli2 'docs/use-cases/*.md'`.
 
 `UseCasesDocumentTest` keeps the documents in step with the code. It reads
@@ -198,10 +198,36 @@ when:
   imports pipeline's producer, on a `**Not a use case:**` item;
 - a use case's module, or a helper it names, does not call a port callback
   that its `**Ports:**` item lists. A port that two contexts name alike is
-  written with its context, such as `Ledger.Ports.MemberLookup`.
+  written with its context, such as `Ledger.Ports.MemberLookup`;
+- an error code a use case cites, the atom of an inline `{:error, :code}` or
+  an inline code with an underscore on its alternative flows and errors, is
+  neither in the types or specs of its modules and facade functions, or of
+  the modules their types name, nor a literal of their source or of the API's,
+  such as `"client_generated_id"`, nor a field's error, `<field>_<error>`,
+  such as an import row's `email_invalid_format`;
+- an audit action a use case cites, an inline code with an underscore within
+  three words after `record`, `records`, or `recorded`, is not an action of
+  `Audit.Entry`, or its module records an action, through
+  `Audit.record_with/4`, that it does not cite.
 
-The test does not read the prints, so regenerate them whenever a document
-changes.
+## Prints and their sources
+
+Since step 11.38 each folder of prints keeps a `prints.json`, which its
+script writes after printing: `docs/use-cases/prints.json` and
+`docs/data-model/prints.json`. For each print it lists its sources, the
+documents, the index, the diagram, and the style it is made from, the pinned
+tools that change it, such as mermaid-cli, and the SHA-256 fingerprint of
+both, which `bin/lib/prints.py` computes. `PrintsTest` computes the same
+fingerprint from the files and fails, naming the script to run, when a
+source changed after its print, when a document of the folder has no print,
+or when a print or a source is missing. It needs none of the printing tools,
+so it runs in CI. When a test of a document fails, update the document, then
+run its script, `bin/use-cases-pdf` or `bin/data-model-pdf`, and commit the
+prints with their `prints.json`.
+
+A print made again from the same sources is not the same file: Chrome
+writes the time of the print into it, and its bytes vary slightly. Commit a
+print only when its text or its pages changed, and `prints.json` in any case.
 
 ## Configuration
 

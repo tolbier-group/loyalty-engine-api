@@ -26,12 +26,28 @@ defmodule LoyaltyEngineApi.UseCasesDocument do
   ports gives a row per adapter function: its use case, the use case
   module's function, the port, and the adapter function; a blank function
   cell repeats the one above.
+
+  A use case cites an error code in two ways: as the atom of an inline
+  `{:error, :code}` or `{:error, {:code, ...}}` anywhere in its section, and
+  as an inline code with an underscore, such as `customer_reference_taken`,
+  on an item of its `**Alternative flows and errors:**`. It cites an audit
+  action as an inline code with an underscore that follows `record`,
+  `records`, or `recorded` within three words, such as "records the actor's
+  `member_enrolled`", with the codes listed after it, joined by commas, `or`,
+  or `and`.
   """
 
   @type citation :: {:module, String.t()} | {:function, String.t(), atom(), arity()}
   @type endpoint :: {String.t(), String.t()}
   @type port_call :: {port :: String.t(), atom(), arity(), adapter :: String.t()}
-  @type use_case :: %{modules: [String.t()], ports: [port_call()]}
+  @type use_case :: %{
+          key: String.t(),
+          modules: [String.t()],
+          facades: [String.t()],
+          ports: [port_call()],
+          errors: [String.t()],
+          actions: [String.t()]
+        }
   @type port_row :: {use_case_module :: String.t(), port_call()}
 
   @dir Path.expand("../../../../docs/use-cases", __DIR__)
@@ -46,6 +62,7 @@ defmodule LoyaltyEngineApi.UseCasesDocument do
               )
   @reference ~r/^((?:[A-Z]\w*\.)*[A-Z]\w*)(?:\.([a-z_]\w*[?!]?)\/(\d+))?$/
   @endpoint ~r/^(GET|POST|PUT|PATCH|DELETE) (\/\S*)$/
+  @code ~r/`([a-z][a-z0-9]*(?:_[a-z0-9]+)+)`/
 
   @doc "Recompiles when a context's document is added or removed."
   @spec __mix_recompile__?() :: boolean()
@@ -89,13 +106,18 @@ defmodule LoyaltyEngineApi.UseCasesDocument do
 
   @doc """
   Each use case of the document, a second-level heading with its key, with
-  the modules of its `**Module:**` item and the port calls of its
-  `**Ports:**` item.
+  the modules of its `**Module:**` item, the modules of the functions of its
+  `**Facade:**` item, the port calls of its `**Ports:**` item, and the error
+  codes and audit actions it cites.
   """
   @spec use_cases(String.t()) :: [use_case()]
   def use_cases(markdown) do
     for section <- markdown |> String.split(~r/^## (?=[A-Z]+-\d+\. )/m) |> tl() do
+      [key | _] = String.split(section, ".", parts: 2)
       modules = for {:module, module} <- labelled(section, "Module"), do: module
+
+      facades =
+        for {:function, facade, _, _} <- labelled(section, "Facade"), uniq: true, do: facade
 
       ports =
         for item <- items(section),
@@ -104,7 +126,14 @@ defmodule LoyaltyEngineApi.UseCasesDocument do
             port_call <- port_calls(group),
             do: port_call
 
-      %{modules: modules, ports: ports}
+      %{
+        key: key,
+        modules: modules,
+        facades: facades,
+        ports: ports,
+        errors: errors(section),
+        actions: actions(section)
+      }
     end
   end
 
@@ -152,6 +181,38 @@ defmodule LoyaltyEngineApi.UseCasesDocument do
       [] ->
         []
     end
+  end
+
+  # The error codes a use case cites: the atoms of its `{:error, ...}` codes
+  # and the codes with an underscore on its alternative flows and errors.
+  defp errors(section) do
+    tuples = for [_, code] <- Regex.scan(~r/`\{:error, \{?:([a-z]\w*)/, section), do: code
+
+    flows =
+      case Regex.run(
+             ~r/\*\*Alternative flows and errors:\*\*(.*?)(?=\n\*\*[^*\n]+:\*\*|\z)/s,
+             section
+           ) do
+        [_, flows] -> for [_, code] <- Regex.scan(@code, flows), do: code
+        nil -> []
+      end
+
+    Enum.uniq(tuples ++ flows)
+  end
+
+  # The audit actions a use case cites: the codes with an underscore after
+  # `record`, `records`, or `recorded`, within three words.
+  defp actions(section) do
+    text = section |> String.split() |> Enum.join(" ")
+
+    for [_, list] <-
+          Regex.scan(
+            ~r/\brecord(?:s|ed)? (?:[\w'’]+ ){0,3}((?:`[a-z_]+`(?:,? (?:or |and )?)?)+)/,
+            text
+          ),
+        [_, code] <- Regex.scan(@code, list),
+        uniq: true,
+        do: code
   end
 
   defp reference([module]),

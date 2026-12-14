@@ -132,6 +132,36 @@ defmodule LoyaltyEngineApi.UseCasesDocumentTest do
     assert Enum.sort(rows) == Enum.sort(listed)
   end
 
+  test "[BE_11_38] cites only error codes that the code returns or answers",
+       %{document: document} do
+    answered = literals(Path.wildcard(Path.expand("../../lib/**/*.ex", __DIR__)))
+    {:ok, modules} = :application.get_key(:loyalty_engine, :modules)
+    typed = type_atoms(modules, MapSet.new(), MapSet.new())
+
+    unknown =
+      for %{key: key, modules: modules, facades: facades, errors: errors} <-
+            UseCasesDocument.use_cases(document),
+          code <- errors,
+          not known?(code, modules ++ facades, answered) and not field_error?(code, typed),
+          do: {key, code}
+
+    assert unknown == []
+  end
+
+  test "[BE_11_38] cites only actions of the audit log, and every action its module records",
+       %{document: document} do
+    actions =
+      for action <- Ecto.Enum.values(LoyaltyEngine.Audit.Entry, :action), do: to_string(action)
+
+    wrong =
+      for %{key: key, modules: modules, actions: cited} <- UseCasesDocument.use_cases(document),
+          recorded = recorded(modules),
+          code <- (cited -- actions) ++ (recorded -- cited),
+          do: {key, code}
+
+    assert wrong == []
+  end
+
   defp exists?({:module, name}), do: UseCasesDocument.resolve(name) != nil
 
   defp exists?({:function, name, function, arity}) do
@@ -170,7 +200,7 @@ defmodule LoyaltyEngineApi.UseCasesDocumentTest do
     Enum.any?([source | used], &String.contains?(&1, ").#{function}("))
   end
 
-  defp source(module), do: module.module_info(:compile)[:source] |> to_string() |> File.read!()
+  defp source(module), do: module |> source_path() |> File.read!()
 
   defp implements?(adapter, port, function, arity) do
     behaviours =
@@ -178,6 +208,88 @@ defmodule LoyaltyEngineApi.UseCasesDocumentTest do
 
     port in behaviours and function_exported?(adapter, function, arity)
   end
+
+  # A cited error code is in the types or specs of the use case's modules and
+  # facades, or of the modules their types name, or is a literal of their
+  # source, such as an import row's `"internal_error"`, or of the API's, such
+  # as `"client_generated_id"`.
+  defp known?(code, names, answered) do
+    modules =
+      for name <- names, module = UseCasesDocument.resolve(name), module != nil, do: module
+
+    typed = type_atoms(modules, MapSet.new(), MapSet.new())
+
+    MapSet.member?(typed, String.to_atom(code)) or code in answered or
+      code in literals(Enum.map(modules, &source_path/1))
+  end
+
+  # A field's error, such as an import row's `email_invalid_format`, is the
+  # field and an error of the application's types, `<field>_<error>`.
+  defp field_error?(code, typed) do
+    case String.split(code, "_", parts: 2) do
+      [_field, error] -> MapSet.member?(typed, String.to_atom(error))
+      [_code] -> false
+    end
+  end
+
+  # The atoms of the types and specs of the modules, following the remote
+  # types they name within the application.
+  defp type_atoms([], _seen, atoms), do: atoms
+
+  defp type_atoms([module | rest], seen, atoms) do
+    if module in seen or not String.starts_with?(inspect(module), "LoyaltyEngine") do
+      type_atoms(rest, seen, atoms)
+    else
+      forms = forms(Code.Typespec.fetch_types(module)) ++ forms(Code.Typespec.fetch_specs(module))
+
+      type_atoms(
+        remotes(forms, []) ++ rest,
+        MapSet.put(seen, module),
+        collect_atoms(forms, atoms)
+      )
+    end
+  end
+
+  defp forms({:ok, forms}), do: forms
+  defp forms(:error), do: []
+
+  defp collect_atoms({:atom, _, atom}, atoms), do: MapSet.put(atoms, atom)
+
+  defp collect_atoms(term, atoms) when is_tuple(term),
+    do: term |> Tuple.to_list() |> collect_atoms(atoms)
+
+  defp collect_atoms(term, atoms) when is_list(term),
+    do: Enum.reduce(term, atoms, &collect_atoms/2)
+
+  defp collect_atoms(_term, atoms), do: atoms
+
+  defp remotes({:remote_type, _, [{:atom, _, module}, {:atom, _, _}, args]}, acc),
+    do: remotes(args, [module | acc])
+
+  defp remotes(term, acc) when is_tuple(term), do: term |> Tuple.to_list() |> remotes(acc)
+  defp remotes(term, acc) when is_list(term), do: Enum.reduce(term, acc, &remotes/2)
+  defp remotes(_term, acc), do: acc
+
+  # The codes with an underscore that the files name as strings or atoms.
+  defp literals(paths) do
+    for path <- paths,
+        [_, code] <- Regex.scan(~r/[":]([a-z][a-z0-9]*(?:_[a-z0-9]+)+)\b/, File.read!(path)),
+        into: MapSet.new(),
+        do: code
+  end
+
+  # The audit actions the use case's modules record, through
+  # `Audit.record_with/4`.
+  defp recorded(names) do
+    for name <- names,
+        module = UseCasesDocument.resolve(name),
+        module != nil,
+        [_, action] <- Regex.scan(~r/Audit\.record_with\(\s*:(\w+)/, source(module)),
+        uniq: true,
+        do: action
+  end
+
+  defp source_path(module), do: module.module_info(:compile)[:source] |> to_string()
 
   # A function with default arguments is documented by its widest arity.
   defp widest(functions) do

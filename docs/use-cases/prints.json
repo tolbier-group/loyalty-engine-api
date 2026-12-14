@@ -1,0 +1,94 @@
+{
+  "documents": "docs/use-cases/*_use_cases.md",
+  "script": "bin/use-cases-pdf",
+  "prints": {
+    "docs/use-cases/audit_use_cases.pdf": {
+      "sources": [
+        "docs/use-cases/audit_use_cases.md",
+        "docs/use-cases/use_cases.md",
+        "docs/use-cases/print.css"
+      ],
+      "tools": [
+        "@mermaid-js/mermaid-cli@12.2.0"
+      ],
+      "sha256": "f2896e2ed5c4ddd161b91351810b5a1d9c84abc5f88634239bbb9b9398251008"
+    },
+    "docs/use-cases/health_use_cases.pdf": {
+      "sources": [
+        "docs/use-cases/health_use_cases.md",
+        "docs/use-cases/use_cases.md",
+        "docs/use-cases/print.css"
+      ],
+      "tools": [
+        "@mermaid-js/mermaid-cli@12.2.0"
+      ],
+      "sha256": "10a827328ae6a6fac3aabb736cb2ccfd520b38af6a18f7f801105ccb0dc7196f"
+    },
+    "docs/use-cases/identity_use_cases.pdf": {
+      "sources": [
+        "docs/use-cases/identity_use_cases.md",
+        "docs/use-cases/use_cases.md",
+        "docs/use-cases/print.css"
+      ],
+      "tools": [
+        "@mermaid-js/mermaid-cli@12.2.0"
+      ],
+      "sha256": "906ebccbec2aa4c91d7862773771d2c777b0df8ba6251837d1dcf8b43deaacd2"
+    },
+    "docs/use-cases/imports_use_cases.pdf": {
+      "sources": [
+        "docs/use-cases/imports_use_cases.md",
+        "docs/use-cases/use_cases.md",
+        "docs/use-cases/print.css"
+      ],
+      "tools": [
+        "@mermaid-js/mermaid-cli@12.2.0"
+      ],
+      "sha256": "e2772a597c848d38c1b87f2acbd580b3b4bfe53c3f6d618b39e13935f297b074"
+    },
+    "docs/use-cases/ledger_use_cases.pdf": {
+      "sources": [
+        "docs/use-cases/ledger_use_cases.md",
+        "docs/use-cases/use_cases.md",
+        "docs/use-cases/print.css"
+      ],
+      "tools": [
+        "@mermaid-js/mermaid-cli@12.2.0"
+      ],
+      "sha256": "4a75b2c5973fd15b2c4adb86727e7fbafe6e7b33bc6b3698c408e408f0a6a023"
+    },
+    "docs/use-cases/members_use_cases.pdf": {
+      "sources": [
+        "docs/use-cases/members_use_cases.md",
+        "docs/use-cases/use_cases.md",
+        "docs/use-cases/print.css"
+      ],
+      "tools": [
+        "@mermaid-js/mermaid-cli@12.2.0"
+      ],
+      "sha256": "649c86f3ca458c61f91d3b3b8a9fab7d6d824ac5dd916a6f2885a0a821a0a11e"
+    },
+    "docs/use-cases/partners_use_cases.pdf": {
+      "sources": [
+        "docs/use-cases/partners_use_cases.md",
+        "docs/use-cases/use_cases.md",
+        "docs/use-cases/print.css"
+      ],
+      "tools": [
+        "@mermaid-js/mermaid-cli@12.2.0"
+      ],
+      "sha256": "69e91b29aa23822798403ce680da37af042ac98471974fdaa42bba35e9a4fa4a"
+    },
+    "docs/use-cases/webhooks_use_cases.pdf": {
+      "sources": [
+        "docs/use-cases/webhooks_use_cases.md",
+        "docs/use-cases/use_cases.md",
+        "docs/use-cases/print.css"
+      ],
+      "tools": [
+        "@mermaid-js/mermaid-cli@12.2.0"
+      ],
+      "sha256": "718a8272f564b5533713dc2dde224f561336081e9e12b1d935b32dffa38b7fc5"
+    }
+  }
+}

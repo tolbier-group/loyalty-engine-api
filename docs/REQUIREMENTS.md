@@ -699,14 +699,16 @@ with a step for each improvement that the review finds.
   `health_use_cases.md`, in the same way: checking readiness. With it, every
   context has its printable use cases, and the index no longer says that
   later steps add them.
-- [ ] **11.38** Keep the prints and the use cases in step with what they
-  describe: `bin/use-cases-pdf` and `bin/data-model-pdf` record the
-  fingerprint of each print's sources, its document, the reading guide, the
-  style, the diagram, and the renderer's version, and a test fails when a
-  source changed after its print, so a document that follows the code cannot
+- [x] **11.38** Keep the prints and the use cases in step with what they
+  describe: `bin/use-cases-pdf` and `bin/data-model-pdf` record in a
+  `prints.json` per folder the fingerprint of each print's sources, its
+  document, the index with the reading guide, the style, the diagram, and the
+  renderer's version, and `PrintsTest` fails when a source changed after its
+  print or a document has no print, so a document that follows the code cannot
   leave its print behind; and the use cases' coherence test also checks that
-  each error code and audit action a use case cites exists in its use case
-  module's types or in `Audit`.
+  each error code a use case cites is in its modules' and facade's types or
+  source, or the API's, and that each audit action it cites is an action of
+  `Audit`, with every action its module records cited.
 - [ ] **11.39** Print the whole application as one poster of 16 A4 portrait
   pages, laid out 4 by 4 on a board, an A0 sheet in all: generate from the code,
   not by hand, a diagram of every endpoint, OTP service, facade, use case, port,
