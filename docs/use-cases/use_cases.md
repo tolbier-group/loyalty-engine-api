@@ -4,9 +4,9 @@ The printable use cases of each context: what its facade offers its clients,
 who calls it and through which endpoint or context, what each use case checks,
 changes, and answers. Each context has its own document,
 `<context>_use_cases.md`, and its A4 print, `<context>_use_cases.pdf`, which
-starts with this page's guide to reading it. So far they describe `Members`,
-`Partners`, `Identity`, `Ledger`, `Webhooks`, `Imports`, and `Audit`; a later
-step adds `Health`.
+starts with this page's guide to reading it. They describe every context,
+`Members`, `Partners`, `Identity`, `Ledger`, `Webhooks`, `Imports`, and
+`Audit`, and the operational capability `Health`.
 
 [The domain's use cases](../USE_CASES.md) follow the business across
 contexts, in the roadmap's order; these documents follow the code, context by
@@ -22,6 +22,7 @@ tables each use case touches.
 | `Webhooks` | [Webhooks use cases](webhooks_use_cases.md) | [`webhooks_use_cases.pdf`](webhooks_use_cases.pdf) |
 | `Imports` | [Imports use cases](imports_use_cases.md) | [`imports_use_cases.pdf`](imports_use_cases.pdf) |
 | `Audit` | [Audit use cases](audit_use_cases.md) | [`audit_use_cases.pdf`](audit_use_cases.pdf) |
+| `Health` | [Health use cases](health_use_cases.md) | [`health_use_cases.pdf`](health_use_cases.pdf) |
 
 ## How to read it
 
