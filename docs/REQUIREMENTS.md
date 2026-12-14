@@ -629,12 +629,13 @@ with a step for each improvement that the review finds.
   belongs to a use case.
 - [x] **11.27** Record the audit log from the use cases instead of the
   controllers, starting with `Members`: each facade function that changes
-  state takes its actor, of one shared type, a user, an API key, or the
-  system for jobs and tasks, and its use case records the entry in the same
-  transaction as the change, with its partner, subject, and details, so
-  enrolling and renaming a member are recorded whatever calls them. A test
-  lists the facade functions that change state and checks that each takes
-  the actor. Amend D57.
+  state takes its actor, of one shared type, a user, an API key, or a system
+  actor declared with a fixed id for its job or task, such as the seed, and
+  its whole use case runs as the change that the audit log records in the
+  same transaction, with its partner, subject, and details, so enrolling and
+  renaming a member are recorded whatever calls them. A test lists the
+  facade functions that change state and checks that each takes the actor.
+  Amend D57.
 - [ ] **11.28** Record the `Ledger` actions from its use cases: earning,
   redeeming, and reversing, with the details that the transactions
   controller builds now, so the controller no longer fetches the member to
