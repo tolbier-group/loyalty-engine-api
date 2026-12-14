@@ -20,27 +20,22 @@ defmodule LoyaltyEngineApi.AuditTrail do
 
   @doc """
   Runs `change` and, when it returns `{:ok, result}`, records the action on
-  the subject, with the details, that `describe` takes from the result. The partner is the
-  one `partner_of` takes from the result, when given, or else the request's:
-  the one `PartnerScope` chose, or the user's own.
+  the subject, with the details, that `describe` takes from the result, for
+  the partner that `PartnerScope` chose. Only the `Webhooks` and `Imports`
+  controllers still record here; every other change is recorded by its use
+  case (D57).
   """
   @spec record_with(
           Plug.Conn.t(),
           action(),
           (-> {:ok, result} | {:error, reason}),
-          (result -> {subject(), details()}),
-          (result -> ResourceId.t()) | nil
+          (result -> {subject(), details()})
         ) :: {:ok, result} | {:error, reason}
         when result: term(), reason: term()
-  def record_with(conn, action, change, describe, partner_of \\ nil) do
+  def record_with(conn, action, change, describe) do
     Audit.record_with(action, conn.assigns.actor, change, fn result ->
       {subject, details} = describe.(result)
-      {partner(conn.assigns, partner_of, result), subject, details}
+      {conn.assigns.partner_id, subject, details}
     end)
   end
-
-  defp partner(assigns, nil, _result),
-    do: Map.get_lazy(assigns, :partner_id, fn -> assigns.current_user.partner_id end)
-
-  defp partner(_assigns, partner_of, result), do: partner_of.(result)
 end

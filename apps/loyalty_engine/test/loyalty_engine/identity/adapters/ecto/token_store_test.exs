@@ -62,20 +62,6 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
     assert TokenStore.fetch_personal_user(session, DateTime.utc_now()) == {:error, :not_found}
   end
 
-  test "[BE_7_5] lists and deletes only the tokens of their user" do
-    ada = register!("ada.t04@example.com")
-    grace = register!("grace.t04@example.com")
-    {:ok, first} = TokenStore.insert_personal(ada, hash(), "CLI", in_a_day())
-    {:ok, second} = TokenStore.insert_personal(ada, hash(), "httpyac", in_a_day())
-    :ok = TokenStore.insert_session(ada, hash())
-    {:ok, other} = TokenStore.insert_personal(grace, hash(), "CLI", in_a_day())
-
-    assert ada |> TokenStore.list_personal() |> Enum.map(& &1.name) == ["CLI", "httpyac"]
-    assert TokenStore.delete_personal(ada, other.public_id) == {:error, :not_found}
-    assert TokenStore.delete_personal(ada, first.public_id) == :ok
-    assert ada |> TokenStore.list_personal() |> Enum.map(& &1.public_id) == [second.public_id]
-  end
-
   test "[BE_7_13] redeems an invitation once within its validity, apart from sign-in links", %{
     user: user
   } do
@@ -160,5 +146,20 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStoreTest do
 
     assert SqlConstraints.error_code(insert, without_expiry) == :check_violation
     assert SqlConstraints.error_code(insert, with_expiry) == :check_violation
+  end
+
+  test "[BE_11_29] lists and deletes only the tokens of their user, returning the deleted one" do
+    ada = register!("ada.t04@example.com")
+    grace = register!("grace.t04@example.com")
+    {:ok, first} = TokenStore.insert_personal(ada, hash(), "CLI", in_a_day())
+    {:ok, second} = TokenStore.insert_personal(ada, hash(), "httpyac", in_a_day())
+    :ok = TokenStore.insert_session(ada, hash())
+    {:ok, other} = TokenStore.insert_personal(grace, hash(), "CLI", in_a_day())
+
+    assert ada |> TokenStore.list_personal() |> Enum.map(& &1.name) == ["CLI", "httpyac"]
+    assert TokenStore.delete_personal(ada, other.public_id) == {:error, :not_found}
+    assert {:ok, deleted} = TokenStore.delete_personal(ada, first.public_id)
+    assert deleted.public_id == first.public_id
+    assert ada |> TokenStore.list_personal() |> Enum.map(& &1.public_id) == [second.public_id]
   end
 end

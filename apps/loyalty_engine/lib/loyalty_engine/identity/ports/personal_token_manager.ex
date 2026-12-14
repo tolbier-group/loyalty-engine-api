@@ -21,6 +21,7 @@ defmodule LoyaltyEngine.Identity.Ports.PersonalTokenManager do
   @doc "Lists a user's personal tokens, oldest first, expired ones included."
   @callback list_personal(User.t()) :: [UserToken.t()]
 
-  @doc "Deletes a personal token of a user by public id."
-  @callback delete_personal(User.t(), Ecto.UUID.t()) :: :ok | {:error, :not_found}
+  @doc "Deletes a personal token of a user by public id, and returns it as it was."
+  @callback delete_personal(User.t(), Ecto.UUID.t()) ::
+              {:ok, UserToken.t()} | {:error, :not_found}
 end

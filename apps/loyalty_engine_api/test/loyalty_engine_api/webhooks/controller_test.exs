@@ -60,7 +60,14 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
 
   defp user_token!(email, attrs) do
     {:ok, user} = Identity.register_user(Map.new([{:email, email} | attrs]))
-    {:ok, %{secret: secret}} = Identity.create_personal_token(user, %{name: "tests"})
+
+    {:ok, %{secret: secret}} =
+      Identity.create_personal_token(
+        user,
+        %{name: "tests"},
+        LoyaltyEngine.TestActors.test_actor()
+      )
+
     %{user: user, token: secret}
   end
 
@@ -361,8 +368,10 @@ defmodule LoyaltyEngineApi.Webhooks.ControllerTest do
              |> Jason.encode!()
              |> String.contains?(secret)
 
+      # The oldest entry is the setup's token (D57).
       assert audit_actions(partner) ==
-               List.duplicate(:webhook_endpoint_set, 3) ++ [:webhook_secret_rotated]
+               List.duplicate(:webhook_endpoint_set, 3) ++
+                 [:webhook_secret_rotated, :personal_token_created]
     end
 
     test "[BE_8_25] sets the share of deliveries the demo receiver fails, from 0 to 100",

@@ -6,6 +6,7 @@ defmodule LoyaltyEngine.Identity.DemoLinksTest do
 
   import Mox
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
+  import LoyaltyEngine.TestActors, only: [test_actor: 0]
 
   alias LoyaltyEngine.Identity
   alias LoyaltyEngine.Identity.Adapters.Ecto.TokenStore
@@ -14,6 +15,8 @@ defmodule LoyaltyEngine.Identity.DemoLinksTest do
   setup :verify_on_exit!
 
   setup do
+    # Each change of a user, a key, or a partner records an audit entry (D57).
+    LoyaltyEngine.DataCase.stub_audit_log()
     stub_with_adapter(UserStore)
     stub_with_adapter(TokenStore)
     stub_with_adapter(LoyaltyEngine.Members.Adapters.Ecto.MemberStore)
@@ -61,7 +64,7 @@ defmodule LoyaltyEngine.Identity.DemoLinksTest do
     assert Identity.delete_demo_link("demo@example.com") == {:error, :not_found}
     assert Identity.delete_demo_link("nobody@example.com") == {:error, :not_found}
 
-    {:ok, _revoked} = Identity.revoke_operator(revoker, other.public_id)
+    {:ok, _revoked} = Identity.revoke_operator(revoker, other.public_id, test_actor())
     assert Identity.sign_in(token_of(other_url)) == {:error, :invalid_link}
   end
 

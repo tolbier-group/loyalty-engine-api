@@ -40,7 +40,14 @@ defmodule LoyaltyEngineApi.ApiKeys.ControllerTest do
 
   defp user_token!(email, attrs) do
     {:ok, user} = Identity.register_user(Map.new([{:email, email} | attrs]))
-    {:ok, %{secret: secret}} = Identity.create_personal_token(user, %{name: "tests"})
+
+    {:ok, %{secret: secret}} =
+      Identity.create_personal_token(
+        user,
+        %{name: "tests"},
+        LoyaltyEngine.TestActors.test_actor()
+      )
+
     %{user: user, token: secret}
   end
 

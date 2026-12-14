@@ -140,17 +140,18 @@ Each boundary exports its root module. The domain also exports the `Health`,
 `Members`, `Partners`, and `Webhooks`, whose facades it bridges, and nothing
 depends on it but the configuration, so neither `Ledger` nor `Imports` depends
 on `Webhooks` (D62); `Members` depends on `Audit`, `Ledger`, `Partners`, and
-`Infrastructure`, `Partners` on `Identity`, `Ledger`, and `Infrastructure` to
-onboard a partner (D51), `Imports` on `Audit`, `Members`, `Ledger`, and
-`Infrastructure`, `Ledger` on `Audit`, which records its movements, and on
-`Infrastructure`, `Identity`, `Audit`, and `Health` only on `Infrastructure`,
-`Settings` on `Identity`, `Imports`, `Infrastructure`, `Ledger`, and `Webhooks`,
-whose limits it gathers (D71), `Identity` exports its `User` and `UserToken`
-entities, `Ledger` its `Program`, `Wallet`, `Transaction`, `Discrepancy`, and
-its `Ports.MovementNotifier` and `Ports.MemberLookup`, `Webhooks` its
-`Endpoint`, `Event`, `Attempt`, `Signature`, and `DeliveryPolicy`, `Members` its
-`Member` and `Enrolment`, `Partners` its `Partner`, `Audit` its `Actor` and
-`Entry`, `Imports` its `Import`, `PipelineSupervisor`, and its
+`Infrastructure`, `Partners` on `Audit`, `Identity`, `Ledger`, and
+`Infrastructure` to onboard a partner (D51) and record its changes, `Imports` on
+`Audit`, `Members`, `Ledger`, and `Infrastructure`, `Ledger` on `Audit`, which
+records its movements, and on `Infrastructure`, `Identity` on `Audit` and
+`Infrastructure`, `Audit` and `Health` only on `Infrastructure`, `Settings` on
+`Identity`, `Imports`, `Infrastructure`, `Ledger`, and `Webhooks`, whose limits
+it gathers (D71), `Identity` exports its `User` and `UserToken` entities,
+`Ledger` its `Program`, `Wallet`, `Transaction`, `Discrepancy`, and its
+`Ports.MovementNotifier` and `Ports.MemberLookup`, `Webhooks` its `Endpoint`,
+`Event`, `Attempt`, `Signature`, and `DeliveryPolicy`, `Members` its `Member`
+and `Enrolment`, `Partners` its `Partner`, `Audit` its `Actor` and `Entry`,
+`Imports` its `Import`, `PipelineSupervisor`, and its
 `Ports.CompletionNotifier`, and `Infrastructure` exports `Repo`, `Config`,
 `Mailer`, `Outage`, `Page`, `PublicId`, `Transaction`, and `EncryptedBinary`.
 The domain boundary checks the API application explicitly, so a domain reference
@@ -657,7 +658,7 @@ sequenceDiagram
   `Partners.list_partners_by_ids/1` names each program's partner. A chosen
   partner's activity is `GET /api/v1/activity` with `X-Partner-Id` (D52,
   D53).
-- **Onboarding.** `Partners.onboard/2` runs `OnboardPartner`: in one
+- **Onboarding.** `Partners.onboard/3` runs `OnboardPartner`: in one
   transaction it registers the partner, creates its first program through
   `Ledger.create_program/2`, and, given `userEmail`, registers the partner
   user through `Identity.register_user/1`; after the outermost commit it calls
@@ -848,7 +849,7 @@ apps/loyalty_engine/lib/loyalty_engine/
   partners.ex                 # facade: register/1, fetch_partner/1,
                               # demo_partner_id/0 (D45, D72); for the operator
                               # (D49): list_partners/1,
-                              # list_partners_by_ids/1, onboard/2 (D51),
+                              # list_partners_by_ids/1, onboard/3 (D51),
                               # count_partners/0 (D53)
   partners/
     partner.ex                # entity, Ecto schema, and create_changeset
@@ -1016,30 +1017,30 @@ partner by its public id, as `Ledger` refers to members (D19), so neither
 creates a partner and its first program in one transaction.
 
 Since step 7.21 the API keeps an audit log of every action that changes state
-(D57). Since step 11.27 the use cases record it, context by context:
-`Members` since step 11.27 and `Ledger` since step 11.28; the controllers of
-the other contexts still do, as follows, until steps 11.29 and 11.30 move
-them. A controller makes its change through
-`LoyaltyEngineApi.AuditTrail.record_with/5`, which calls
-`Audit.record_with/4`: in one transaction it runs the change and, when it
-returns `{:ok, result}`, records the action with the request's actor, which
-`Auth` assigns: the API key or the user, with the key's name or the user's
-email at that moment, the partner, and the subject taken from the result. A
-rejected change records nothing, and a failed entry rolls the change back.
-The partner is the one `PartnerScope` chose, or else the user's own;
-onboarding names the new partner, and an operator's personal token has none.
-`EntryStore` only inserts: the unique index on the action, subject, and
-partner makes a retried request, which answers its original transaction
-again, record nothing new, and a statement trigger rejects every update,
-delete, or truncate of `audit.entries`. Operators read it with `GET /api/v1/operator/audit-entries`.
+(D57). Since step 11.27 the use cases record it, context by context: `Members`
+since step 11.27, `Ledger` since step 11.28, and `Identity` and `Partners` since
+step 11.29; the controllers of `Webhooks` and `Imports` still do, as follows,
+until step 11.30 moves them. Such a controller makes its change through
+`LoyaltyEngineApi.AuditTrail.record_with/4`, which calls `Audit.record_with/4`:
+in one transaction it runs the change and, when it returns `{:ok, result}`,
+records the action with the request's actor, which `Auth` assigns: the API key
+or the user, with the key's name or the user's email at that moment, the partner
+that `PartnerScope` chose, and the subject taken from the result. A rejected
+change records nothing, and a failed entry rolls the change back. `EntryStore`
+only inserts: the unique index on the action, subject, and partner makes a
+retried request, which answers its original transaction again, record nothing
+new, and a statement trigger rejects every update, delete, or truncate of
+`audit.entries`. Operators read it with `GET /api/v1/operator/audit-entries`.
 Sign-in and sign-out are not recorded.
 
 Since step 7.23 each entry also keeps its details as they were then, in a
-`details` JSON map written with the entry (D58). The controller's `describe`
-function returns the subject and the details from the result: a movement's
-member, signed amount, currency, program, and reversed transaction; an
-enrolment's member and customer reference; a key's or token's name; an
-onboarding's partner and program. Revoking a personal token reads it first
+`details` JSON map written with the entry (D58). The use case's `entry`
+function, or the controller's `describe` for the actions that `AuditTrail`
+still records, returns the subject and the details from the result: a
+movement's member, signed amount, currency, program, and reversed
+transaction; an enrolment's member and customer reference; a key's or
+token's name, and a key's address ranges; an onboarding's partner and
+program. Revoking a personal token deletes it and returns the deleted row,
 to keep its name. Since step 11.28 the ledger's `MovementEntry` takes a
 movement's details instead of the transactions controller: it reads the
 member's email through the ledger's `MemberLookup` port, which
@@ -1059,10 +1060,18 @@ step 11.28 `Ledger.earn_points/4`, `redeem_points/4`, and
 `reverse_transaction/3` record `points_earned`, `points_redeemed`, and
 `transaction_reversed` the same way, so a movement is recorded whatever
 makes it: the API, or an import, each operation as the actor of its upload.
-A system
-actor, `{:system, id, name}`, is declared one by one in `Audit.Actor`, with
-a fixed id, for the job or task that acts without a user or key; only
-`Release` acts as the seed, which a test checks. The tests act as
+Since step 11.29 `Identity` records the personal tokens it creates and
+revokes, the API keys it creates, limits, revokes, and archives, and the
+operators it invites and revokes, and `Partners.onboard/3` and
+`invite_user/4` record `partner_onboarded` and `user_invited`, each with the
+partner it knows: a token's user's, if any, a key's, the invited user's, the
+new partner, and none for an operator. These functions take both the user,
+whose role allows the change, and the actor. A system actor,
+`{:system, id, name}`, is declared one by one in `Audit.Actor`, with a fixed
+id, for the job or task that acts without a user or key: `Release` acts as
+`Actor.seed()` when it seeds fake members and as `Actor.release()` when it
+onboards a partner from the console, such as the platform's first one, and
+a test checks that nothing else does. The tests act as
 `TestActors.test_actor/0`, a user, or, when the change records its user, as
 a movement does, as one that `TestActors.user!/0` inserts.
 `ChangesByActorTest` lists the facade functions that change state and fails
@@ -1105,11 +1114,11 @@ transaction rolls back.
 | `member_renamed` | `Members.rename/3`, since step 11.27, from an import | a new id per renaming, with the member, the customer reference, and both names in the details |
 | `points_earned`, `points_redeemed` | `Ledger.earn_points/4`, `redeem_points/4`, since step 11.28, from `POST /wallets/:id/earn`, `/redeem`, or an import | the transaction |
 | `transaction_reversed` | `Ledger.reverse_transaction/3`, since step 11.28, from `POST /transactions/:id/reversal` | the reversal |
-| `partner_onboarded` | `POST /operator/partners` | the new partner |
-| `api_key_created`, `api_key_allowed_ips_set`, `api_key_revoked`, `api_key_archived` | `POST /api-keys`, `PATCH /api-keys/:id`, `DELETE /api-keys/:id`, `POST /api-keys/:id/archival` | the API key |
-| `personal_token_created`, `personal_token_revoked` | `POST /me/tokens`, `DELETE /me/tokens/:id` | the personal token |
-| `user_invited` | `POST /users` | the invited user |
-| `operator_invited`, `operator_revoked` | `POST /operator/operators`, `DELETE /operator/operators/:id` | a new id per change, with the user's id and email in the details (D64) |
+| `partner_onboarded` | `Partners.onboard/3`, since step 11.29, from `POST /operator/partners` or `Release.register_partner/2` | the new partner |
+| `api_key_created`, `api_key_allowed_ips_set`, `api_key_revoked`, `api_key_archived` | `Identity.create_api_key/4`, `set_api_key_allowed_ips/5`, `revoke_api_key/4`, `archive_api_key/4`, since step 11.29, from `POST /api-keys`, `PATCH /api-keys/:id`, `DELETE /api-keys/:id`, `POST /api-keys/:id/archival` | the API key |
+| `personal_token_created`, `personal_token_revoked` | `Identity.create_personal_token/3`, `revoke_personal_token/3`, since step 11.29, from `POST /me/tokens`, `DELETE /me/tokens/:id` | the personal token |
+| `user_invited` | `Partners.invite_user/4`, since step 11.29, from `POST /users` | the invited user |
+| `operator_invited`, `operator_revoked` | `Identity.invite_operator/3`, `revoke_operator/3`, since step 11.29, from `POST /operator/operators`, `DELETE /operator/operators/:id` | a new id per change, with the user's id and email in the details (D64) |
 | `signed_in_with_demo_link` | `POST /sessions` with a demo link's token | a new id per sign-in, with the operator's email in the details (D65) |
 | `webhook_endpoint_set`, `webhook_secret_rotated` | `PUT /webhook-endpoint`, `POST /webhook-endpoint/secret-rotation` | a new id per change |
 | `webhook_event_redelivered` | `POST /webhook-events/:id/redelivery` | a new id per redelivery |
@@ -1121,16 +1130,16 @@ sequenceDiagram
   participant D as Domain facade
   participant A as AuditTrail
   participant L as Audit, Transaction, EntryStore
-  C->>T: a write, such as POST /api-keys
-  T->>A: record_with(conn, :api_key_created, change, subject_of)
+  C->>T: a write, such as PUT /webhook-endpoint
+  T->>A: record_with(conn, :webhook_endpoint_set, change, describe)
   A->>L: record_with(action, {type, id, label}, change, entry_of)
   L->>L: BEGIN
-  L->>D: change: create the API key
-  D-->>L: {:ok, api_key}
+  L->>D: change: set the endpoint
+  D-->>L: {:ok, endpoint}
   L->>L: INSERT entry ... ON CONFLICT DO NOTHING
   L->>L: COMMIT, then the deferred jobs
-  L-->>T: {:ok, api_key}
-  T-->>C: 201
+  L-->>T: {:ok, endpoint}
+  T-->>C: 200
 ```
 
 Reconciling the ledger, since step 6.12, goes through `Ledger.reconcile/0` and
@@ -1296,15 +1305,15 @@ of sign-in links counts it.
 
 Since step 7.14 a partner user invites a colleague with `POST /api/v1/users`
 (D59), on the same `partner_users_scoped` routes as the keys, so an API key
-answers `403` `api_key_not_allowed`. `Partners.invite_user/3` checks that the
+answers `403` `api_key_not_allowed`. `Partners.invite_user/4` checks that the
 inviter is a user of the partner, or an operator acting for it (D52), or
 answers `:not_allowed`, which the API renders as `403`
 `partner_user_required`; in one transaction it registers the colleague as a
 user of the partner through `Identity.register_user/1`, and
 `Transaction.after_commit/1` emails the invitation through
-`Identity.invite_user/2`, as onboarding does. The controller records
-`user_invited` with the invited user's email as its details, and a taken or
-invalid email answers `422` on `/data/attributes/email`.
+`Identity.invite_user/2`, as onboarding does. Since step 11.29 the use case
+records `user_invited` with the invited user's email as its details, and a
+taken or invalid email answers `422` on `/data/attributes/email`.
 
 Since step 7.24 `GET /api/v1/users` lists the partner's users, oldest first,
 to the same callers: `Identity.list_partner_users/2` applies the same rule
@@ -1330,7 +1339,7 @@ sequenceDiagram
   participant Id as Identity.ManageOperators
   participant Store as UserStore
   Op->>API: DELETE /operator/operators/:id
-  API->>Id: revoke_operator(current_user, id)
+  API->>Id: revoke_operator(current_user, id, actor)
   Id->>Store: lock_operators([revoker, revoked]) FOR UPDATE
   alt revoker no longer an operator
     Id-->>API: not_allowed, 403
@@ -1338,7 +1347,7 @@ sequenceDiagram
     Id-->>API: self, 409
   else
     Id->>Store: revoke_operator: operator false, delete tokens
-    API->>API: AuditTrail records operator_revoked
+    Id->>Id: record operator_revoked in the same transaction
     API-->>Op: 204
   end
 ```

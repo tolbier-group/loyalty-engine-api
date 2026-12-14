@@ -39,7 +39,12 @@ defmodule LoyaltyEngineApi.PartnerScopeTest do
       Identity.register_user(%{email: "grace.t31@acme.com", partner_id: acme.public_id})
 
     {:ok, %{api_key: key, secret: key_secret}} =
-      Identity.create_api_key(grace, acme.public_id, %{name: "Shop"})
+      Identity.create_api_key(
+        grace,
+        acme.public_id,
+        %{name: "Shop"},
+        LoyaltyEngine.TestActors.test_actor()
+      )
 
     {:ok, ada} = Identity.register_user(%{email: "ada.t31@example.com"})
     ada = TokenStore.link_member(ada, ada_id)
@@ -60,7 +65,13 @@ defmodule LoyaltyEngineApi.PartnerScopeTest do
   end
 
   defp bearer(conn, user) do
-    {:ok, %{secret: secret}} = Identity.create_personal_token(user, %{name: "tests"})
+    {:ok, %{secret: secret}} =
+      Identity.create_personal_token(
+        user,
+        %{name: "tests"},
+        LoyaltyEngine.TestActors.test_actor()
+      )
+
     put_req_header(conn, "authorization", "Bearer " <> secret)
   end
 

@@ -12,7 +12,6 @@ defmodule LoyaltyEngineApi.PartnerUsers.Controller do
 
   alias LoyaltyEngine.Identity
   alias LoyaltyEngine.Partners
-  alias LoyaltyEngineApi.AuditTrail
   alias LoyaltyEngineApi.JsonApi.Document
   alias LoyaltyEngineApi.JsonApi.Error
   alias LoyaltyEngineApi.JsonApi.OpenApiSchema
@@ -65,22 +64,17 @@ defmodule LoyaltyEngineApi.PartnerUsers.Controller do
   def create(conn, params) do
     with :ok <- Query.none(conn.query_params),
          {:ok, attributes} <- Document.attributes(params, "users"),
-         {:ok, user} <- invite(conn, attributes["email"]) do
+         {:ok, user} <-
+           Partners.invite_user(
+             conn.assigns.current_user,
+             conn.assigns.partner_id,
+             %{email: attributes["email"]},
+             conn.assigns.actor
+           ) do
       Response.send_document(conn, 201, JSON.invited(user))
     else
       error -> send_error(conn, error)
     end
-  end
-
-  defp invite(conn, email) do
-    AuditTrail.record_with(
-      conn,
-      :user_invited,
-      fn ->
-        Partners.invite_user(conn.assigns.current_user, conn.assigns.partner_id, %{email: email})
-      end,
-      &{{:user, &1.public_id}, %{email: &1.email}}
-    )
   end
 
   defp send_error(conn, {:error, {:invalid, errors}}) do

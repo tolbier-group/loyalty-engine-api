@@ -641,10 +641,11 @@ with a step for each improvement that the review finds.
   controller builds now, so the controller no longer fetches the member to
   describe a movement. A port of the ledger, bridged to `Members`, reads the
   member's email, and an import's operations are recorded too, as its actor.
-- [ ] **11.29** Record the `Identity` and `Partners` actions from their use
+- [x] **11.29** Record the `Identity` and `Partners` actions from their use
   cases: creating and revoking personal tokens, creating, restricting,
   revoking, and archiving API keys, inviting and revoking operators,
-  onboarding a partner, and inviting a user.
+  onboarding a partner, and inviting a user, and onboard from a release as
+  the system actor `release`.
 - [ ] **11.30** Record the `Webhooks` and `Imports` actions from their use
   cases, and each member that an import enrols or renames with the import's
   actor, and remove `AuditTrail` from the API, so no controller records the

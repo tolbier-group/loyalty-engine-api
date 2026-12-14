@@ -6,9 +6,14 @@ defmodule LoyaltyEngine.Partners.UseCases.OnboardPartner do
   outermost transaction it invites that user by email unless `invite: false`
   (D57). Nothing is created when a part
   is rejected. Each part is validated in that order, so the errors are those
-  of the first rejected part, named by the field of the onboarding.
+  of the first rejected part, named by the field of the onboarding. It
+  records the actor's `partner_onboarded` in the audit log in the same
+  transaction, for the new partner, with its name and its program's name
+  and currency (D57, D58); the whole use case runs as the audited change.
   """
 
+  alias LoyaltyEngine.Audit
+  alias LoyaltyEngine.Audit.Actor
   alias LoyaltyEngine.Identity
   alias LoyaltyEngine.Identity.User
   alias LoyaltyEngine.Infrastructure.Transaction
@@ -38,9 +43,17 @@ defmodule LoyaltyEngine.Partners.UseCases.OnboardPartner do
   optional `:program_name`, the partner's name by default, and an optional
   `:user_email`.
   """
-  @spec call(map(), opts()) :: {:ok, onboarded()} | {:error, error()}
-  def call(attrs, opts \\ []) when is_map(attrs) do
-    Transaction.run(fn -> onboard(attrs, Keyword.get(opts, :invite, true)) end)
+  @spec call(map(), Actor.t(), opts()) :: {:ok, onboarded()} | {:error, error()}
+  def call(attrs, actor, opts \\ []) when is_map(attrs) do
+    invite? = Keyword.get(opts, :invite, true)
+    Audit.record_with(:partner_onboarded, actor, fn -> onboard(attrs, invite?) end, &entry/1)
+  end
+
+  # The audit entry: the new partner, as both the partner and the subject,
+  # with its name and its program's (D58).
+  defp entry(%{partner: partner, program: program}) do
+    details = %{partner: partner.name, program: program.name, currency: program.currency}
+    {partner.public_id, {:partner, partner.public_id}, details}
   end
 
   defp onboard(attrs, invite?) do

@@ -5,13 +5,16 @@ defmodule LoyaltyEngine.Identity do
   D47). People sign in with magic links: a user asks for a link by email, and
   the token of that link becomes a session. Tools authenticate with personal
   tokens, and partner systems with their partner's API keys. Only hashes of
-  the secrets are stored.
+  the secrets are stored. Each function that changes state on a user's
+  request takes its actor and records the change in the audit log (D57).
   """
 
+  # Identity records its changes in Audit, which calls nothing back.
   use Boundary,
-    deps: [LoyaltyEngine.Infrastructure],
+    deps: [LoyaltyEngine.Audit, LoyaltyEngine.Infrastructure],
     exports: [ApiKey, User, UserToken, Ports.MemberLookup]
 
+  alias LoyaltyEngine.Audit.Actor
   alias LoyaltyEngine.Identity.ApiKey
   alias LoyaltyEngine.Identity.UseCases.AddEmail
   alias LoyaltyEngine.Identity.UseCases.Authenticate
@@ -108,11 +111,12 @@ defmodule LoyaltyEngine.Identity do
   @doc """
   Creates a personal token with a `:name` for a user's tools, which expires
   after `:expires_in_days`, or after the configured validity when it is `nil`
-  (step 11.4). Its secret is returned only here.
+  (step 11.4), and records the actor's `personal_token_created`. Its secret is
+  returned only here.
   """
-  @spec create_personal_token(User.t(), term()) ::
+  @spec create_personal_token(User.t(), term(), Actor.t()) ::
           {:ok, ManagePersonalTokens.created()} | {:error, {:invalid, UserToken.errors()}}
-  defdelegate create_personal_token(user, attrs), to: ManagePersonalTokens, as: :create
+  defdelegate create_personal_token(user, attrs, actor), to: ManagePersonalTokens, as: :create
 
   @doc """
   Lists a user's personal tokens, oldest first, without their secrets,
@@ -157,74 +161,86 @@ defmodule LoyaltyEngine.Identity do
   @doc """
   Invites an operator with an `:email`, on behalf of an operator (D64): it
   registers them, or makes a user of no role, such as a revoked operator, one
-  again, and emails them an invitation valid once for the configured time.
-  An email of another user answers `{:error, :email_taken}`.
+  again, emails them an invitation valid once for the configured time, and
+  records the actor's `operator_invited`. An email of another user answers
+  `{:error, :email_taken}`.
   """
-  @spec invite_operator(User.t(), term()) ::
+  @spec invite_operator(User.t(), term(), Actor.t()) ::
           {:ok, User.t()} | {:error, ManageOperators.invite_error()}
-  defdelegate invite_operator(inviter, attrs), to: ManageOperators, as: :invite
+  defdelegate invite_operator(inviter, attrs, actor), to: ManageOperators, as: :invite
 
   @doc """
   Revokes another operator by public id, on behalf of an operator who still
   is one (D64): it takes the role away and ends every session and token of
-  the user. Revoking oneself answers `{:error, :self}`.
+  the user, and records the actor's `operator_revoked`. Revoking oneself
+  answers `{:error, :self}`.
   """
-  @spec revoke_operator(User.t(), term()) ::
+  @spec revoke_operator(User.t(), term(), Actor.t()) ::
           {:ok, User.t()} | {:error, ManageOperators.revoke_error()}
-  defdelegate revoke_operator(revoker, public_id), to: ManageOperators, as: :revoke
+  defdelegate revoke_operator(revoker, public_id, actor), to: ManageOperators, as: :revoke
 
-  @doc "Revokes one of a user's personal tokens by public id."
-  @spec revoke_personal_token(User.t(), term()) :: :ok | {:error, :not_found}
-  defdelegate revoke_personal_token(user, public_id), to: ManagePersonalTokens, as: :revoke
+  @doc """
+  Revokes one of a user's personal tokens by public id, records the actor's
+  `personal_token_revoked`, and returns the token as it was.
+  """
+  @spec revoke_personal_token(User.t(), term(), Actor.t()) ::
+          {:ok, UserToken.t()} | {:error, :not_found}
+  defdelegate revoke_personal_token(user, public_id, actor),
+    to: ManagePersonalTokens,
+    as: :revoke
 
   @doc """
   Creates an API key with a `:name`, and optional `:allowed_ips`, the address
   ranges it may be used from, for a partner, by one of its users or an
-  operator, who acts for any partner (D52); the key records who created it.
-  Its secret, `le_live_<id>_<secret>`, is returned only here. Any other user
-  gets `{:error, :not_allowed}`.
+  operator, who acts for any partner (D52); the key records who created it,
+  and the audit log the actor's `api_key_created`. Its secret,
+  `le_live_<id>_<secret>`, is returned only here. Any other user gets
+  `{:error, :not_allowed}`.
   """
-  @spec create_api_key(User.t(), Ecto.UUID.t(), term()) ::
+  @spec create_api_key(User.t(), Ecto.UUID.t(), term(), Actor.t()) ::
           {:ok, ManageApiKeys.created()}
           | {:error, {:invalid, ApiKey.errors()} | ManageApiKeys.not_allowed()}
-  defdelegate create_api_key(user, partner_id, attrs), to: ManageApiKeys, as: :create
+  defdelegate create_api_key(user, partner_id, attrs, actor), to: ManageApiKeys, as: :create
 
-  @doc "Lists a partner's API keys, revoked ones included, oldest first, as `create_api_key/3` allows."
+  @doc "Lists a partner's API keys, revoked ones included, oldest first, as `create_api_key/4` allows."
   @spec list_api_keys(User.t(), Ecto.UUID.t()) ::
           {:ok, [ApiKey.t()]} | {:error, ManageApiKeys.not_allowed()}
   defdelegate list_api_keys(user, partner_id), to: ManageApiKeys, as: :list
 
   @doc """
-  Revokes a partner's API key by public id, as `create_api_key/3` allows,
-  recording who revoked it. Revoking a revoked key keeps its first
-  revocation.
+  Revokes a partner's API key by public id, as `create_api_key/4` allows,
+  recording who revoked it and the actor's `api_key_revoked`. Revoking a
+  revoked key keeps its first revocation.
   """
-  @spec revoke_api_key(User.t(), Ecto.UUID.t(), term()) ::
+  @spec revoke_api_key(User.t(), Ecto.UUID.t(), term(), Actor.t()) ::
           {:ok, ApiKey.t()} | {:error, :not_found | ManageApiKeys.not_allowed()}
-  defdelegate revoke_api_key(user, partner_id, public_id), to: ManageApiKeys, as: :revoke
+  defdelegate revoke_api_key(user, partner_id, public_id, actor), to: ManageApiKeys, as: :revoke
 
   @doc """
   Replaces the address ranges of a partner's active API key by public id with
-  `:allowed_ips`, as `create_api_key/3` allows; an empty list allows any
-  address. A revoked key answers `{:error, :revoked}`.
+  `:allowed_ips`, as `create_api_key/4` allows; an empty list allows any
+  address, and records the actor's `api_key_allowed_ips_set`. A revoked key
+  answers `{:error, :revoked}`.
   """
-  @spec set_api_key_allowed_ips(User.t(), Ecto.UUID.t(), term(), term()) ::
+  @spec set_api_key_allowed_ips(User.t(), Ecto.UUID.t(), term(), term(), Actor.t()) ::
           {:ok, ApiKey.t()}
           | {:error,
              {:invalid, ApiKey.errors()} | :revoked | :not_found | ManageApiKeys.not_allowed()}
-  defdelegate set_api_key_allowed_ips(user, partner_id, public_id, attrs),
+  defdelegate set_api_key_allowed_ips(user, partner_id, public_id, attrs, actor),
     to: ManageApiKeys,
     as: :set_allowed_ips
 
   @doc """
-  Archives a partner's revoked API key by public id, as `create_api_key/3`
+  Archives a partner's revoked API key by public id, as `create_api_key/4`
   allows: the partner's deletion for good, which leaves every list while its
-  transactions still name it. A key not yet revoked answers
-  `{:error, :active}`.
+  transactions still name it, and records the actor's `api_key_archived`. A
+  key not yet revoked answers `{:error, :active}`.
   """
-  @spec archive_api_key(User.t(), Ecto.UUID.t(), term()) ::
+  @spec archive_api_key(User.t(), Ecto.UUID.t(), term(), Actor.t()) ::
           {:ok, ApiKey.t()} | {:error, :active | :not_found | ManageApiKeys.not_allowed()}
-  defdelegate archive_api_key(user, partner_id, public_id), to: ManageApiKeys, as: :archive
+  defdelegate archive_api_key(user, partner_id, public_id, actor),
+    to: ManageApiKeys,
+    as: :archive
 
   @doc "The most address ranges an API key may be limited to (step 11.3)."
   @spec max_allowed_ips() :: pos_integer()

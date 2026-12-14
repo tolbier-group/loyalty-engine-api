@@ -29,7 +29,13 @@ defmodule LoyaltyEngineApi.Operator.OperatorsControllerTest do
   end
 
   defp token!(user) do
-    {:ok, %{secret: secret}} = Identity.create_personal_token(user, %{name: "tests"})
+    {:ok, %{secret: secret}} =
+      Identity.create_personal_token(
+        user,
+        %{name: "tests"},
+        LoyaltyEngine.TestActors.test_actor()
+      )
+
     secret
   end
 
