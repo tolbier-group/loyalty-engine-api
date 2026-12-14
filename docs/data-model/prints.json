@@ -1,0 +1,15 @@
+{
+  "documents": "docs/data-model/data_model.md",
+  "script": "bin/data-model-pdf",
+  "prints": {
+    "docs/data-model/data_model.pdf": {
+      "sources": [
+        "docs/data-model/data_model.md",
+        "docs/data-model/data_model.drawio",
+        "docs/data-model/print.css"
+      ],
+      "tools": [],
+      "sha256": "a8b684a20a3971cc8a1ad8f210610771b6585ab27191e17fc78d439638377e05"
+    }
+  }
+}

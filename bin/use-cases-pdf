@@ -8,6 +8,9 @@ its introduction with the guide to reading it from use_cases.md, then the
 context with its diagram and summary, and each use case from a new page, on
 two pages at most.
 
+It then records each print's sources in docs/use-cases/prints.json, which
+the test suite checks (bin/lib/prints.py).
+
 Usage: bin/use-cases-pdf. Needs pandoc, npx (Node.js), pdfinfo
 (poppler-utils), and google-chrome, or CHROME set to another Chromium binary,
 which mermaid-cli also uses.
@@ -16,8 +19,13 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import prints  # noqa: E402
 
 DIR = Path(__file__).resolve().parent.parent / "docs" / "use-cases"
 CHROME = os.environ.get("CHROME", "google-chrome")
@@ -97,9 +105,23 @@ def print_document(document):
     print(f"{pdf.name}: {total} pages")
 
 
+def sources(document):
+    """The repository paths a context's print is made from."""
+    return [str(path.relative_to(prints.ROOT))
+            for path in (document, DIR / "use_cases.md", DIR / "print.css")]
+
+
 def main():
-    for document in sorted(DIR.glob("*_use_cases.md")):
+    documents = sorted(DIR.glob("*_use_cases.md"))
+    for document in documents:
         print_document(document)
+
+    folder = DIR.relative_to(prints.ROOT)
+    prints.record(folder, "bin/use-cases-pdf", f"{folder}/*_use_cases.md", {
+        str(document.with_suffix(".pdf").relative_to(prints.ROOT)):
+            (sources(document), [MERMAID_CLI])
+        for document in documents
+    })
 
 
 if __name__ == "__main__":
