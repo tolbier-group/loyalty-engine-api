@@ -711,8 +711,8 @@ with a step for each improvement that the review finds.
   pages, laid out 4 by 4 on a board, an A0 sheet in all: generate from the
   code, not by hand, a diagram of every endpoint, OTP service, facade, use
   case, port, adapter, and external resource, tables, mailer, and HTTP
-  receivers, one band per context and one column per layer, and tile it with
-  each page's position and crop marks; the test suite fails when the poster
+  receivers, in English, one band per context and one column per layer, and
+  tile it with each page's position and crop marks; the test suite fails when the poster
   falls behind its sources, as the prints of step 11.38 do.
 
 Acceptance: every improvement that the review accepted is delivered, and the
