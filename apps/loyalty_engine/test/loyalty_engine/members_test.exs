@@ -67,15 +67,6 @@ defmodule LoyaltyEngine.MembersTest do
     end)
   end
 
-  test "[BE_7_7] returns validation errors without starting a transaction" do
-    expect_partner()
-
-    assert Members.enrol(@partner_id, %{name: "", email: "ada"}, @actor) ==
-             {:error,
-              {:invalid,
-               %{customer_reference: :required, name: :required, email: :invalid_format}}}
-  end
-
   test "[BE_7_7] rejects an unknown partner, or an id that is not a UUID, without enrolling" do
     expect(PartnerFetcherMock, :fetch, fn @partner_id -> {:error, :not_found} end)
 
@@ -332,5 +323,15 @@ defmodule LoyaltyEngine.MembersTest do
              Members.rename(@enrolment, "Grace", LoyaltyEngine.TestActors.test_actor())
 
     assert Members.rename(@enrolment, " Ada Lovelace ", @actor) == {:ok, @enrolment}
+  end
+
+  test "[BE_11_27] returns validation errors from within the audited change, recording nothing" do
+    expect_partner()
+    expect(EntryRecorderMock, :insert_entry, 0, fn _entry -> :ok end)
+
+    assert Members.enrol(@partner_id, %{name: "", email: "ada"}, @actor) ==
+             {:error,
+              {:invalid,
+               %{customer_reference: :required, name: :required, email: :invalid_format}}}
   end
 end
