@@ -669,10 +669,12 @@ with a step for each improvement that the review finds.
   modules serve them, and the rules of a user or a key that read a struct or
   a constant, such as the roles, are named as no use case. The context's
   diagram may take most of its printed page.
-- [ ] **11.33** Publish the printable use cases of the `Ledger` context,
+- [x] **11.33** Publish the printable use cases of the `Ledger` context,
   `ledger_use_cases.md`, in the same way: programs, wallets, movements,
-  transactions, activity, overview, and reconciliation, and decide where its
-  settings, such as the maximum amount, stand.
+  transactions, activity, overview, and reconciliation, seventeen use cases;
+  keep the maximum amount on the facade as a documented setting that is not a
+  use case, and the movements' helper modules as helpers whose port calls
+  count for the use cases that use them.
 - [ ] **11.34** Publish the printable use cases of the `Webhooks` context,
   `webhooks_use_cases.md`, in the same way: endpoints, events and their
   delivery, and the recording of movements and imports, and decide where its
