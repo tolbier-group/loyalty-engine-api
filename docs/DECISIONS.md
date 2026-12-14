@@ -2801,7 +2801,8 @@ without adding meaning.
 ## D57. Keep an append-only audit log, recorded by the API
 
 **Status.** Accepted in step 7.21. Amended in step 11.27: the use cases
-record the log, starting with `Members`, and in step 11.28 `Ledger`.
+record the log, starting with `Members`, in step 11.28 `Ledger`, and in step
+11.29 `Identity` and `Partners`.
 
 **Context.** Since step 7.17 an operator acts for any partner, and nothing
 recorded who did what across the platform. Transactions and API keys record
@@ -2917,6 +2918,35 @@ functions take an actor, no longer `nil`:
   (D52), so a test that moves points acts as a user that
   `TestActors.user!/0` inserts.
 
+**Amendment in step 11.29.** `Identity` and `Partners` record their changes
+from their use cases, with the actions and details their controllers
+recorded (D58): creating and revoking a personal token, creating, limiting,
+revoking, and archiving an API key, inviting and revoking an operator,
+onboarding a partner, and inviting a user. Their controllers no longer call
+`AuditTrail`, which keeps only the `Webhooks` and `Imports` controllers and
+always takes the partner that `PartnerScope` chose.
+
+- **The user and the actor.** Each of those functions already takes the
+  user whose role allows the change, and now the actor too, as every other
+  function that changes state does. Deriving the actor from the user would
+  have spared the argument, since only users call them, but made these
+  functions the only ones that do not take it.
+- **The partner each knows.** A personal token is recorded for its user's
+  partner, if any, a key for its partner, an invited user for theirs, an
+  onboarding for the new partner, and an operator for none, as the
+  controllers did.
+- **A revoked token as it was.** `PersonalTokenManager.delete_personal/2`
+  returns the deleted token, and `Identity.revoke_personal_token/3` returns
+  it, so the entry keeps its name without reading the token first.
+- **The release.** `Release.register_partner/2`, behind `create_partner` and
+  its Mix task, onboards as `Actor.release()`, the second system actor, since
+  no one signs in to a release, as for the platform's first partner. Acting
+  as an operator named by email would fail before the first operator exists.
+  A test checks that only `Release` acts as it.
+- **Tests read the setup's tokens.** A test that creates a token or a key
+  through the facade to sign in records it too, so the tests that read the
+  log expect those entries, the oldest.
+
 **Consequences.**
 
 - The change's own transaction joins the audit log's, so its row locks are
@@ -2939,9 +2969,9 @@ which program, and a key's name or a member's email may later change.
 - The controller that records the action describes its result: a movement's
   member (id and email), signed amount, currency, and program name, and the
   reversed transaction of a reversal, which `Ledger` describes since step
-  11.28 (D57); an enrolment's member and customer
-  reference; an API key's or personal token's name; an onboarding's partner,
-  program, and currency.
+  11.28 (D57); an enrolment's member and customer reference; an API key's or
+  personal token's name; an onboarding's partner, program, and currency,
+  which `Identity` and `Partners` describe since step 11.29.
 - The API renders the details in camelCase as the `details` attribute of
   `auditEntries`.
 
@@ -2951,7 +2981,8 @@ log append-only, and reads the log without joining other contexts.
 **Consequences.**
 
 - Entries recorded before step 7.23 have empty details.
-- Revoking a personal token reads it first, to record its name.
+- Revoking a personal token reads it first, to record its name. Amended in
+  step 11.29: the deletion returns it (D57).
 - The entries about the API keys that step 11.5 deleted stay, with their
   snapshots, which are now the only record of those keys and of what they
   did.

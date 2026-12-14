@@ -2,15 +2,23 @@ defmodule LoyaltyEngine.Partners do
   @moduledoc """
   Public facade of the partners context, which owns the partners: the
   companies whose programs live in `Ledger` and whose staff in `Identity`
-  (D45). Other contexts refer to a partner by its public id.
+  (D45). Other contexts refer to a partner by its public id. Onboarding a
+  partner and inviting a user take their actor and record the change in the
+  audit log (D57).
   """
 
   # Onboarding creates the first program in Ledger and the first user in
-  # Identity (D51); neither calls back.
+  # Identity (D51), and both record their changes in Audit; none calls back.
   use Boundary,
-    deps: [LoyaltyEngine.Infrastructure, LoyaltyEngine.Identity, LoyaltyEngine.Ledger],
+    deps: [
+      LoyaltyEngine.Audit,
+      LoyaltyEngine.Infrastructure,
+      LoyaltyEngine.Identity,
+      LoyaltyEngine.Ledger
+    ],
     exports: [Partner, Ports.RegistrationNotifier]
 
+  alias LoyaltyEngine.Audit.Actor
   alias LoyaltyEngine.Identity.User
   alias LoyaltyEngine.Partners.Partner
   alias LoyaltyEngine.Partners.UseCases.FetchPartner
@@ -33,21 +41,24 @@ defmodule LoyaltyEngine.Partners do
   Onboards a partner in one transaction (D51): the partner from `:name`, its
   first program from `:currency` and an optional `:program_name`, and, from
   an optional `:user_email`, its first partner user, who is invited by email
-  after the commit unless `invite: false`. Nothing is created when a part is
-  rejected: `{:error, {:invalid, errors}}` names the fields of the
-  onboarding, or `:name_taken`, `:currency_taken`, or `:email_taken`.
+  after the commit unless `invite: false`, and records the actor's
+  `partner_onboarded`. Nothing is created when a part is rejected:
+  `{:error, {:invalid, errors}}` names the fields of the onboarding, or
+  `:name_taken`, `:currency_taken`, or `:email_taken`.
   """
-  @spec onboard(map(), OnboardPartner.opts()) ::
+  @spec onboard(map(), Actor.t(), OnboardPartner.opts()) ::
           {:ok, OnboardPartner.onboarded()} | {:error, OnboardPartner.error()}
-  defdelegate onboard(attrs, opts \\ []), to: OnboardPartner, as: :call
+  defdelegate onboard(attrs, actor, opts \\ []), to: OnboardPartner, as: :call
 
   @doc """
   Invites a colleague with an `:email` to a partner on behalf of a user of the
-  partner or an operator: registers them as a user of the partner and, once
-  committed, emails them an invitation (D59).
+  partner or an operator: registers them as a user of the partner, records
+  the actor's `user_invited`, and, once committed, emails them an invitation
+  (D59).
   """
-  @spec invite_user(User.t(), term(), map()) :: {:ok, User.t()} | {:error, InviteUser.error()}
-  defdelegate invite_user(inviter, partner_id, attrs), to: InviteUser, as: :call
+  @spec invite_user(User.t(), term(), map(), Actor.t()) ::
+          {:ok, User.t()} | {:error, InviteUser.error()}
+  defdelegate invite_user(inviter, partner_id, attrs, actor), to: InviteUser, as: :call
 
   @doc "Fetches a partner by public id, or returns `{:error, :not_found}`."
   @spec fetch_partner(term()) :: {:ok, Partner.t()} | {:error, :not_found}

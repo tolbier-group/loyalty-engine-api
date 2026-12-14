@@ -13,7 +13,6 @@ defmodule LoyaltyEngineApi.ApiKeys.Controller do
   alias LoyaltyEngine.Identity
   alias LoyaltyEngineApi.ApiKeys.JSON
   alias LoyaltyEngineApi.ApiKeys.OpenApi
-  alias LoyaltyEngineApi.AuditTrail
   alias LoyaltyEngineApi.JsonApi.Document
   alias LoyaltyEngineApi.JsonApi.Error
   alias LoyaltyEngineApi.JsonApi.OpenApiSchema
@@ -123,17 +122,11 @@ defmodule LoyaltyEngineApi.ApiKeys.Controller do
     with :ok <- Query.none(conn.query_params),
          {:ok, attributes} <- Document.attributes(params, "apiKeys"),
          {:ok, %{api_key: api_key, secret: secret}} <-
-           AuditTrail.record_with(
-             conn,
-             :api_key_created,
-             fn ->
-               Identity.create_api_key(
-                 conn.assigns.current_user,
-                 conn.assigns.partner_id,
-                 Map.put(allowed_ips_attrs(attributes), :name, attributes["name"])
-               )
-             end,
-             &{{:api_key, &1.api_key.public_id}, created_details(&1.api_key)}
+           Identity.create_api_key(
+             conn.assigns.current_user,
+             conn.assigns.partner_id,
+             Map.put(allowed_ips_attrs(attributes), :name, attributes["name"]),
+             conn.assigns.actor
            ) do
       conn
       |> put_resp_header("location", JSON.path(api_key))
@@ -148,18 +141,12 @@ defmodule LoyaltyEngineApi.ApiKeys.Controller do
     with :ok <- Query.none(conn.query_params),
          {:ok, attributes} <- Document.update_attributes(params, "apiKeys", id),
          {:ok, api_key} <-
-           AuditTrail.record_with(
-             conn,
-             :api_key_allowed_ips_set,
-             fn ->
-               Identity.set_api_key_allowed_ips(
-                 conn.assigns.current_user,
-                 conn.assigns.partner_id,
-                 id,
-                 allowed_ips_attrs(attributes)
-               )
-             end,
-             &{{:api_key, &1.public_id}, %{name: &1.name, allowed_ips: &1.allowed_ips}}
+           Identity.set_api_key_allowed_ips(
+             conn.assigns.current_user,
+             conn.assigns.partner_id,
+             id,
+             allowed_ips_attrs(attributes),
+             conn.assigns.actor
            ) do
       Response.send_document(conn, 200, JSON.show(api_key))
     else
@@ -171,13 +158,11 @@ defmodule LoyaltyEngineApi.ApiKeys.Controller do
   def revoke(conn, %{"id" => id}) do
     with :ok <- Query.none(conn.query_params),
          {:ok, api_key} <-
-           AuditTrail.record_with(
-             conn,
-             :api_key_revoked,
-             fn ->
-               Identity.revoke_api_key(conn.assigns.current_user, conn.assigns.partner_id, id)
-             end,
-             &{{:api_key, &1.public_id}, %{name: &1.name}}
+           Identity.revoke_api_key(
+             conn.assigns.current_user,
+             conn.assigns.partner_id,
+             id,
+             conn.assigns.actor
            ) do
       Response.send_document(conn, 200, JSON.show(api_key))
     else
@@ -189,25 +174,17 @@ defmodule LoyaltyEngineApi.ApiKeys.Controller do
   def archive(conn, %{"id" => id}) do
     with :ok <- Query.none(conn.query_params),
          {:ok, _api_key} <-
-           AuditTrail.record_with(
-             conn,
-             :api_key_archived,
-             fn ->
-               Identity.archive_api_key(conn.assigns.current_user, conn.assigns.partner_id, id)
-             end,
-             &{{:api_key, &1.public_id}, %{name: &1.name}}
+           Identity.archive_api_key(
+             conn.assigns.current_user,
+             conn.assigns.partner_id,
+             id,
+             conn.assigns.actor
            ) do
       send_resp(conn, 204, "")
     else
       error -> send_error(conn, error)
     end
   end
-
-  # A key's ranges are recorded only when it is created limited to them.
-  defp created_details(%{allowed_ips: []} = api_key), do: %{name: api_key.name}
-
-  defp created_details(api_key),
-    do: %{name: api_key.name, allowed_ips: api_key.allowed_ips}
 
   # Only a sent `allowedIps`: a new key without it has no ranges, and an
   # update without it is invalid.

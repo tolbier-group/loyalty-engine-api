@@ -12,7 +12,17 @@ defmodule LoyaltyEngine.ChangesByActorTest do
     {LoyaltyEngine.Members, :rename, 3},
     {LoyaltyEngine.Ledger, :earn_points, 4},
     {LoyaltyEngine.Ledger, :redeem_points, 4},
-    {LoyaltyEngine.Ledger, :reverse_transaction, 3}
+    {LoyaltyEngine.Ledger, :reverse_transaction, 3},
+    {LoyaltyEngine.Identity, :create_personal_token, 3},
+    {LoyaltyEngine.Identity, :revoke_personal_token, 3},
+    {LoyaltyEngine.Identity, :create_api_key, 4},
+    {LoyaltyEngine.Identity, :set_api_key_allowed_ips, 5},
+    {LoyaltyEngine.Identity, :revoke_api_key, 4},
+    {LoyaltyEngine.Identity, :archive_api_key, 4},
+    {LoyaltyEngine.Identity, :invite_operator, 3},
+    {LoyaltyEngine.Identity, :revoke_operator, 3},
+    {LoyaltyEngine.Partners, :onboard, 3},
+    {LoyaltyEngine.Partners, :invite_user, 4}
   ]
 
   test "[BE_11_27] each facade function that changes state takes the actor" do
@@ -27,16 +37,22 @@ defmodule LoyaltyEngine.ChangesByActorTest do
   end
 
   test "[BE_11_27] only the seed of fake members acts as the seed" do
+    assert users_of("Actor.seed()") == ["apps/loyalty_engine/lib/loyalty_engine/release.ex"]
+  end
+
+  test "[BE_11_29] only the release's onboarding acts as the release" do
+    assert users_of("Actor.release()") == ["apps/loyalty_engine/lib/loyalty_engine/release.ex"]
+  end
+
+  # The source files of the applications that use the code.
+  defp users_of(code) do
     root = Path.expand("../../../..", __DIR__)
 
-    users =
-      root
-      |> Path.join("apps/*/lib/**/*.ex")
-      |> Path.wildcard()
-      |> Enum.filter(&(&1 |> File.read!() |> String.contains?("Actor.seed()")))
-      |> Enum.map(&Path.relative_to(&1, root))
-
-    assert users == ["apps/loyalty_engine/lib/loyalty_engine/release.ex"]
+    root
+    |> Path.join("apps/*/lib/**/*.ex")
+    |> Path.wildcard()
+    |> Enum.filter(&(&1 |> File.read!() |> String.contains?(code)))
+    |> Enum.map(&Path.relative_to(&1, root))
   end
 
   defp takes_actor?({facade, name, arity}) do

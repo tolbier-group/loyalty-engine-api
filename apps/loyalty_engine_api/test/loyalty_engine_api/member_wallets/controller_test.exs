@@ -90,7 +90,13 @@ defmodule LoyaltyEngineApi.MemberWallets.ControllerTest do
   end
 
   defp user_conn(user) do
-    {:ok, %{secret: secret}} = Identity.create_personal_token(user, %{name: "tests"})
+    {:ok, %{secret: secret}} =
+      Identity.create_personal_token(
+        user,
+        %{name: "tests"},
+        LoyaltyEngine.TestActors.test_actor()
+      )
+
     put_req_header(build_conn(), "authorization", "Bearer " <> secret)
   end
 
@@ -153,7 +159,14 @@ defmodule LoyaltyEngineApi.MemberWallets.ControllerTest do
 
   test "[BE_9_2] answers 403 to a user who is not a member, and 401 without credentials" do
     {:ok, user} = Identity.register_user(%{email: "op.t26@example.com", operator: true})
-    {:ok, %{secret: secret}} = Identity.create_personal_token(user, %{name: "tests"})
+
+    {:ok, %{secret: secret}} =
+      Identity.create_personal_token(
+        user,
+        %{name: "tests"},
+        LoyaltyEngine.TestActors.test_actor()
+      )
+
     conn = put_req_header(build_conn(), "authorization", "Bearer " <> secret)
 
     for path <- [~p"/api/v1/me/wallets", ~p"/api/v1/me/transactions"] do

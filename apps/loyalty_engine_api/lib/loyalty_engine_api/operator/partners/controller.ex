@@ -11,7 +11,6 @@ defmodule LoyaltyEngineApi.Operator.Partners.Controller do
   alias LoyaltyEngine.Ledger
   alias LoyaltyEngine.Members
   alias LoyaltyEngine.Partners
-  alias LoyaltyEngineApi.AuditTrail
   alias LoyaltyEngineApi.JsonApi.Error
   alias LoyaltyEngineApi.JsonApi.OpenApiSchema
   alias LoyaltyEngineApi.JsonApi.Query
@@ -72,14 +71,7 @@ defmodule LoyaltyEngineApi.Operator.Partners.Controller do
   def create(conn, params) do
     with :ok <- Query.none(conn.query_params),
          {:ok, attrs} <- Params.onboarding(params),
-         {:ok, %{partner: partner}} <-
-           AuditTrail.record_with(
-             conn,
-             :partner_onboarded,
-             fn -> Partners.onboard(attrs) end,
-             &{{:partner, &1.partner.public_id}, onboarding_details(&1)},
-             & &1.partner.public_id
-           ) do
+         {:ok, %{partner: partner}} <- Partners.onboard(attrs, conn.assigns.actor) do
       conn
       |> put_resp_header("location", ~p"/api/v1/operator/partners/#{partner.public_id}")
       |> Response.send_document(201, JSON.show(partner, details([partner])))
@@ -154,7 +146,4 @@ defmodule LoyaltyEngineApi.Operator.Partners.Controller do
       member_counts: Members.count_enrolments_by_partners(ids)
     }
   end
-
-  defp onboarding_details(%{partner: partner, program: program}),
-    do: %{partner: partner.name, program: program.name, currency: program.currency}
 end

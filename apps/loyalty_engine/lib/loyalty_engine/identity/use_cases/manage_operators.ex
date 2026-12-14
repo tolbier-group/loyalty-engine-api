@@ -11,8 +11,15 @@ defmodule LoyaltyEngine.Identity.UseCases.ManageOperators do
   an operator when the revocation runs: both users are locked first, so two
   operators who revoke each other at once leave one of them, and the
   platform always keeps an operator.
+
+  Inviting and revoking record the actor's `operator_invited` and
+  `operator_revoked` in the audit log in the same transaction, for no
+  partner, each time, since an operator can be revoked and invited again
+  (D57, D58); each whole use case runs as the audited change.
   """
 
+  alias LoyaltyEngine.Audit
+  alias LoyaltyEngine.Audit.Actor
   alias LoyaltyEngine.Identity.Ports.OperatorRoster
   alias LoyaltyEngine.Identity.Ports.UserRegistrar
   alias LoyaltyEngine.Identity.UseCases.InviteUser
@@ -32,29 +39,52 @@ defmodule LoyaltyEngine.Identity.UseCases.ManageOperators do
   def list(%User{}), do: {:error, :not_allowed}
 
   @doc "Invites an operator with an `:email`, on behalf of an operator."
-  @spec invite(User.t(), term()) :: {:ok, User.t()} | {:error, invite_error()}
-  def invite(%User{operator: true}, attrs) do
+  @spec invite(User.t(), term(), Actor.t()) :: {:ok, User.t()} | {:error, invite_error()}
+  def invite(%User{} = inviter, attrs, actor),
+    do:
+      Audit.record_with(
+        :operator_invited,
+        actor,
+        fn -> invite_checked(inviter, attrs) end,
+        &entry/1
+      )
+
+  @doc "Revokes the operator with the public id, on behalf of another operator."
+  @spec revoke(User.t(), term(), Actor.t()) :: {:ok, User.t()} | {:error, revoke_error()}
+  def revoke(%User{} = revoker, public_id, actor),
+    do:
+      Audit.record_with(
+        :operator_revoked,
+        actor,
+        fn -> revoke_checked(revoker, public_id) end,
+        &entry/1
+      )
+
+  defp invite_checked(%User{operator: true}, attrs) do
     changeset = User.registration_changeset(%{email: email_of(attrs), operator: true})
 
     if changeset.valid?,
-      do: Transaction.run(fn -> register_and_invite(changeset) end),
+      do: register_and_invite(changeset),
       else: {:error, {:invalid, User.error_codes(changeset)}}
   end
 
-  def invite(%User{}, _attrs), do: {:error, :not_allowed}
+  defp invite_checked(%User{}, _attrs), do: {:error, :not_allowed}
 
-  @doc "Revokes the operator with the public id, on behalf of another operator."
-  @spec revoke(User.t(), term()) :: {:ok, User.t()} | {:error, revoke_error()}
-  def revoke(%User{public_id: public_id}, public_id), do: {:error, :self}
+  defp revoke_checked(%User{public_id: public_id}, public_id), do: {:error, :self}
 
-  def revoke(%User{operator: true} = revoker, public_id) do
+  defp revoke_checked(%User{operator: true} = revoker, public_id) do
     case Ecto.UUID.cast(public_id) do
-      {:ok, public_id} -> Transaction.run(fn -> revoke_locked(revoker, public_id) end)
+      {:ok, public_id} -> revoke_locked(revoker, public_id)
       :error -> {:error, :not_found}
     end
   end
 
-  def revoke(%User{}, _public_id), do: {:error, :not_allowed}
+  defp revoke_checked(%User{}, _public_id), do: {:error, :not_allowed}
+
+  # The audit entry: an operator belongs to no partner, and the same user may
+  # be invited and revoked again, so each is recorded with the user (D58).
+  defp entry(operator),
+    do: {nil, {:user, :each_time}, %{user_id: operator.public_id, email: operator.email}}
 
   defp revoke_locked(revoker, public_id) do
     locked = operator_roster().lock_operators([revoker.public_id, public_id])

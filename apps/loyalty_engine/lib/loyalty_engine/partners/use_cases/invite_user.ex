@@ -5,9 +5,13 @@ defmodule LoyaltyEngine.Partners.UseCases.InviteUser do
   transaction it
   registers a user of the partner in `Identity` and, after the commit of the
   outermost transaction, emails them an invitation to sign in for the
-  partner by name (D57). Nothing is sent when the user is rejected.
+  partner by name (D57). Nothing is sent when the user is rejected. It records
+  the actor's `user_invited` in the audit log in the same transaction, with
+  the user's email (D57, D58); the whole use case runs as the audited change.
   """
 
+  alias LoyaltyEngine.Audit
+  alias LoyaltyEngine.Audit.Actor
   alias LoyaltyEngine.Identity
   alias LoyaltyEngine.Identity.User
   alias LoyaltyEngine.Infrastructure.Transaction
@@ -20,10 +24,18 @@ defmodule LoyaltyEngine.Partners.UseCases.InviteUser do
   Invites a user with an `:email` to the partner with the public id
   `partner_id`, on behalf of the `inviter`.
   """
-  @spec call(User.t(), term(), map()) :: {:ok, User.t()} | {:error, error()}
-  def call(%User{} = inviter, partner_id, attrs) when is_map(attrs) do
-    Transaction.run(fn -> invite(inviter, partner_id, attrs[:email]) end)
+  @spec call(User.t(), term(), map(), Actor.t()) :: {:ok, User.t()} | {:error, error()}
+  def call(%User{} = inviter, partner_id, attrs, actor) when is_map(attrs) do
+    Audit.record_with(
+      :user_invited,
+      actor,
+      fn -> invite(inviter, partner_id, attrs[:email]) end,
+      &entry/1
+    )
   end
+
+  # The audit entry: the user's partner, the user, and their email (D58).
+  defp entry(user), do: {user.partner_id, {:user, user.public_id}, %{email: user.email}}
 
   defp invite(inviter, partner_id, email) do
     with :ok <- allowed(inviter, partner_id),

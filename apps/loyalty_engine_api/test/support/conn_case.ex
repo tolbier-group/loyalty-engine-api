@@ -73,7 +73,11 @@ defmodule LoyaltyEngineApi.ConnCase do
     {:ok, user} = LoyaltyEngine.Identity.register_user(%{email: email, operator: true})
 
     {:ok, %{secret: secret}} =
-      LoyaltyEngine.Identity.create_personal_token(user, %{name: "tests"})
+      LoyaltyEngine.Identity.create_personal_token(
+        user,
+        %{name: "tests"},
+        LoyaltyEngine.TestActors.test_actor()
+      )
 
     conn =
       conn

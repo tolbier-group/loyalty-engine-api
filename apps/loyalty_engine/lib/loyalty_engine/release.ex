@@ -169,8 +169,9 @@ defmodule LoyaltyEngine.Release do
   user, together or none (D51), from the partner's name, the program's
   `:currency`, and an optional `:program` name, the partner's by default, and
   describes the result for a person. The user is not emailed: a release does
-  not run the mailer, so they ask for a sign-in link. Used by
-  `create_partner/2` and the Mix task.
+  not run the mailer, so they ask for a sign-in link. No one signs in to a
+  release, so the audit log records the system actor `release` (D57). Used
+  by `create_partner/2` and the Mix task.
   """
   @spec register_partner(String.t(), keyword()) :: {:ok, String.t()} | {:error, String.t()}
   def register_partner(name, opts) do
@@ -181,7 +182,7 @@ defmodule LoyaltyEngine.Release do
       user_email: opts[:user]
     }
 
-    case Partners.onboard(attrs, invite: false) do
+    case Partners.onboard(attrs, Actor.release(), invite: false) do
       {:ok, %{partner: partner, program: program, user: user}} ->
         {:ok,
          "Created the partner #{partner.name} (#{partner.public_id}) " <>

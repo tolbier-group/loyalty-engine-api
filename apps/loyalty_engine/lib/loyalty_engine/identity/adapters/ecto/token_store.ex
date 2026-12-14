@@ -144,11 +144,11 @@ defmodule LoyaltyEngine.Identity.Adapters.Ecto.TokenStore do
   def list_personal(%User{} = user), do: Repo.all(from t in owned(user), order_by: t.id)
 
   @impl true
-  @spec delete_personal(User.t(), Ecto.UUID.t()) :: :ok | {:error, :not_found}
+  @spec delete_personal(User.t(), Ecto.UUID.t()) :: {:ok, UserToken.t()} | {:error, :not_found}
   def delete_personal(%User{} = user, public_id) do
-    case Repo.delete_all(from t in owned(user), where: t.public_id == ^public_id) do
-      {1, _deleted} -> :ok
-      {0, _deleted} -> {:error, :not_found}
+    case Repo.delete_all(from(t in owned(user), where: t.public_id == ^public_id, select: t)) do
+      {1, [token]} -> {:ok, token}
+      {0, []} -> {:error, :not_found}
     end
   end
 

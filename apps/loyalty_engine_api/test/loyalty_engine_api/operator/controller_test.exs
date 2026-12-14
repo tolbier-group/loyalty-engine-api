@@ -63,8 +63,20 @@ defmodule LoyaltyEngineApi.Operator.ControllerTest do
     {:ok, user} =
       Identity.register_user(%{email: "grace.t29@acme.com", partner_id: acme.public_id})
 
-    {:ok, %{secret: secret}} = Identity.create_personal_token(user, %{name: "tests"})
-    {:ok, %{secret: key}} = Identity.create_api_key(user, user.partner_id, %{name: "tests"})
+    {:ok, %{secret: secret}} =
+      Identity.create_personal_token(
+        user,
+        %{name: "tests"},
+        LoyaltyEngine.TestActors.test_actor()
+      )
+
+    {:ok, %{secret: key}} =
+      Identity.create_api_key(
+        user,
+        user.partner_id,
+        %{name: "tests"},
+        LoyaltyEngine.TestActors.test_actor()
+      )
 
     %{
       user_conn: put_req_header(conn, "authorization", "Bearer " <> secret),

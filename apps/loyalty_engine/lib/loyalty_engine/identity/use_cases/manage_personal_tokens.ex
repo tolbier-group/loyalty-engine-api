@@ -4,9 +4,14 @@ defmodule LoyaltyEngine.Identity.UseCases.ManagePersonalTokens do
   tools send as bearer tokens (D42). A secret starts with `le_pat_`, so it is
   recognizable, for example by secret scanners. A token expires after the
   configured validity, 24 hours by default, or after the days asked, at most
-  the configured maximum, 30 by default (step 11.4).
+  the configured maximum, 30 by default (step 11.4). Creating and revoking
+  record the actor's `personal_token_created` and `personal_token_revoked` in
+  the audit log in the same transaction, with the token's name (D57, D58);
+  each whole use case runs as the audited change.
   """
 
+  alias LoyaltyEngine.Audit
+  alias LoyaltyEngine.Audit.Actor
   alias LoyaltyEngine.Identity.Ports.PersonalTokenManager
   alias LoyaltyEngine.Identity.User
   alias LoyaltyEngine.Identity.UserToken
@@ -19,8 +24,18 @@ defmodule LoyaltyEngine.Identity.UseCases.ManagePersonalTokens do
   @type created :: %{token: UserToken.t(), secret: String.t()}
 
   @doc "Creates a personal token with a name, which expires after the days asked."
-  @spec create(User.t(), term()) :: {:ok, created()} | {:error, {:invalid, UserToken.errors()}}
-  def create(%User{} = user, attrs) do
+  @spec create(User.t(), term(), Actor.t()) ::
+          {:ok, created()} | {:error, {:invalid, UserToken.errors()}}
+  def create(%User{} = user, attrs, actor) do
+    Audit.record_with(
+      :personal_token_created,
+      actor,
+      fn -> insert(user, attrs) end,
+      &entry(user, &1.token)
+    )
+  end
+
+  defp insert(user, attrs) do
     changeset = UserToken.personal_changeset(attrs, max_validity_days())
 
     if changeset.valid? do
@@ -38,13 +53,26 @@ defmodule LoyaltyEngine.Identity.UseCases.ManagePersonalTokens do
   @spec list(User.t()) :: [UserToken.t()]
   def list(%User{} = user), do: personal_token_manager().list_personal(user)
 
-  @doc "Revokes a personal token of a user by public id."
-  @spec revoke(User.t(), term()) :: :ok | {:error, :not_found}
-  def revoke(%User{} = user, public_id) do
+  @doc "Revokes a personal token of a user by public id, and returns it as it was."
+  @spec revoke(User.t(), term(), Actor.t()) :: {:ok, UserToken.t()} | {:error, :not_found}
+  def revoke(%User{} = user, public_id, actor) do
+    Audit.record_with(
+      :personal_token_revoked,
+      actor,
+      fn -> delete(user, public_id) end,
+      &entry(user, &1)
+    )
+  end
+
+  defp delete(user, public_id) do
     with {:ok, public_id} <- PublicId.cast(public_id) do
       personal_token_manager().delete_personal(user, public_id)
     end
   end
+
+  # The audit entry: the user's partner, if any, the token, and its name (D58).
+  defp entry(user, token),
+    do: {user.partner_id, {:personal_token, token.public_id}, %{name: token.name}}
 
   @doc "How long a personal token lasts when the user asks for no validity, in seconds."
   @spec default_validity_s() :: pos_integer()

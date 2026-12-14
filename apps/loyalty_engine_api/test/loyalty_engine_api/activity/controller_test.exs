@@ -34,7 +34,13 @@ defmodule LoyaltyEngineApi.Activity.ControllerTest do
     {:ok, user} =
       Identity.register_user(%{email: "grace.t21@acme.com", partner_id: acme.public_id})
 
-    {:ok, %{secret: key}} = Identity.create_api_key(user, user.partner_id, %{name: "tests"})
+    {:ok, %{secret: key}} =
+      Identity.create_api_key(
+        user,
+        user.partner_id,
+        %{name: "tests"},
+        LoyaltyEngine.TestActors.test_actor()
+      )
 
     %{member_id: member_id, wallet_id: wallet_id} =
       enrol_member!(%{name: "Ada", email: "ada.t21@example.com"}, acme.public_id)

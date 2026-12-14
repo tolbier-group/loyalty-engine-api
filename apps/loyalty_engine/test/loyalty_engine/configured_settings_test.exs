@@ -8,6 +8,7 @@ defmodule LoyaltyEngine.ConfiguredSettingsTest do
 
   import Mox
   import LoyaltyEngine.PortDoubles, only: [stub_with_adapter: 1]
+  import LoyaltyEngine.TestActors, only: [test_actor: 0]
   import Swoosh.TestAssertions
 
   alias LoyaltyEngine.Identity
@@ -24,18 +25,21 @@ defmodule LoyaltyEngine.ConfiguredSettingsTest do
   test "[BE_11_4] a personal token lasts as configured, and asks for at most the configured days" do
     stub_with_adapter(UserStore)
     stub_with_adapter(TokenStore)
+    LoyaltyEngine.DataCase.stub_audit_log()
     {:ok, user} = Identity.register_user(%{email: "ada@example.com"})
     put_setting(LoyaltyEngine.Identity, :personal_token_validity_s, 3_600)
     put_setting(LoyaltyEngine.Identity, :personal_token_max_validity_days, 7)
     before = DateTime.utc_now()
 
-    assert {:ok, %{token: token}} = Identity.create_personal_token(user, %{name: "CLI"})
+    assert {:ok, %{token: token}} =
+             Identity.create_personal_token(user, %{name: "CLI"}, test_actor())
+
     assert DateTime.diff(token.expires_at, before, :minute) == 60
 
     assert {:ok, _created} =
-             Identity.create_personal_token(user, %{name: "CI", expires_in_days: 7})
+             Identity.create_personal_token(user, %{name: "CI", expires_in_days: 7}, test_actor())
 
-    assert Identity.create_personal_token(user, %{name: "CI", expires_in_days: 8}) ==
+    assert Identity.create_personal_token(user, %{name: "CI", expires_in_days: 8}, test_actor()) ==
              {:error, {:invalid, %{expires_in_days: :out_of_range}}}
 
     assert {Identity.personal_token_validity_s(), Identity.max_personal_token_days()} ==

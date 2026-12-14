@@ -8,7 +8,6 @@ defmodule LoyaltyEngineApi.Users.Controller do
   use OpenApiSpex.ControllerSpecs
 
   alias LoyaltyEngine.Identity
-  alias LoyaltyEngineApi.AuditTrail
   alias LoyaltyEngineApi.Auth
   alias LoyaltyEngineApi.JsonApi.Document
   alias LoyaltyEngineApi.JsonApi.Error
@@ -103,16 +102,10 @@ defmodule LoyaltyEngineApi.Users.Controller do
     with :ok <- Query.none(conn.query_params),
          {:ok, attributes} <- Document.attributes(params, "personalTokens"),
          {:ok, %{token: token, secret: secret}} <-
-           AuditTrail.record_with(
-             conn,
-             :personal_token_created,
-             fn ->
-               Identity.create_personal_token(conn.assigns.current_user, %{
-                 name: attributes["name"],
-                 expires_in_days: attributes["expiresInDays"]
-               })
-             end,
-             &{{:personal_token, &1.token.public_id}, %{name: &1.token.name}}
+           Identity.create_personal_token(
+             conn.assigns.current_user,
+             %{name: attributes["name"], expires_in_days: attributes["expiresInDays"]},
+             conn.assigns.actor
            ) do
       conn
       |> put_resp_header("location", JSON.token_path(token))
@@ -125,33 +118,11 @@ defmodule LoyaltyEngineApi.Users.Controller do
   @spec revoke_token(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def revoke_token(conn, %{"id" => id}) do
     with :ok <- Query.none(conn.query_params),
-         {:ok, _id} <- revoke_token_audited(conn, id) do
+         {:ok, _token} <-
+           Identity.revoke_personal_token(conn.assigns.current_user, id, conn.assigns.actor) do
       send_resp(conn, 204, "")
     else
       error -> send_error(conn, error)
-    end
-  end
-
-  defp revoke_token_audited(conn, id) do
-    AuditTrail.record_with(
-      conn,
-      :personal_token_revoked,
-      fn -> revoke_and_return_token(conn.assigns.current_user, id) end,
-      &{{:personal_token, &1.public_id}, %{name: &1.name}}
-    )
-  end
-
-  # Revokes a personal token and returns it as it was, so its name is recorded.
-  defp revoke_and_return_token(user, id) do
-    with {:ok, token} <- fetch_token(user, id),
-         :ok <- Identity.revoke_personal_token(user, id),
-         do: {:ok, token}
-  end
-
-  defp fetch_token(user, id) do
-    case Enum.find(Identity.list_personal_tokens(user), &(&1.public_id == id)) do
-      nil -> {:error, :not_found}
-      token -> {:ok, token}
     end
   end
 

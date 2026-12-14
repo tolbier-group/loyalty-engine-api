@@ -11,7 +11,6 @@ defmodule LoyaltyEngineApi.Operator.Operators.Controller do
   use OpenApiSpex.ControllerSpecs
 
   alias LoyaltyEngine.Identity
-  alias LoyaltyEngineApi.AuditTrail
   alias LoyaltyEngineApi.JsonApi.Document
   alias LoyaltyEngineApi.JsonApi.Error
   alias LoyaltyEngineApi.JsonApi.OpenApiSchema
@@ -85,15 +84,10 @@ defmodule LoyaltyEngineApi.Operator.Operators.Controller do
     with :ok <- Query.none(conn.query_params),
          {:ok, attributes} <- Document.attributes(params, "users"),
          {:ok, operator} <-
-           AuditTrail.record_with(
-             conn,
-             :operator_invited,
-             fn ->
-               Identity.invite_operator(conn.assigns.current_user, %{
-                 email: attributes["email"]
-               })
-             end,
-             &described/1
+           Identity.invite_operator(
+             conn.assigns.current_user,
+             %{email: attributes["email"]},
+             conn.assigns.actor
            ) do
       Response.send_document(conn, 201, JSON.show(operator))
     else
@@ -105,21 +99,12 @@ defmodule LoyaltyEngineApi.Operator.Operators.Controller do
   def delete(conn, %{"id" => id}) do
     with :ok <- Query.none(conn.query_params),
          {:ok, _operator} <-
-           AuditTrail.record_with(
-             conn,
-             :operator_revoked,
-             fn -> Identity.revoke_operator(conn.assigns.current_user, id) end,
-             &described/1
-           ) do
+           Identity.revoke_operator(conn.assigns.current_user, id, conn.assigns.actor) do
       send_resp(conn, 204, "")
     else
       error -> send_error(conn, error)
     end
   end
-
-  # The same user may be invited and revoked again, so each is recorded.
-  defp described(user),
-    do: {{:user, :each_time}, %{user_id: user.public_id, email: user.email}}
 
   defp send_error(conn, {:error, :self}) do
     error =
