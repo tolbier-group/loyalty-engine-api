@@ -16,7 +16,9 @@ defmodule LoyaltyEngineApi.UseCasesDocument do
   facade functions on a `**Facade:**` item, its use case modules on a
   `**Module:**` item, and the ports it calls on a `**Ports:**` item, in groups separated by `;`: a port, `in`, and the
   adapter functions that implement the callbacks it calls, such as
-  `MemberEnroller`, in `Ecto.MemberStore.link_member/1`. Each context's table
+  `MemberEnroller`, in `Ecto.MemberStore.link_member/1`, or none, as
+  `**Ports:** none`. A facade function that serves no use case is on a
+  `**Not a use case:**` item. Each context's table
   of ports gives a row per adapter function: its use case, the use case
   module's function, the port, and the adapter function; a blank function
   cell repeats the one above.
@@ -135,12 +137,17 @@ defmodule LoyaltyEngineApi.UseCasesDocument do
   end
 
   # The calls of a group of a `**Ports:**` item: its port, the first inline
-  # code, and the adapter functions after it.
+  # code, and the adapter functions after it; none in an item without code,
+  # such as `**Ports:** none`.
   defp port_calls(group) do
-    [port | _] = inline_codes(group)
+    case inline_codes(group) do
+      [port | _] ->
+        for {:function, adapter, function, arity} <- references(group),
+            do: {port, function, arity, adapter}
 
-    for {:function, adapter, function, arity} <- references(group),
-        do: {port, function, arity, adapter}
+      [] ->
+        []
+    end
   end
 
   defp reference([module]),
