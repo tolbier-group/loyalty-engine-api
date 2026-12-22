@@ -718,6 +718,12 @@ with a step for each improvement that the review finds.
   its smallest text at 7 pt or more (D75); the test suite fails when the
   committed graph is not the one the code gives, or the poster falls behind
   its graph, as the prints of step 11.38 do.
+- [x] **11.41** Update postgrex to 0.23.1 and plug to 1.21.0, past the
+  advisories published after step 11.39: postgrex 0.23.0 was retired for its
+  SCRAM authentication and had a high advisory, accepting a server that skips
+  its signature when channel binding is required, so the audits of
+  `mix quality` failed every pull request (D6); plug 1.21 names the `413`
+  response *Content Too Large*, as RFC 9110 does, in both OpenAPI documents.
 
 Acceptance: every improvement that the review accepted is delivered, and the
 documentation describes the result.
