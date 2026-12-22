@@ -166,6 +166,17 @@ Ada still has 100 points, not 200. If the partner reused `order-42` for a
 different request, such as 50 points, the fingerprint would differ and the
 answer would be `422 idempotency_key_reused`.
 
+A redemption retried after a timeout works the same way, as step 11.40 tests in
+the store, under concurrency, and through the API. The retry's answer depends
+on what happened to the attempt that timed out:
+
+- **It committed:** an exact retry gets the original redemption, and a retry
+  with another amount gets `422 idempotency_key_reused`, with the balance
+  unchanged.
+- **It rolled back,** for example for an insufficient balance: nothing was
+  stored, so the key is still free and the retry runs as a new request, even
+  with another amount.
+
 ## Step 4. Redeem 30 points
 
 Implemented in the domain since step 6.9, as `Ledger.redeem_points/4`. Ada

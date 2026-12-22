@@ -152,6 +152,22 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreConcurrencyTest do
     assert entry_count(ctx) == 2
   end
 
+  test "[BE_11_40] concurrent redemptions reusing a key for different amounts apply only one",
+       ctx do
+    {:ok, _earn} = run(fn -> LedgerStore.earn(@partner, movement(ctx, :earn, 100, "earn")) end)
+
+    results =
+      concurrently(fn i ->
+        LedgerStore.redeem(@partner, movement(ctx, :redeem, 5 * i, "discount-7"))
+      end)
+
+    assert [{:ok, %Transaction{} = applied}] = Enum.filter(results, &match?({:ok, _}, &1))
+    assert Enum.count(results, &(&1 == {:error, :idempotency_key_reused})) == @tasks - 1
+    assert balance(ctx) == 100 - Enum.find(applied.entries, &(&1.amount > 0)).amount
+    assert transaction_count(ctx, "redeem") == 1
+    assert entries_sum(ctx) == 0
+  end
+
   defp movement(ctx, type, amount, key) do
     {:ok, request} =
       MovementRequest.validate(type, %{

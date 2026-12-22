@@ -406,6 +406,37 @@ defmodule LoyaltyEngineApi.Transactions.ControllerTest do
     end
   end
 
+  describe "POST /api/v1/wallets/:id/redeem retried with its Idempotency-Key" do
+    setup %{conn: conn, wallet_id: wallet_id} do
+      earn(conn, wallet_id)
+      %{first: redeem(conn, wallet_id, 30, "discount-7")}
+    end
+
+    test "[BE_11_40] answers an exact retry as the first attempt, without redeeming twice",
+         %{conn: conn, wallet_id: wallet_id, first: first} do
+      retry = redeem(conn, wallet_id, 30, "discount-7")
+
+      assert json_response(retry, 201, @media_type)["data"]["id"] ==
+               json_response(first, 201, @media_type)["data"]["id"]
+
+      assert get_resp_header(retry, "location") == get_resp_header(first, "location")
+
+      assert [%{"attributes" => %{"balance" => 70}}] =
+               json_response(retry, 201, @media_type)["included"]
+    end
+
+    test "[BE_11_40] rejects a retry with another amount, keeping the balance",
+         %{conn: conn, wallet_id: wallet_id} do
+      assert error_codes(redeem(conn, wallet_id, 40, "discount-7"), 422) ==
+               ["idempotency_key_reused"]
+
+      assert [%{"attributes" => %{"balance" => 70}}] =
+               json_response(redeem(conn, wallet_id, 30, "discount-7"), 201, @media_type)[
+                 "included"
+               ]
+    end
+  end
+
   defp json_response(conn, status, media_type) do
     assert conn.status == status
     assert_documented(conn)
