@@ -718,13 +718,13 @@ with a step for each improvement that the review finds.
   its smallest text at 7 pt or more (D75); the test suite fails when the
   committed graph is not the one the code gives, or the poster falls behind
   its graph, as the prints of step 11.38 do.
-- [ ] **11.40** Test a redemption retried with the same idempotency key and
+- [x] **11.40** Test a redemption retried with the same idempotency key and
   another amount, as a partner retrying after a timeout does: in the store,
   under concurrency, and through the API, an exact retry returns the original
   redemption, the same key with another amount answers `idempotency_key_reused`
   and changes nothing, and a redemption refused for its balance records
-  nothing, so its key runs again (D28); document the timeout case where the
-  ledger's documents do not describe it yet.
+  nothing, so its key runs again (D28); the ledger walkthrough describes the
+  timeout case.
 - [x] **11.41** Update postgrex to 0.23.1 and plug to 1.21.0, past the
   advisories published after step 11.39: postgrex 0.23.0 was retired for its
   SCRAM authentication and had a high advisory, accepting a server that skips

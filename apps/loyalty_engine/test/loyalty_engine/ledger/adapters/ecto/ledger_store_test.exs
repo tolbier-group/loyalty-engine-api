@@ -583,4 +583,40 @@ defmodule LoyaltyEngine.Ledger.Adapters.Ecto.LedgerStoreTest do
       assert LedgerStore.list_partner_transactions(other, page) == {:ok, %{entries: [], total: 0}}
     end
   end
+
+  describe "redeem/1 retried with its idempotency key" do
+    setup ctx do
+      {:ok, _earn} = LedgerStore.earn(@partner, request(ctx))
+      {:ok, original} = LedgerStore.redeem(@partner, redeem_request(ctx, %{}))
+      %{original: original}
+    end
+
+    test "[BE_11_40] rejects a retry with another amount, changing nothing", ctx do
+      assert LedgerStore.redeem(@partner, redeem_request(ctx, %{amount: 40})) ==
+               {:error, :idempotency_key_reused}
+
+      assert member_balance(ctx.wallet_id) == [[70]]
+      assert count("ledger.transactions WHERE type = 'redeem'") == 1
+      assert count("ledger.entries") == 4
+    end
+
+    test "[BE_11_40] still returns the original redemption for an exact retry", ctx do
+      assert {:ok, %Transaction{id: id}} = LedgerStore.redeem(@partner, redeem_request(ctx, %{}))
+      assert id == ctx.original.id
+      assert member_balance(ctx.wallet_id) == [[70]]
+    end
+
+    test "[BE_11_40] redeems on a retry with the key of a redemption refused for its balance",
+         ctx do
+      refused = %{amount: 71, idempotency_key: "discount-8"}
+
+      assert LedgerStore.redeem(@partner, redeem_request(ctx, refused)) ==
+               {:error, :insufficient_balance}
+
+      assert {:ok, %Transaction{type: :redeem}} =
+               LedgerStore.redeem(@partner, redeem_request(ctx, %{refused | amount: 70}))
+
+      assert member_balance(ctx.wallet_id) == [[0]]
+    end
+  end
 end
